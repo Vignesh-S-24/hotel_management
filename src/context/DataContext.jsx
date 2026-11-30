@@ -1333,11 +1333,19 @@ export function DataProvider({ children }) {
     [mutate, user, addLog, addNotification]
   )
 
+  const resetAllData = useCallback(() => {
+    const fresh = buildSeed()
+    setData(fresh)
+    localStorage.removeItem(STORAGE_KEYS.data)
+    localStorage.setItem(STORAGE_KEYS.data, JSON.stringify(fresh))
+  }, [setData])
+
   return (
     <DataContext.Provider
       value={{
         ...data,
         roomByNumber,
+        resetAllData,
         // Notifications
         myNotifications,
         unreadCount,

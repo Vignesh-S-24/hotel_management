@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, startTransition } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, LogOut, Menu, UserCheck, User } from 'lucide-react'
+import { ChevronDown, LogOut, Menu, UserCheck, User, RotateCcw } from 'lucide-react'
 import { BellIcon, MoonIcon, SunIcon } from '../icons/NavIcons'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
@@ -143,22 +143,37 @@ export default function AppHeader({ onMenu }) {
                 <div className="border-b border-border px-3 py-2">
                   <p className="text-xs font-bold text-text-primary">{user?.name}</p>
                   <p className="text-xs text-text-secondary truncate">{user?.email}</p>
-                  <div className="mt-1.5 flex items-center justify-between">
+                  <div className="mt-1.5 flex items-center">
                     <span className="rounded bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">
                       {ROLE_LABELS[user?.role]}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false)
-                        navigate('/app/profile')
-                      }}
-                      className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-                    >
-                      <User className="h-3 w-3" />
-                      View Profile
-                    </button>
                   </div>
+                </div>
+
+                {/* Menu items */}
+                <div className="py-1 border-b border-border">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate('/app/profile')
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-text-primary hover:bg-surface-muted transition-colors"
+                  >
+                    <User className="h-4 w-4 text-text-secondary" />
+                    <span>View Profile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate('/app/profile?tab=settings')
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-text-primary hover:bg-surface-muted transition-colors"
+                  >
+                    <RotateCcw className="h-4 w-4 text-text-secondary" />
+                    <span>System Settings & Reset</span>
+                  </button>
                 </div>
 
                 <div className="py-2">

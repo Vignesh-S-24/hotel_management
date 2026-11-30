@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   User,
   Mail,
@@ -13,25 +14,44 @@ import {
   Camera,
   Users,
   BadgeCheck,
+  Settings,
+  RotateCcw,
+  AlertTriangle,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useData } from '../../context/DataContext'
 import { ROLE_LABELS, ROLES } from '../../utils/constants'
 import { useToast } from '../../components/common/CommonToast'
 import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
 import CommonBadge from '../../components/common/CommonBadge'
+import CommonModal from '../../components/common/CommonModal'
 
 export default function ProfilePage() {
-  const { user, users = [] } = useAuth()
+  const { user, users = [], resetAccounts } = useAuth()
+  const { resetAllData } = useData()
   const toast = useToast()
+  const [searchParams] = useSearchParams()
 
-  const [activeTab, setActiveTab] = useState('profile') // 'profile' | 'users'
+  const [activeTab, setActiveTab] = useState(() => {
+    const tabParam = searchParams.get('tab')
+    return tabParam === 'settings' || tabParam === 'users' ? tabParam : 'profile'
+  })
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab')
+    if (tabParam === 'settings' || tabParam === 'users') {
+      setActiveTab(tabParam)
+    }
+  }, [searchParams])
   const [name, setName] = useState(user?.name || '')
   const [email, setEmail] = useState(user?.email || '')
   const [phone, setPhone] = useState(user?.phone || '+91 98401 23456')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showResetConfirmModal, setShowResetConfirmModal] = useState(false)
+  const [isResetting, setIsResetting] = useState(false)
 
   const handleSaveProfile = (e) => {
     e.preventDefault()
@@ -57,6 +77,25 @@ export default function ProfilePage() {
     setCurrentPassword('')
     setNewPassword('')
     setConfirmPassword('')
+  }
+
+  const handleResetAllData = () => {
+    setIsResetting(true)
+    try {
+      resetAllData()
+      if (resetAccounts) {
+        resetAccounts()
+      }
+      toast.success('System Reset Successful', 'All rooms, tasks, inventory, maintenance & demo data have been restored to initial state.')
+      setShowResetConfirmModal(false)
+      setTimeout(() => {
+        window.location.reload()
+      }, 700)
+    } catch (err) {
+      toast.error('Reset Failed', 'Could not reset system data.')
+    } finally {
+      setIsResetting(false)
+    }
   }
 
   return (
@@ -133,6 +172,19 @@ export default function ProfilePage() {
           >
             {users.length}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('settings')}
+          className={`pb-3 pt-1 flex items-center gap-2 text-sm font-bold transition-all border-b-2 ${
+            activeTab === 'settings'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-[#64748B] hover:text-text-primary hover:border-slate-300'
+          }`}
+        >
+          <Settings className="w-4 h-4" />
+          System Settings & Data
         </button>
       </div>
 
@@ -228,7 +280,7 @@ export default function ProfilePage() {
             </form>
           </div>
         </div>
-      ) : (
+      ) : activeTab === 'users' ? (
         /* Employees & Roles View */
         <div className="space-y-4">
           <div>
@@ -272,7 +324,97 @@ export default function ProfilePage() {
             ))}
           </div>
         </div>
+      ) : (
+        /* System Settings & Reset Data View */
+        <div className="space-y-6 max-w-4xl">
+          <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-text flex items-center gap-2">
+                <Settings className="w-5 h-5 text-primary" />
+                Hotel Data & System Settings
+              </h2>
+              <p className="text-xs text-text-muted mt-1">
+                Manage local storage state, clear cache, or restore default hotel operational datasets.
+              </p>
+            </div>
+
+            <div className="border-t border-border pt-4">
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold text-sm">
+                  <AlertTriangle className="w-4 h-4" />
+                  Demo Prototype Environment
+                </div>
+                <p className="text-xs text-text-muted leading-relaxed">
+                  All hotel operational data (Rooms, Daily Tasks, Cleaning Logs, Laundry, Repairs, Food Logs, and Employees) are saved in your browser&apos;s local storage for rapid prototype testing.
+                </p>
+              </div>
+            </div>
+
+            {/* Danger Zone: Reset All Data */}
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                    <RotateCcw className="w-4 h-4" />
+                    Reset All Hotel Data to Initial Demo State
+                  </h3>
+                  <p className="text-xs text-text-muted mt-1 max-w-xl">
+                    This will reset all modified rooms, daily tasks, floor walk logs, cleaning timer checklists, stock requests, laundry batches, meal entries, and user roles back to default pristine demo state.
+                  </p>
+                </div>
+
+                <CommonButton
+                  variant="danger"
+                  icon={RotateCcw}
+                  onClick={() => setShowResetConfirmModal(true)}
+                  className="shrink-0"
+                >
+                  Reset All Data
+                </CommonButton>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
+
+      {/* Confirmation Modal */}
+      <CommonModal
+        open={showResetConfirmModal}
+        onClose={() => setShowResetConfirmModal(false)}
+        title="Confirm Reset All Hotel Data"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <CommonButton
+              variant="outline"
+              onClick={() => setShowResetConfirmModal(false)}
+              disabled={isResetting}
+            >
+              Cancel
+            </CommonButton>
+            <CommonButton
+              variant="danger"
+              icon={RotateCcw}
+              onClick={handleResetAllData}
+              loading={isResetting}
+            >
+              Yes, Reset Everything
+            </CommonButton>
+          </div>
+        }
+      >
+        <div className="space-y-3 py-2 text-xs text-text-muted">
+          <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 flex items-start gap-2">
+            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div>
+              <strong className="block text-sm">Warning: This action cannot be undone.</strong>
+              All local changes you made (cleaning logs, created tasks, room verifications, new maintenance tickets) will be replaced with the original factory seed data.
+            </div>
+          </div>
+          <p>
+            Are you sure you want to proceed and reset all database stores now?
+          </p>
+        </div>
+      </CommonModal>
     </div>
   )
 }

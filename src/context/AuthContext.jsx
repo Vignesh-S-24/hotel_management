@@ -102,6 +102,38 @@ export function AuthProvider({ children }) {
 
   const resetAccounts = useCallback(() => setUsers(demoUsers), [setUsers])
 
+  const addUser = useCallback(
+    (userData) => {
+      const newUser = {
+        id: `u-${Date.now()}`,
+        staffId: `s-${Date.now()}`,
+        employeeId: userData.employeeId || `TR-${Math.floor(100 + Math.random() * 900)}`,
+        password: userData.password || 'demo1234',
+        avatar: userData.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+        ...userData,
+      }
+      setUsers((list) => [...list, newUser])
+      return newUser
+    },
+    [setUsers]
+  )
+
+  const updateUserRole = useCallback(
+    (userId, newRole) => {
+      setUsers((list) =>
+        list.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
+      )
+    },
+    [setUsers]
+  )
+
+  const deleteUser = useCallback(
+    (userId) => {
+      setUsers((list) => list.filter((u) => u.id !== userId))
+    },
+    [setUsers]
+  )
+
   const value = useMemo(
     () => ({
       user,
@@ -116,8 +148,26 @@ export function AuthProvider({ children }) {
       changePassword,
       updateProfile,
       resetAccounts,
+      addUser,
+      updateUserRole,
+      deleteUser,
     }),
-    [user, users, login, logout, switchRole, loginAs, requestPasswordReset, resetPassword, changePassword, updateProfile, resetAccounts],
+    [
+      user,
+      users,
+      login,
+      logout,
+      switchRole,
+      loginAs,
+      requestPasswordReset,
+      resetPassword,
+      changePassword,
+      updateProfile,
+      resetAccounts,
+      addUser,
+      updateUserRole,
+      deleteUser,
+    ]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

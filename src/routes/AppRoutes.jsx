@@ -4,6 +4,7 @@ import CommonLoader from '../components/common/CommonLoader'
 import AppLayout from '../layouts/AppLayout'
 import AuthLayout from '../layouts/AuthLayout'
 import ProtectedRoute, { GuestRoute, RoleRedirect } from './ProtectedRoute'
+import { ROLES } from '../utils/constants'
 
 const Login = lazy(() => import('../pages/auth/Login'))
 const NotFound = lazy(() => import('../pages/NotFound'))
@@ -46,24 +47,40 @@ export default function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/app" element={<AppLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />
+            
+            {/* Common to all authenticated users */}
             <Route path="dashboard" element={<Dashboard />} />
-            <Route path="tasks" element={<TaskVerificationPage />} />
-            <Route path="floor-walk" element={<FloorWalkPage />} />
-            <Route path="rooms" element={<RoomsPage />} />
-            <Route path="laundry" element={<LaundryPage />} />
-            <Route path="supplies" element={<SuppliesPage />} />
-            <Route path="stock" element={<StockPage />} />
-            <Route path="reports" element={<ReportsPage />} />
-            <Route path="users" element={<UsersPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="tasks" element={<TaskVerificationPage />} />
+            <Route path="rooms" element={<RoomsPage />} />
             <Route path="maintenance" element={<MaintenancePage />} />
-            <Route path="breakfast-tea" element={<BreakfastTeaPage />} />
+            <Route path="supplies" element={<SuppliesPage />} />
+            <Route path="laundry" element={<LaundryPage />} />
 
-            {/* Role-Specific Direct Routes */}
-            <Route path="owner-control" element={<OwnerPortal />} />
-            <Route path="room-verification" element={<RoomVerificationPage />} />
-            <Route path="cleaning-timer" element={<CleaningTimerChecklist />} />
-            <Route path="my-stock" element={<MyStockRequests />} />
+            {/* Owner & Supervisor & FO routes */}
+            <Route element={<ProtectedRoute roles={[ROLES.OWNER, ROLES.SUPERVISOR, ROLES.FO]} />}>
+              <Route path="floor-walk" element={<FloorWalkPage />} />
+              <Route path="breakfast-tea" element={<BreakfastTeaPage />} />
+              <Route path="stock" element={<StockPage />} />
+              <Route path="reports" element={<ReportsPage />} />
+            </Route>
+
+            {/* Front Office only */}
+            <Route element={<ProtectedRoute roles={[ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER]} />}>
+              <Route path="room-verification" element={<RoomVerificationPage />} />
+            </Route>
+
+            {/* Housekeeping only */}
+            <Route element={<ProtectedRoute roles={[ROLES.HK, ROLES.SUPERVISOR, ROLES.OWNER]} />}>
+              <Route path="cleaning-timer" element={<CleaningTimerChecklist />} />
+              <Route path="my-stock" element={<MyStockRequests />} />
+            </Route>
+
+            {/* Owner Only */}
+            <Route element={<ProtectedRoute roles={[ROLES.OWNER]} />}>
+              <Route path="owner-control" element={<OwnerPortal />} />
+              <Route path="users" element={<UsersPage />} />
+            </Route>
 
             <Route path="*" element={<NotFound embedded />} />
           </Route>

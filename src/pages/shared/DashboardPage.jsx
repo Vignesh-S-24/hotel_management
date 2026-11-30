@@ -115,151 +115,190 @@ export default function DashboardPage() {
       {/* KPI Stats Grid (from Section 9) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
         {/* Total Employees */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
+        <Link
+          to={user?.role === ROLES.OWNER ? '/app/users' : '/app/profile'}
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-primary/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Users className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-text">{totalEmployees}</div>
-            <div className="text-xs text-text-muted">Total Employees</div>
+            <div className="text-xs text-text-muted group-hover:text-primary transition-colors">Total Employees</div>
           </div>
-        </div>
+        </Link>
 
         {/* Total Tasks */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/tasks"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-primary/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <CheckSquare className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-text">{totalTasks}</div>
-            <div className="text-xs text-text-muted">Total Daily Tasks</div>
+            <div className="text-xs text-text-muted group-hover:text-primary transition-colors">Total Daily Tasks</div>
           </div>
-        </div>
+        </Link>
 
         {/* Pending Tasks */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/tasks"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-amber-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Clock className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-amber-600">{pendingTasks}</div>
-            <div className="text-xs text-text-muted">Pending Tasks</div>
+            <div className="text-xs text-text-muted group-hover:text-amber-600 transition-colors">Pending Tasks</div>
           </div>
-        </div>
+        </Link>
 
         {/* Verification Pending Tasks */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
+        <Link
+          to={user?.role === ROLES.FO ? '/app/room-verification' : '/app/tasks'}
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-rose-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-rose-600">{verificationPendingTasks}</div>
-            <div className="text-xs text-text-muted">Needs Verification</div>
+            <div className="text-xs text-text-muted group-hover:text-rose-600 transition-colors">Needs Verification</div>
           </div>
-        </div>
+        </Link>
 
         {/* Total Rooms */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/rooms"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-primary/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <BedDouble className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-text">{totalRooms}</div>
-            <div className="text-xs text-text-muted">Total Rooms</div>
+            <div className="text-xs text-text-muted group-hover:text-primary transition-colors">Total Rooms</div>
           </div>
-        </div>
+        </Link>
 
         {/* Rooms Ready */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/rooms"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-emerald-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-emerald-600">{roomsReady}</div>
-            <div className="text-xs text-text-muted">Rooms Ready</div>
+            <div className="text-xs text-text-muted group-hover:text-emerald-600 transition-colors">Rooms Ready</div>
           </div>
-        </div>
+        </Link>
 
         {/* Cleaning Pending Rooms */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0">
+        <Link
+          to={user?.role === ROLES.HK ? '/app/cleaning-timer' : '/app/rooms'}
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-orange-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-orange-600">{cleaningPendingRooms}</div>
-            <div className="text-xs text-text-muted">Cleaning Pending</div>
+            <div className="text-xs text-text-muted group-hover:text-orange-600 transition-colors">Cleaning Pending</div>
           </div>
-        </div>
+        </Link>
 
         {/* Dirty Laundry */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-yellow-500/10 text-yellow-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/laundry"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-yellow-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-yellow-500/10 text-yellow-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Shirt className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-yellow-600">{dirtyLaundry}</div>
-            <div className="text-xs text-text-muted">Dirty Laundry (pcs)</div>
+            <div className="text-xs text-text-muted group-hover:text-yellow-600 transition-colors">Dirty Laundry (pcs)</div>
           </div>
-        </div>
+        </Link>
 
         {/* Fresh Laundry */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/laundry"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-teal-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Shirt className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-teal-600">{freshLaundry}</div>
-            <div className="text-xs text-text-muted">Fresh Laundry (pcs)</div>
+            <div className="text-xs text-text-muted group-hover:text-teal-600 transition-colors">Fresh Laundry (pcs)</div>
           </div>
-        </div>
+        </Link>
 
         {/* Low Stock Items */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
+        <Link
+          to={user?.role === ROLES.HK ? '/app/my-stock' : '/app/stock'}
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-rose-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Boxes className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-rose-600">{lowStockItems}</div>
-            <div className="text-xs text-text-muted">Low Stock Items</div>
+            <div className="text-xs text-text-muted group-hover:text-rose-600 transition-colors">Low Stock Items</div>
           </div>
-        </div>
+        </Link>
 
         {/* Maintenance Active */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/maintenance"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-amber-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Wrench className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-amber-600">{activeMaintenance}</div>
-            <div className="text-xs text-text-muted">
+            <div className="text-xs text-text-muted group-hover:text-amber-600 transition-colors">
               Active Maintenance {roomsBlockedMaintenance > 0 && `(${roomsBlockedMaintenance} blocked)`}
             </div>
           </div>
-        </div>
+        </Link>
 
         {/* Meals Served Today (Breakfast, Lunch, Dinner) */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/breakfast-tea"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-emerald-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <UtensilsCrossed className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-emerald-600">{todayMealsTotal}</div>
-            <div className="text-xs text-text-muted">
+            <div className="text-xs text-text-muted group-hover:text-emerald-600 transition-colors">
               Today Meals (B: {todayBreakfastCount}, L: {todayLunchCount}, D: {todayDinnerCount})
             </div>
           </div>
-        </div>
+        </Link>
 
         {/* Tea / Coffee Served Today */}
-        <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center shrink-0">
+        <Link
+          to="/app/breakfast-tea"
+          className="bg-surface rounded-2xl border border-border p-4 shadow-sm flex items-center gap-3 hover:border-cyan-500/50 hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-11 h-11 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
             <Coffee className="w-5 h-5" />
           </div>
           <div>
             <div className="text-2xl font-black text-cyan-600">{todayTeaCoffeeCount}</div>
-            <div className="text-xs text-text-muted">Today Tea / Coffee</div>
+            <div className="text-xs text-text-muted group-hover:text-cyan-600 transition-colors">Today Tea / Coffee</div>
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Two Column Section: Live Operations Summary & Recent Audit Log */}
