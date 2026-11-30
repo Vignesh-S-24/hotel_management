@@ -14,7 +14,7 @@ const CommonSelect = forwardRef(function CommonSelect(
         <select
           ref={ref}
           id={id}
-          className={`field-control appearance-none pr-9 ${selectClassName}`}
+          className={`field-control appearance-none pr-9 font-semibold text-text-primary ${selectClassName}`}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           {...props}

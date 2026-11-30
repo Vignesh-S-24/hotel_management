@@ -52,7 +52,7 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col border-r border-[#152344] bg-[#0E1A38] text-slate-200 transition-all duration-300 ease-in-out ${
+        className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col border-r border-[#152344] bg-[#0E1A38] text-white transition-all duration-300 ease-in-out ${
           collapsed ? 'lg:w-[76px]' : 'lg:w-64'
         } ${open ? 'w-64 translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
@@ -88,7 +88,7 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
         {/* Current user role banner (expanded only, clean dark badge) */}
         {!collapsed && (
           <div className="px-4 py-2 bg-[#122045]/60 border-b border-[#1A2B55]/60 flex items-center justify-between text-[11px]">
-            <span className="text-slate-400 font-medium">Logged as:</span>
+            <span className="text-white/80 font-medium">Logged as:</span>
             <span className="text-[#E0AE55] font-semibold truncate max-w-[140px]">
               {ROLE_LABELS[user?.role] || user?.role}
             </span>
@@ -110,8 +110,8 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
                     className={({ isActive }) =>
                       `flex flex-col items-center justify-center py-2.5 px-1 rounded-md transition-all group relative ${
                         isActive
-                          ? 'bg-[#1D3060] text-white font-semibold border-l-4 border-[#C2903C]'
-                          : 'text-slate-300 hover:bg-[#16274E] hover:text-white'
+                          ? 'bg-[#1D3060] text-white font-bold border-l-4 border-[#C2903C]'
+                          : 'text-white/90 hover:bg-[#16274E] font-normal hover:text-white'
                       }`
                     }
                   >
@@ -119,12 +119,12 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
                       <>
                         <Icon
                           className={`h-5 w-5 shrink-0 mb-1 transition-colors ${
-                            isActive ? 'text-[#E0AE55]' : 'text-slate-300 group-hover:text-white'
+                            isActive ? 'text-[#E0AE55] stroke-[2.5]' : 'text-white/80 group-hover:text-white'
                           }`}
                         />
                         <span
-                          className={`text-[10px] font-medium leading-tight text-center truncate max-w-[62px] ${
-                            isActive ? 'text-white' : 'text-slate-300 group-hover:text-white'
+                          className={`text-[10px] leading-tight text-center truncate max-w-[62px] text-white ${
+                            isActive ? 'font-bold' : 'font-normal'
                           }`}
                         >
                           {item.label.split(' ')[0]}
@@ -153,8 +153,8 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
                         className={({ isActive }) =>
                           `flex items-center gap-3 rounded-lg py-2 px-3 text-[13px] transition-all relative ${
                             isActive
-                              ? 'bg-[#1E3366] text-white font-semibold shadow-sm border-l-4 border-[#C2903C]'
-                              : 'text-slate-300 hover:bg-[#15254A] hover:text-white'
+                              ? 'bg-[#1E3366] text-white font-extrabold shadow-sm border-l-4 border-[#C2903C] tracking-wide'
+                              : 'text-white/90 hover:bg-[#15254A] font-normal hover:text-white'
                           }`
                         }
                       >
@@ -162,10 +162,10 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
                           <>
                             <Icon
                               className={`h-4 w-4 shrink-0 transition-colors ${
-                                isActive ? 'text-[#E0AE55]' : 'text-slate-400'
+                                isActive ? 'text-[#E0AE55] stroke-[2.5]' : 'text-white/80'
                               }`}
                             />
-                            <span className="truncate">
+                            <span className={`truncate text-white ${isActive ? 'font-extrabold text-[13.5px]' : 'font-normal'}`}>
                               {item.label}
                             </span>
                           </>
@@ -184,14 +184,14 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
           <button
             type="button"
             onClick={onToggleCollapse}
-            className={`w-full flex items-center justify-center py-3 text-slate-400 hover:text-white hover:bg-[#122045] transition-colors ${
+            className={`w-full flex items-center justify-center py-3 text-white hover:bg-[#122045] transition-colors ${
               collapsed ? 'px-0' : 'px-4 justify-between'
             }`}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {!collapsed && (
-              <span className="text-xs font-medium text-slate-400">
+              <span className="text-xs font-medium text-white">
                 Collapse Sidebar
               </span>
             )}
