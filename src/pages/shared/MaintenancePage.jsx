@@ -10,6 +10,10 @@ import {
   Camera,
   Layers,
   Building,
+  Eye,
+  History,
+  User,
+  Package,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
@@ -24,6 +28,7 @@ import { useToast } from '../../components/common/CommonToast'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
+import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
 import CommonTable from '../../components/common/CommonTable'
@@ -45,6 +50,7 @@ export default function MaintenancePage() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [showCompleteModal, setShowCompleteModal] = useState(false)
   const [showReopenModal, setShowReopenModal] = useState(false)
+  const [showDetailModal, setShowDetailModal] = useState(false)
   const [selectedReq, setSelectedReq] = useState(null)
 
   // Add form fields
@@ -372,6 +378,16 @@ export default function MaintenancePage() {
                 className: 'text-right',
                 render: (m) => (
                   <div className="flex items-center justify-end gap-1.5">
+                    <CommonButton
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedReq(m)
+                        setShowDetailModal(true)
+                      }}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </CommonButton>
                     {m.status !== 'in_progress' && (
                       <CommonButton
                         size="sm"
@@ -449,6 +465,16 @@ export default function MaintenancePage() {
                 className: 'text-right',
                 render: (m) => (
                   <div className="flex items-center justify-end gap-1.5">
+                    <CommonButton
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedReq(m)
+                        setShowDetailModal(true)
+                      }}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </CommonButton>
                     {m.status !== 'verified' && (user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR) && (
                       <CommonButton
                         size="sm"
@@ -621,6 +647,134 @@ export default function MaintenancePage() {
         </CommonModal>
       )}
 
+      {/* Detail & History Drawer (APK: RepairDetailScreen) */}
+      {showDetailModal && selectedReq && (
+        <CommonDrawer
+          open={showDetailModal}
+          onClose={() => setShowDetailModal(false)}
+          title={`Repair Order #${selectedReq.id}: ${selectedReq.title}`}
+          description={`${selectedReq.roomNumber ? `Room ${selectedReq.roomNumber}` : selectedReq.commonArea} · ${selectedReq.category}`}
+          width="sm:max-w-lg"
+          footer={
+            <CommonButton
+              variant="secondary"
+              onClick={() => setShowDetailModal(false)}
+            >
+              Close
+            </CommonButton>
+          }
+        >
+          <div className="space-y-4 text-xs">
+            {/* Overview Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Current Status</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {MAINTENANCE_STATUS_LABELS[selectedReq.status] || selectedReq.status}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Priority</span>
+                <span className="font-bold text-text-primary mt-0.5 block uppercase">
+                  {selectedReq.priority || 'Normal'}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Assigned Technician</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {selectedReq.assignedTo || 'Plumber Murali'}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Room Blocked</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {selectedReq.roomBlocked ? '⚠️ Yes (Out of Order)' : 'No (Occupied fix)'}
+                </span>
+              </div>
+            </div>
+
+            {/* Description & Cause */}
+            <div className="p-3 rounded-xl border border-border bg-surface space-y-1">
+              <span className="font-bold text-text-primary block text-[11px] uppercase tracking-wide">
+                Issue Description
+              </span>
+              <p className="text-text-secondary leading-relaxed">
+                {selectedReq.description || 'No detailed defect description provided.'}
+              </p>
+            </div>
+
+            {/* Work Done / Resolution Notes */}
+            {selectedReq.workDoneRemarks && (
+              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 space-y-1">
+                <span className="font-bold text-emerald-800 dark:text-emerald-400 block text-[11px] uppercase tracking-wide">
+                  Resolution & Parts Replaced
+                </span>
+                <p className="text-text-secondary italic">
+                  &quot;{selectedReq.workDoneRemarks}&quot;
+                </p>
+              </div>
+            )}
+
+            {/* Progress & Verification Timeline */}
+            <div>
+              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-primary" />
+                Work Order History & Timeline
+              </h4>
+              <div className="space-y-2 border-l-2 border-primary/30 pl-3 ml-1.5">
+                <div className="text-xs space-y-0.5">
+                  <div className="font-bold text-text-primary flex items-center justify-between">
+                    <span>Complaint Logged</span>
+                    <span className="text-[10px] text-text-secondary font-normal">
+                      {selectedReq.reportedAt ? new Date(selectedReq.reportedAt).toLocaleDateString() : 'Initial'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-text-secondary">
+                    Logged by staff with priority: {selectedReq.priority || 'Normal'}
+                  </p>
+                </div>
+
+                {selectedReq.status !== 'reported' && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-text-primary flex items-center justify-between">
+                      <span>Work In Progress</span>
+                      <span className="text-[10px] text-text-secondary font-normal">On site</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Technician {selectedReq.assignedTo || 'Murali'} started repair inspection.
+                    </p>
+                  </div>
+                )}
+
+                {(selectedReq.status === 'completed' || selectedReq.status === 'verified') && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-emerald-600 flex items-center justify-between">
+                      <span>Repairs Finished</span>
+                      <span className="text-[10px] text-text-secondary font-normal">Complete</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Work completed. Ready for supervisor inspection.
+                    </p>
+                  </div>
+                )}
+
+                {selectedReq.status === 'verified' && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-emerald-600 flex items-center justify-between">
+                      <span>Supervisor Verified</span>
+                      <span className="text-[10px] text-text-secondary font-normal">Verified</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Inspected by supervisor. Work order closed.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </CommonDrawer>
+      )}
+
       {/* Mark Completed Modal */}
       {showCompleteModal && selectedReq && (
         <CommonModal
@@ -667,6 +821,134 @@ export default function MaintenancePage() {
         </CommonModal>
       )}
 
+      {/* Detail & History Drawer (APK: RepairDetailScreen) */}
+      {showDetailModal && selectedReq && (
+        <CommonDrawer
+          open={showDetailModal}
+          onClose={() => setShowDetailModal(false)}
+          title={`Repair Order #${selectedReq.id}: ${selectedReq.title}`}
+          description={`${selectedReq.roomNumber ? `Room ${selectedReq.roomNumber}` : selectedReq.commonArea} · ${selectedReq.category}`}
+          width="sm:max-w-lg"
+          footer={
+            <CommonButton
+              variant="secondary"
+              onClick={() => setShowDetailModal(false)}
+            >
+              Close
+            </CommonButton>
+          }
+        >
+          <div className="space-y-4 text-xs">
+            {/* Overview Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Current Status</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {MAINTENANCE_STATUS_LABELS[selectedReq.status] || selectedReq.status}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Priority</span>
+                <span className="font-bold text-text-primary mt-0.5 block uppercase">
+                  {selectedReq.priority || 'Normal'}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Assigned Technician</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {selectedReq.assignedTo || 'Plumber Murali'}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Room Blocked</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {selectedReq.roomBlocked ? '⚠️ Yes (Out of Order)' : 'No (Occupied fix)'}
+                </span>
+              </div>
+            </div>
+
+            {/* Description & Cause */}
+            <div className="p-3 rounded-xl border border-border bg-surface space-y-1">
+              <span className="font-bold text-text-primary block text-[11px] uppercase tracking-wide">
+                Issue Description
+              </span>
+              <p className="text-text-secondary leading-relaxed">
+                {selectedReq.description || 'No detailed defect description provided.'}
+              </p>
+            </div>
+
+            {/* Work Done / Resolution Notes */}
+            {selectedReq.workDoneRemarks && (
+              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 space-y-1">
+                <span className="font-bold text-emerald-800 dark:text-emerald-400 block text-[11px] uppercase tracking-wide">
+                  Resolution & Parts Replaced
+                </span>
+                <p className="text-text-secondary italic">
+                  &quot;{selectedReq.workDoneRemarks}&quot;
+                </p>
+              </div>
+            )}
+
+            {/* Progress & Verification Timeline */}
+            <div>
+              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-primary" />
+                Work Order History & Timeline
+              </h4>
+              <div className="space-y-2 border-l-2 border-primary/30 pl-3 ml-1.5">
+                <div className="text-xs space-y-0.5">
+                  <div className="font-bold text-text-primary flex items-center justify-between">
+                    <span>Complaint Logged</span>
+                    <span className="text-[10px] text-text-secondary font-normal">
+                      {selectedReq.reportedAt ? new Date(selectedReq.reportedAt).toLocaleDateString() : 'Initial'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-text-secondary">
+                    Logged by staff with priority: {selectedReq.priority || 'Normal'}
+                  </p>
+                </div>
+
+                {selectedReq.status !== 'reported' && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-text-primary flex items-center justify-between">
+                      <span>Work In Progress</span>
+                      <span className="text-[10px] text-text-secondary font-normal">On site</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Technician {selectedReq.assignedTo || 'Murali'} started repair inspection.
+                    </p>
+                  </div>
+                )}
+
+                {(selectedReq.status === 'completed' || selectedReq.status === 'verified') && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-emerald-600 flex items-center justify-between">
+                      <span>Repairs Finished</span>
+                      <span className="text-[10px] text-text-secondary font-normal">Complete</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Work completed. Ready for supervisor inspection.
+                    </p>
+                  </div>
+                )}
+
+                {selectedReq.status === 'verified' && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-emerald-600 flex items-center justify-between">
+                      <span>Supervisor Verified</span>
+                      <span className="text-[10px] text-text-secondary font-normal">Verified</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Inspected by supervisor. Work order closed.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </CommonDrawer>
+      )}
+
       {/* Reopen Modal */}
       {showReopenModal && selectedReq && (
         <CommonModal
@@ -705,6 +987,134 @@ export default function MaintenancePage() {
             />
           </form>
         </CommonModal>
+      )}
+
+      {/* Detail & History Drawer (APK: RepairDetailScreen) */}
+      {showDetailModal && selectedReq && (
+        <CommonDrawer
+          open={showDetailModal}
+          onClose={() => setShowDetailModal(false)}
+          title={`Repair Order #${selectedReq.id}: ${selectedReq.title}`}
+          description={`${selectedReq.roomNumber ? `Room ${selectedReq.roomNumber}` : selectedReq.commonArea} · ${selectedReq.category}`}
+          width="sm:max-w-lg"
+          footer={
+            <CommonButton
+              variant="secondary"
+              onClick={() => setShowDetailModal(false)}
+            >
+              Close
+            </CommonButton>
+          }
+        >
+          <div className="space-y-4 text-xs">
+            {/* Overview Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Current Status</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {MAINTENANCE_STATUS_LABELS[selectedReq.status] || selectedReq.status}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Priority</span>
+                <span className="font-bold text-text-primary mt-0.5 block uppercase">
+                  {selectedReq.priority || 'Normal'}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Assigned Technician</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {selectedReq.assignedTo || 'Plumber Murali'}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Room Blocked</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {selectedReq.roomBlocked ? '⚠️ Yes (Out of Order)' : 'No (Occupied fix)'}
+                </span>
+              </div>
+            </div>
+
+            {/* Description & Cause */}
+            <div className="p-3 rounded-xl border border-border bg-surface space-y-1">
+              <span className="font-bold text-text-primary block text-[11px] uppercase tracking-wide">
+                Issue Description
+              </span>
+              <p className="text-text-secondary leading-relaxed">
+                {selectedReq.description || 'No detailed defect description provided.'}
+              </p>
+            </div>
+
+            {/* Work Done / Resolution Notes */}
+            {selectedReq.workDoneRemarks && (
+              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 space-y-1">
+                <span className="font-bold text-emerald-800 dark:text-emerald-400 block text-[11px] uppercase tracking-wide">
+                  Resolution & Parts Replaced
+                </span>
+                <p className="text-text-secondary italic">
+                  &quot;{selectedReq.workDoneRemarks}&quot;
+                </p>
+              </div>
+            )}
+
+            {/* Progress & Verification Timeline */}
+            <div>
+              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-primary" />
+                Work Order History & Timeline
+              </h4>
+              <div className="space-y-2 border-l-2 border-primary/30 pl-3 ml-1.5">
+                <div className="text-xs space-y-0.5">
+                  <div className="font-bold text-text-primary flex items-center justify-between">
+                    <span>Complaint Logged</span>
+                    <span className="text-[10px] text-text-secondary font-normal">
+                      {selectedReq.reportedAt ? new Date(selectedReq.reportedAt).toLocaleDateString() : 'Initial'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-text-secondary">
+                    Logged by staff with priority: {selectedReq.priority || 'Normal'}
+                  </p>
+                </div>
+
+                {selectedReq.status !== 'reported' && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-text-primary flex items-center justify-between">
+                      <span>Work In Progress</span>
+                      <span className="text-[10px] text-text-secondary font-normal">On site</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Technician {selectedReq.assignedTo || 'Murali'} started repair inspection.
+                    </p>
+                  </div>
+                )}
+
+                {(selectedReq.status === 'completed' || selectedReq.status === 'verified') && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-emerald-600 flex items-center justify-between">
+                      <span>Repairs Finished</span>
+                      <span className="text-[10px] text-text-secondary font-normal">Complete</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Work completed. Ready for supervisor inspection.
+                    </p>
+                  </div>
+                )}
+
+                {selectedReq.status === 'verified' && (
+                  <div className="text-xs space-y-0.5">
+                    <div className="font-bold text-emerald-600 flex items-center justify-between">
+                      <span>Supervisor Verified</span>
+                      <span className="text-[10px] text-text-secondary font-normal">Verified</span>
+                    </div>
+                    <p className="text-[11px] text-text-secondary">
+                      Inspected by supervisor. Work order closed.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </CommonDrawer>
       )}
     </div>
   )

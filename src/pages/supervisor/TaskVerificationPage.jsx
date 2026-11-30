@@ -8,6 +8,9 @@ import {
   Clock,
   Layers,
   ArrowRight,
+  Eye,
+  FileText,
+  AlertTriangle,
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
@@ -15,6 +18,7 @@ import { TASK_STATUS, TASK_PRIORITY, ROLES } from '../../utils/constants'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
+import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonTable from '../../components/common/CommonTable'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
@@ -31,6 +35,7 @@ export default function TaskVerificationPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [rejectModalOpen, setRejectModalOpen] = useState(false)
   const [completeModalOpen, setCompleteModalOpen] = useState(false)
+  const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
   const [rejectionReason, setRejectionReason] = useState('')
   const [completionRemarks, setCompletionRemarks] = useState('')
@@ -270,39 +275,46 @@ export default function TaskVerificationPage() {
               key: 'actions',
               header: 'Action',
               render: (t) => {
-                if (t.status === TASK_STATUS.ASSIGNED || t.status === TASK_STATUS.PENDING) {
-                  return (
+                return (
+                  <div className="flex items-center gap-1.5">
                     <CommonButton
                       size="sm"
                       variant="outline"
-                      onClick={() => handleStartTask(t)}
+                      onClick={() => {
+                        setSelectedTask(t)
+                        setDetailModalOpen(true)
+                      }}
+                      title="View Details"
                     >
-                      Start Task
+                      <Eye className="w-3.5 h-3.5" />
                     </CommonButton>
-                  )
-                }
-                if (t.status === TASK_STATUS.IN_PROGRESS || t.status === TASK_STATUS.REWORK_REQUIRED) {
-                  return (
-                    <CommonButton
-                      size="sm"
-                      variant="primary"
-                      onClick={() => handleOpenCompleteModal(t)}
-                    >
-                      Complete Task
-                    </CommonButton>
-                  )
-                }
-                if (t.status === TASK_STATUS.VERIFICATION_PENDING) {
-                  return (
-                    <span className="text-[11px] text-amber-600 font-medium">
-                      Awaiting Supervisor
-                    </span>
-                  )
-                }
-                return (
-                  <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-                    <CheckCircle className="w-3.5 h-3.5" /> Done
-                  </span>
+
+                    {t.status === TASK_STATUS.ASSIGNED || t.status === TASK_STATUS.PENDING ? (
+                      <CommonButton
+                        size="sm"
+                        variant="soft"
+                        onClick={() => handleStartTask(t)}
+                      >
+                        Start
+                      </CommonButton>
+                    ) : t.status === TASK_STATUS.IN_PROGRESS || t.status === TASK_STATUS.REWORK_REQUIRED ? (
+                      <CommonButton
+                        size="sm"
+                        variant="primary"
+                        onClick={() => handleOpenCompleteModal(t)}
+                      >
+                        Complete
+                      </CommonButton>
+                    ) : t.status === TASK_STATUS.VERIFICATION_PENDING ? (
+                      <span className="text-[10px] text-amber-600 font-medium">
+                        Under Review
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-0.5">
+                        <CheckCircle className="w-3 h-3" /> Done
+                      </span>
+                    )}
+                  </div>
                 )
               },
             },
@@ -499,6 +511,126 @@ export default function TaskVerificationPage() {
             />
           </form>
         </CommonModal>
+      )}
+
+      {/* Task Details & Audit History Drawer (APK: TaskScreen / Detail) */}
+      {detailModalOpen && selectedTask && (
+        <CommonDrawer
+          open={detailModalOpen}
+          onClose={() => setDetailModalOpen(false)}
+          title={`Task: ${selectedTask.title}`}
+          description={`${selectedTask.category} · Priority: ${selectedTask.priority?.toUpperCase()} · Due: ${selectedTask.dueTime || '14:00'}`}
+          width="sm:max-w-lg"
+          footer={
+            <CommonButton
+              variant="secondary"
+              onClick={() => setDetailModalOpen(false)}
+            >
+              Close
+            </CommonButton>
+          }
+        >
+          <div className="space-y-4 text-xs">
+            {/* KPI Summary Header */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Status</span>
+                <span className="font-bold text-text-primary mt-0.5 block">{selectedTask.status}</span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Assigned Staff</span>
+                <span className="font-bold text-text-primary mt-0.5 block">{selectedTask.assignedToName}</span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Category</span>
+                <span className="font-bold text-text-primary mt-0.5 block">{selectedTask.category}</span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Due Time</span>
+                <span className="font-bold text-text-primary mt-0.5 block">{selectedTask.dueTime || '14:00'}</span>
+              </div>
+            </div>
+
+            {/* Supervisor Instructions */}
+            <div className="p-3 rounded-xl border border-border bg-surface space-y-1">
+              <span className="font-bold text-text-primary block text-[11px] uppercase tracking-wide flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-primary" />
+                Supervisor Instructions
+              </span>
+              <p className="text-text-secondary leading-relaxed">
+                {selectedTask.instructions || 'Standard operation procedure checklist applies. Complete and submit for Level-1 audit.'}
+              </p>
+            </div>
+
+            {/* Staff Work Remarks */}
+            {selectedTask.completionRemarks && (
+              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 space-y-1">
+                <span className="font-bold text-emerald-800 dark:text-emerald-400 block text-[11px] uppercase tracking-wide">
+                  Staff Completion Note
+                </span>
+                <p className="text-text-secondary italic">
+                  &quot;{selectedTask.completionRemarks}&quot;
+                </p>
+              </div>
+            )}
+
+            {/* Rejection / Rework Note if present */}
+            {selectedTask.status === TASK_STATUS.REWORK_REQUIRED && (
+              <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 space-y-1">
+                <span className="font-bold text-rose-800 dark:text-rose-400 block text-[11px] uppercase tracking-wide flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Supervisor Rework Directive
+                </span>
+                <p className="text-text-secondary italic">
+                  &quot;Work proof rejected by supervisor. Please re-check corners, floor mopping and resubmit.&quot;
+                </p>
+              </div>
+            )}
+
+            {/* Timeline History */}
+            <div>
+              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-primary" />
+                Task Event Timeline
+              </h4>
+              <div className="space-y-2 border-l-2 border-primary/30 pl-3 ml-1.5">
+                <div className="space-y-0.5">
+                  <span className="font-bold text-text-primary block">1. Task Assigned</span>
+                  <span className="text-[11px] text-text-secondary block">
+                    Created and delegated to {selectedTask.assignedToName} ({selectedTask.assignedRole?.toUpperCase()})
+                  </span>
+                </div>
+
+                {selectedTask.status !== TASK_STATUS.ASSIGNED && selectedTask.status !== TASK_STATUS.PENDING && (
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-text-primary block">2. In Progress</span>
+                    <span className="text-[11px] text-text-secondary block">
+                      Staff started duty. Task status set to IN_PROGRESS.
+                    </span>
+                  </div>
+                )}
+
+                {(selectedTask.status === TASK_STATUS.VERIFICATION_PENDING || selectedTask.status === TASK_STATUS.VERIFIED) && (
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-amber-600 block">3. Submitted for Verification</span>
+                    <span className="text-[11px] text-text-secondary block">
+                      Completion notes logged. Level-1 supervisor review pending.
+                    </span>
+                  </div>
+                )}
+
+                {selectedTask.status === TASK_STATUS.VERIFIED && (
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-emerald-600 block">4. Verified & Closed</span>
+                    <span className="text-[11px] text-text-secondary block">
+                      Supervisor approved work proof. Task marked VERIFIED.
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </CommonDrawer>
       )}
     </div>
   )

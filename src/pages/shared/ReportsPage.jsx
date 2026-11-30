@@ -98,6 +98,7 @@ export default function ReportsPage() {
     { id: 'daily_breakfast', label: '23. Daily Meals (Breakfast, Lunch & Dinner) Report', count: (mealRecords.length > 0 ? mealRecords : breakfastRecords).length },
     { id: 'tea_coffee', label: '24. Tea / Coffee Report', count: teaCoffeeRecords.length },
     { id: 'beverage_wastage', label: '25. Breakfast & Beverage Wastage Report', count: breakfastWastage.length },
+    { id: 'full_audit_log', label: '26. Full System Audit Log (APK Specification)', count: activityLogs.length },
   ]
 
   const handleExport = () => {
@@ -408,6 +409,44 @@ export default function ReportsPage() {
               { key: 'time', header: 'Service Time' },
             ]}
             rows={teaCoffeeRecords}
+          />
+        )}
+
+        {/* 26. Dedicated Full Audit Log Screen (APK Spec) */}
+        {activeReport === 'full_audit_log' && (
+          <CommonTable
+            columns={[
+              {
+                key: 'timestamp',
+                header: 'Date & Time',
+                primary: true,
+                render: (l) => (
+                  <span className="font-mono text-xs text-text-primary font-bold">
+                    {new Date(l.timestamp).toLocaleString()}
+                  </span>
+                ),
+              },
+              {
+                key: 'action',
+                header: 'Action / Event',
+                render: (l) => (
+                  <CommonBadge tone="primary">
+                    {l.action}
+                  </CommonBadge>
+                ),
+              },
+              {
+                key: 'details',
+                header: 'Operation Details',
+                render: (l) => <span className="text-xs text-text-secondary">{l.details}</span>,
+              },
+              {
+                key: 'user',
+                header: 'Actor / User',
+                render: (l) => <span className="text-xs font-semibold text-text-primary">{l.user}</span>,
+              },
+            ]}
+            rows={activityLogs}
           />
         )}
       </div>

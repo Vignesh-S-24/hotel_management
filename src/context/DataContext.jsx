@@ -428,25 +428,44 @@ export function DataProvider({ children }) {
 
   // --- Room Management Functions ---
   const assignRoomCleaning = useCallback(
-    (roomId, assignedHkId, cleaningType) => {
+    (roomId, assignedHkId, cleaningType, reassignmentReason = '') => {
       let roomNumber = ''
+      let isReassignment = false
+      let previousStaffId = null
       mutate((d) => {
         d.rooms = d.rooms.map((r) => {
           if (r.id !== roomId) return r
           roomNumber = r.number
+          if (r.assignedHkId && r.assignedHkId !== assignedHkId) {
+            isReassignment = true
+            previousStaffId = r.assignedHkId
+          }
           return {
             ...r,
             status: ROOM_STATUS.CLEANING_PENDING,
             assignedHkId,
             cleaningType: cleaningType || r.cleaningType || 'full_cleaning',
+            reassignmentReason: reassignmentReason || r.reassignmentReason,
+            reassignedAt: isReassignment ? new Date().toISOString() : r.reassignedAt,
             updatedAt: new Date().toISOString(),
           }
         })
       })
-      addLog('Room Cleaning Assigned', `Room ${roomNumber} assigned to HK staff for ${cleaningType}`)
+
+      if (isReassignment) {
+        addLog(
+          'Room Cleaning Reassigned',
+          `Room ${roomNumber} reassigned to new HK staff. Reason: "${reassignmentReason || 'Operational adjustment'}"`
+        )
+      } else {
+        addLog('Room Cleaning Assigned', `Room ${roomNumber} assigned to HK staff for ${cleaningType}`)
+      }
+
       addNotification({
-        title: `Room ${roomNumber} Cleaning Assigned`,
-        message: `You have been assigned to perform ${cleaningType.replace('_', ' ')} for Room ${roomNumber}.`,
+        title: isReassignment ? `Room ${roomNumber} Reassigned` : `Room ${roomNumber} Cleaning Assigned`,
+        message: isReassignment
+          ? `Room ${roomNumber} has been reassigned to you. Reason: ${reassignmentReason || 'Reassigned'}`
+          : `You have been assigned to perform ${cleaningType.replace('_', ' ')} for Room ${roomNumber}.`,
         type: 'room',
         audience: [assignedHkId, ROLES.SUPERVISOR, ROLES.OWNER],
         link: '/app/rooms',
@@ -1333,6 +1352,35 @@ export function DataProvider({ children }) {
     [mutate, user, addLog, addNotification]
   )
 
+  const recordShiftHandover = useCallback(
+    ({ outgoingStaff, incomingStaff, shift, pendingCheckouts = 0, openComplaints = 0, handoverNotes = '' }) => {
+      const entry = {
+        id: uid('hnd'),
+        outgoingStaff: outgoingStaff || user?.name || 'Front Desk',
+        incomingStaff: incomingStaff || 'Next Shift FO',
+        shift: shift || 'Morning to Evening',
+        pendingCheckouts: Number(pendingCheckouts),
+        openComplaints: Number(openComplaints),
+        handoverNotes,
+        timestamp: new Date().toISOString(),
+      }
+
+      mutate((d) => {
+        d.shiftHandovers = [entry, ...(d.shiftHandovers || [])]
+      })
+
+      addLog('Front Desk Handover', `Shift handover logged from ${entry.outgoingStaff} to ${entry.incomingStaff} (${entry.shift})`)
+      addNotification({
+        title: 'Front Desk Shift Handover',
+        message: `${entry.outgoingStaff} completed handover to ${entry.incomingStaff}. Notes: "${handoverNotes || 'No urgent issues'}"`,
+        type: 'system',
+        audience: [ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER],
+        link: '/app/room-verification',
+      })
+    },
+    [mutate, user, addLog, addNotification]
+  )
+
   const resetAllData = useCallback(() => {
     const fresh = buildSeed()
     setData(fresh)
@@ -1366,6 +1414,7 @@ export function DataProvider({ children }) {
         verifyRoomCleaning,
         guestCheckout,
         markRoomOccupied,
+        recordShiftHandover,
         // Laundry
         collectDirtyLaundry,
         dispatchLaundry,

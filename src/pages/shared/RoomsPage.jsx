@@ -6,6 +6,12 @@ import {
   UserCheck,
   CheckCircle2,
   XCircle,
+  History,
+  Info,
+  Clock,
+  Wrench,
+  AlertTriangle,
+  User,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
@@ -20,6 +26,7 @@ import { useToast } from '../../components/common/CommonToast'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
+import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonSelect from '../../components/common/CommonSelect'
 
 export default function RoomsPage() {
@@ -32,6 +39,9 @@ export default function RoomsPage() {
     verifyRoomCleaning,
     guestCheckout,
     markRoomOccupied,
+    activityLogs = [],
+    maintenanceRequests = [],
+    tasks = [],
   } = useData()
   const toast = useToast()
 
@@ -42,6 +52,10 @@ export default function RoomsPage() {
   const [selectedRoomForAssign, setSelectedRoomForAssign] = useState(null)
   const [assignedHk, setAssignedHk] = useState('')
   const [selectedCleaningType, setSelectedCleaningType] = useState(CLEANING_TYPES.FULL_CLEANING)
+  const [reassignmentReason, setReassignmentReason] = useState('')
+
+  // Room Details & History modal (APK: RoomDetailScreen & RoomHistoryScreen)
+  const [selectedRoomForDetails, setSelectedRoomForDetails] = useState(null)
 
   // Cleaning submission modal
   const [selectedRoomForClean, setSelectedRoomForClean] = useState(null)
@@ -92,10 +106,21 @@ export default function RoomsPage() {
       toast.error('Select Housekeeping staff')
       return
     }
-    assignRoomCleaning(selectedRoomForAssign.id, assignedHk, selectedCleaningType)
-    toast.success(`Room ${selectedRoomForAssign.number} Assigned`, `Cleaning type: ${CLEANING_TYPE_LABELS[selectedCleaningType]}`)
+
+    const isReassignment = Boolean(selectedRoomForAssign.assignedHkId && selectedRoomForAssign.assignedHkId !== assignedHk)
+    if (isReassignment && !reassignmentReason.trim()) {
+      toast.error('Reassignment Reason Required', 'Please provide reason for reassigning to another housekeeper.')
+      return
+    }
+
+    assignRoomCleaning(selectedRoomForAssign.id, assignedHk, selectedCleaningType, reassignmentReason.trim())
+    toast.success(
+      isReassignment ? `Room ${selectedRoomForAssign.number} Reassigned` : `Room ${selectedRoomForAssign.number} Assigned`,
+      `Cleaning type: ${CLEANING_TYPE_LABELS[selectedCleaningType]}`
+    )
     setSelectedRoomForAssign(null)
     setAssignedHk('')
+    setReassignmentReason('')
   }
 
   const handleAddSamplePhoto = () => {
@@ -353,6 +378,16 @@ export default function RoomsPage() {
                     Check In Guest (Occupied)
                   </CommonButton>
                 )}
+
+                {/* 7. Room Details & History Trigger (APK Feature) */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedRoomForDetails(room)}
+                  className="flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-semibold text-primary hover:text-primary-hover hover:underline transition-colors mt-0.5"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  View Details & History
+                </button>
               </div>
             </div>
           )
@@ -387,9 +422,25 @@ export default function RoomsPage() {
             placeholder="Choose Staff..."
             options={hkStaffList.map((hk) => ({
               value: hk.staffId,
-              label: `${hk.name} (${hk.employeeId})`,
+              label: `${hk.name} (${hk.employeeId}) ${hk.availability === 'on_leave' ? '— [ON LEAVE]' : hk.availability === 'unavailable' ? '— [UNAVAILABLE]' : ''}`,
             }))}
           />
+
+          {Boolean(selectedRoomForAssign?.assignedHkId && selectedRoomForAssign.assignedHkId !== assignedHk) && (
+            <div className="space-y-1.5 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs">
+              <label className="font-bold text-amber-800 dark:text-amber-400 block">
+                Mandatory Reassignment Reason (APK Policy)
+              </label>
+              <textarea
+                required
+                rows={2}
+                value={reassignmentReason}
+                onChange={(e) => setReassignmentReason(e.target.value)}
+                placeholder="e.g. Current staff called in sick, priority VIP arrival on 2nd floor, shift turnover..."
+                className="w-full text-xs rounded border border-border bg-background p-2 focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
             <CommonButton
@@ -559,6 +610,137 @@ export default function RoomsPage() {
           </div>
         </div>
       </CommonModal>
+
+      {/* Drawer: Room Details & Historical Timeline (APK: RoomDetailScreen & RoomHistoryScreen) */}
+      {selectedRoomForDetails && (
+        <CommonDrawer
+          open={Boolean(selectedRoomForDetails)}
+          onClose={() => setSelectedRoomForDetails(null)}
+          title={`Room ${selectedRoomForDetails.number} — Details & History`}
+          description={`${selectedRoomForDetails.type} · Floor ${selectedRoomForDetails.floor}`}
+          width="sm:max-w-lg"
+          footer={
+            <CommonButton
+              variant="secondary"
+              onClick={() => setSelectedRoomForDetails(null)}
+            >
+              Close
+            </CommonButton>
+          }
+        >
+          <div className="space-y-4">
+            {/* Room Profile Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Current Status</span>
+                <span className="font-bold text-text-primary mt-0.5 block">{selectedRoomForDetails.status}</span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Assigned Housekeeper</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {users.find((u) => u.staffId === selectedRoomForDetails.assignedHkId)?.name || 'Unassigned'}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
+                <span className="text-[10px] text-text-secondary block">Cleaning Type</span>
+                <span className="font-bold text-text-primary mt-0.5 block">
+                  {CLEANING_TYPE_LABELS[selectedRoomForDetails.cleaningType] || 'Full Cleaning'}
+                </span>
+              </div>
+            </div>
+
+            {/* Reassignment info if present */}
+            {selectedRoomForDetails.reassignmentReason && (
+              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs">
+                <span className="font-bold text-amber-800 dark:text-amber-400 block mb-0.5">
+                  Latest Reassignment Note:
+                </span>
+                <p className="text-text-secondary italic">&quot;{selectedRoomForDetails.reassignmentReason}&quot;</p>
+              </div>
+            )}
+
+            {/* Active Repairs / Maintenance for this room */}
+            <div>
+              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Wrench className="w-3.5 h-3.5 text-amber-600" />
+                Active Maintenance / Repairs
+              </h4>
+              {(() => {
+                const roomRepairs = maintenanceRequests.filter(
+                  (m) => m.roomId === selectedRoomForDetails.id || m.roomNumber === selectedRoomForDetails.number
+                )
+                if (roomRepairs.length === 0) {
+                  return (
+                    <div className="p-2.5 rounded-lg border border-border bg-surface-muted text-xs text-text-secondary">
+                      No reported maintenance issues or defect tickets for Room {selectedRoomForDetails.number}.
+                    </div>
+                  )
+                }
+                return (
+                  <div className="space-y-1.5">
+                    {roomRepairs.map((rep) => (
+                      <div
+                        key={rep.id}
+                        className="p-2.5 rounded-lg border border-border bg-surface flex items-center justify-between text-xs"
+                      >
+                        <div>
+                          <strong className="text-text-primary">{rep.title}</strong>
+                          <span className="text-[11px] text-text-secondary block">{rep.category} · Assigned: {rep.assignedTo || 'Technician'}</span>
+                        </div>
+                        <CommonBadge tone={rep.status === 'COMPLETED' ? 'success' : 'warning'}>
+                          {rep.status}
+                        </CommonBadge>
+                      </div>
+                    ))}
+                  </div>
+                )
+              })()}
+            </div>
+
+            {/* Historical Cleaning & Operation Audit Log for this room */}
+            <div>
+              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-primary" />
+                Room Activity & Cleaning History
+              </h4>
+              {(() => {
+                const roomLogs = (activityLogs || []).filter(
+                  (log) =>
+                    log.details?.includes(`Room ${selectedRoomForDetails.number}`) ||
+                    log.action?.includes(`Room ${selectedRoomForDetails.number}`) ||
+                    log.roomId === selectedRoomForDetails.id
+                )
+                if (roomLogs.length === 0) {
+                  return (
+                    <div className="p-3 rounded-lg border border-border bg-surface-muted text-xs text-text-secondary">
+                      Initial room cycle logged. No prior turnover history entries recorded yet.
+                    </div>
+                  )
+                }
+                return (
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {roomLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className="p-2.5 rounded-lg border border-border bg-surface text-xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between font-semibold text-text-primary">
+                          <span className="text-primary">{log.action}</span>
+                          <span className="text-[10px] text-text-secondary">
+                            {new Date(log.timestamp).toLocaleDateString()} {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-text-secondary">{log.details}</p>
+                        <span className="text-[10px] text-text-muted italic block">By: {log.user}</span>
+                      </div>
+                    ))}
+                  </div>
+                )
+              })()}
+            </div>
+          </div>
+        </CommonDrawer>
+      )}
     </div>
   )
 }

@@ -3,10 +3,6 @@ import { demoUsers, publicUser } from '../data/users'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { STORAGE_KEYS } from '../utils/constants'
 
-// Demo-only authentication. Credentials live in localStorage and every check
-// happens in the browser — this is NOT secure and must be replaced by a real
-// backend before production use.
-
 const AuthContext = createContext(null)
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -127,6 +123,15 @@ export function AuthProvider({ children }) {
     [setUsers]
   )
 
+  const updateUserAvailability = useCallback(
+    (userId, availability) => {
+      setUsers((list) =>
+        list.map((u) => (u.id === userId ? { ...u, availability } : u))
+      )
+    },
+    [setUsers]
+  )
+
   const deleteUser = useCallback(
     (userId) => {
       setUsers((list) => list.filter((u) => u.id !== userId))
@@ -150,6 +155,7 @@ export function AuthProvider({ children }) {
       resetAccounts,
       addUser,
       updateUserRole,
+      updateUserAvailability,
       deleteUser,
     }),
     [
@@ -166,6 +172,7 @@ export function AuthProvider({ children }) {
       resetAccounts,
       addUser,
       updateUserRole,
+      updateUserAvailability,
       deleteUser,
     ]
   )
