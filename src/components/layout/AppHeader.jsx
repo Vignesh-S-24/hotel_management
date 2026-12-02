@@ -61,7 +61,7 @@ export default function AppHeader({ onMenu }) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-surface px-4 lg:px-6 shadow-sm gap-4 border-t-2 border-t-gold">
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between bg-surface px-4 lg:px-6 shadow-sm gap-4 border-t-2 border-t-gold">
         {/* Left Side: Mobile Menu + Common Search Bar */}
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <button
@@ -77,25 +77,8 @@ export default function AppHeader({ onMenu }) {
           <AppHeaderSearch className="w-full max-w-sm" />
         </div>
 
-        {/* Right Side: Quick Role Switcher, Notifications, Dark/Light, Profile */}
+        {/* Right Side: Notifications, Dark/Light, Profile */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Quick Role Switcher Pills */}
-          <div className="hidden xl:flex items-center gap-1 bg-surface-muted p-1 rounded-lg border border-border mr-1">
-            {Object.entries(ROLES).map(([key, val]) => (
-              <button
-                key={key}
-                onClick={() => handleSwitch(val)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
-                  user?.role === val
-                    ? 'bg-primary text-white shadow-sm font-semibold'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-surface'
-                }`}
-              >
-                {key}
-              </button>
-            ))}
-          </div>
-
           {/* Notifications Button with Live Badge */}
           <button
             type="button"
@@ -128,9 +111,17 @@ export default function AppHeader({ onMenu }) {
               onClick={() => setMenuOpen((o) => !o)}
               className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-surface-muted transition-colors"
             >
-              <div className="h-8 w-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-xs text-primary">
-                {user?.name?.slice(0, 2).toUpperCase() || 'TR'}
-              </div>
+              {user?.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user?.name || 'User'}
+                  className="h-8 w-8 rounded-full object-cover border border-primary/20"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-xs text-primary">
+                  {user?.name?.slice(0, 2).toUpperCase() || 'TR'}
+                </div>
+              )}
               <div className="hidden text-left sm:block">
                 <div className="text-xs font-semibold text-text-primary">{user?.name}</div>
                 <div className="text-[10px] text-text-secondary capitalize">{ROLE_LABELS[user?.role] || user?.role}</div>

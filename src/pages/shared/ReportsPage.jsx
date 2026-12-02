@@ -14,6 +14,8 @@ import {
   Wrench,
   UtensilsCrossed,
   Coffee,
+  BarChart3,
+  List,
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
@@ -71,6 +73,7 @@ export default function ReportsPage() {
   // 25. Breakfast & Beverage Wastage Report
 
   const [activeReport, setActiveReport] = useState('daily_tasks')
+  const [viewMode, setViewMode] = useState('chart')
 
   const reportOptions = [
     { id: 'daily_tasks', label: '1. Daily Task Report', count: tasks.length },
@@ -98,7 +101,6 @@ export default function ReportsPage() {
     { id: 'daily_breakfast', label: '23. Daily Meals (Breakfast, Lunch & Dinner) Report', count: (mealRecords.length > 0 ? mealRecords : breakfastRecords).length },
     { id: 'tea_coffee', label: '24. Tea / Coffee Report', count: teaCoffeeRecords.length },
     { id: 'beverage_wastage', label: '25. Breakfast & Beverage Wastage Report', count: breakfastWastage.length },
-    { id: 'full_audit_log', label: '26. Full System Audit Log (APK Specification)', count: activityLogs.length },
   ]
 
   const handleExport = () => {
@@ -142,12 +144,162 @@ export default function ReportsPage() {
           selectClassName="text-xs font-semibold"
         />
 
-        <span className="text-xs text-text-secondary font-medium pb-2">
-          Total: <strong>{reportOptions.find((r) => r.id === activeReport)?.count || 0}</strong> records
-        </span>
+        <div className="flex items-center gap-3 pb-1">
+          <span className="text-xs text-text-secondary font-medium">
+            Total: <strong>{reportOptions.find((r) => r.id === activeReport)?.count || 0}</strong> records
+          </span>
+          <div className="inline-flex rounded-xl bg-surface-muted p-1 border border-border">
+            <button
+              type="button"
+              onClick={() => setViewMode('chart')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                viewMode === 'chart'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              Chart View
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                viewMode === 'list'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              List View
+            </button>
+          </div>
+        </div>
       </div>
 
+      {/* Chart / Graph View */}
+      {viewMode === 'chart' && (() => {
+        const currentMeta = reportOptions.find((r) => r.id === activeReport)
+        const groupBy = (arr, keyFn) => {
+          const map = {}
+          arr.forEach((item) => {
+            const k = keyFn(item) || 'Other'
+            map[k] = (map[k] || 0) + 1
+          })
+          return Object.entries(map)
+            .map(([label, value]) => ({ label, value }))
+            .sort((a, b) => b.value - a.value)
+        }
+
+        let chartData = []
+        if (['daily_tasks', 'employee_performance', 'cleaning_duration'].includes(activeReport)) {
+          chartData = groupBy(tasks, (t) => t.status)
+        } else if (['room_status', 'room_cleaning', 'recleaning'].includes(activeReport)) {
+          chartData = groupBy(rooms, (r) => r.status)
+        } else if (['floor_walk', 'inspection'].includes(activeReport)) {
+          chartData = groupBy(floorInspections, (f) => f.status || f.shift || 'Completed')
+        } else if (['laundry_dispatch', 'laundry_return', 'fresh_laundry'].includes(activeReport)) {
+          chartData = laundryItems.map((i) => ({ label: i.name || i.category, value: Number(i.freshQty || 0) + Number(i.dirtyQty || 0) }))
+        } else if (['inventory_balance', 'standard_vs_actual'].includes(activeReport)) {
+          chartData = [
+            { label: 'Healthy Stock', value: stockItems.filter((s) => s.availableStock > s.minimumStock).length },
+            { label: 'Low Stock', value: stockItems.filter((s) => s.availableStock <= s.minimumStock).length },
+          ]
+        } else if (['maintenance', 'maintenance_pending_completed'].includes(activeReport)) {
+          chartData = groupBy(maintenanceRequests, (m) => m.status)
+        } else if (activeReport === 'daily_breakfast') {
+          const meals = mealRecords.length > 0 ? mealRecords : breakfastRecords
+          chartData = groupBy(meals, (m) => m.mealType || 'Breakfast')
+        } else {
+          chartData = [
+            { label: 'Total Records', value: currentMeta?.count || 0 },
+          ]
+        }
+
+        const maxVal = Math.max(...chartData.map((d) => d.value), 1)
+        const totalVal = chartData.reduce((s, d) => s + d.value, 0)
+        const BAR_COLORS = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500', 'bg-teal-500']
+
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-surface rounded-2xl border border-border p-4">
+                <div className="text-xs text-text-muted">Report</div>
+                <div className="text-sm font-bold text-text mt-0.5 truncate">{currentMeta?.label}</div>
+              </div>
+              <div className="bg-surface rounded-2xl border border-border p-4">
+                <div className="text-xs text-text-muted">Total Records</div>
+                <div className="text-2xl font-black text-text mt-0.5">{currentMeta?.count || 0}</div>
+              </div>
+              <div className="bg-surface rounded-2xl border border-border p-4">
+                <div className="text-xs text-text-muted">Top Category</div>
+                <div className="text-sm font-bold text-primary mt-0.5 truncate">
+                  {chartData[0] ? `${chartData[0].label} (${chartData[0].value})` : 'N/A'}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Horizontal Bar Breakdown */}
+              <div className="bg-surface rounded-2xl border border-border p-5 space-y-3">
+                <h3 className="text-sm font-bold text-text">Distribution Breakdown</h3>
+                {chartData.length > 0 ? (
+                  <div className="space-y-3">
+                    {chartData.map((item, idx) => {
+                      const pct = totalVal > 0 ? Math.round((item.value / totalVal) * 100) : 0
+                      return (
+                        <div key={item.label} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-text capitalize">{String(item.label).replace(/_/g, ' ')}</span>
+                            <span className="text-text-muted tabular-nums">{item.value} ({pct}%)</span>
+                          </div>
+                          <div className="w-full h-2.5 rounded-full bg-surface-muted overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${BAR_COLORS[idx % BAR_COLORS.length]}`}
+                              style={{ width: `${Math.max((item.value / maxVal) * 100, 4)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-xs text-text-muted py-6 text-center">No data available for chart.</div>
+                )}
+              </div>
+
+              {/* Vertical Column Graph */}
+              <div className="bg-surface rounded-2xl border border-border p-5 flex flex-col justify-between">
+                <h3 className="text-sm font-bold text-text mb-4">Volume Comparison</h3>
+                {chartData.length > 0 ? (
+                  <div className="flex items-end justify-around gap-3 h-48 pt-4 border-b border-border">
+                    {chartData.slice(0, 6).map((item, idx) => {
+                      const heightPct = Math.max(Math.round((item.value / maxVal) * 100), 8)
+                      return (
+                        <div key={item.label} className="flex flex-col items-center gap-1.5 flex-1 min-w-0 h-full justify-end">
+                          <span className="text-[11px] font-bold text-text tabular-nums">{item.value}</span>
+                          <div
+                            className={`w-full max-w-[40px] rounded-t-lg transition-all ${BAR_COLORS[idx % BAR_COLORS.length]}`}
+                            style={{ height: `${heightPct}%` }}
+                          />
+                          <span className="text-[10px] text-text-muted truncate w-full text-center capitalize pb-1">
+                            {String(item.label).replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-xs text-text-muted py-6 text-center">No data available for graph.</div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
+
       {/* Render selected report with CommonTable */}
+      {viewMode === 'list' && (
       <div className="space-y-3">
         {/* 1. Daily Task Report */}
         {activeReport === 'daily_tasks' && (
@@ -450,6 +602,7 @@ export default function ReportsPage() {
           />
         )}
       </div>
+      )}
     </div>
   )
 }

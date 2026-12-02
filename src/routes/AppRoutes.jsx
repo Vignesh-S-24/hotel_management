@@ -18,6 +18,7 @@ const LaundryPage = lazy(() => import('../pages/shared/LaundryPage'))
 const SuppliesPage = lazy(() => import('../pages/shared/SuppliesPage'))
 const StockPage = lazy(() => import('../pages/shared/StockPage'))
 const ReportsPage = lazy(() => import('../pages/shared/ReportsPage'))
+const AuditLogPage = lazy(() => import('../pages/shared/AuditLogPage'))
 const UsersPage = lazy(() => import('../pages/shared/UsersPage'))
 const ProfilePage = lazy(() => import('../pages/shared/ProfilePage'))
 const MaintenancePage = lazy(() => import('../pages/shared/MaintenancePage'))
@@ -63,6 +64,7 @@ export default function AppRoutes() {
               <Route path="breakfast-tea" element={<BreakfastTeaPage />} />
               <Route path="stock" element={<StockPage />} />
               <Route path="reports" element={<ReportsPage />} />
+              <Route path="audit-log" element={<AuditLogPage />} />
             </Route>
 
             {/* Front Office only */}

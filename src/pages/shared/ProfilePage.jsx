@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   User,
@@ -8,8 +8,6 @@ import {
   Key,
   Calendar,
   Building,
-  CheckCircle2,
-  Clock,
   Save,
   Camera,
   Users,
@@ -17,6 +15,8 @@ import {
   Settings,
   RotateCcw,
   AlertTriangle,
+  UploadCloud,
+  Trash2,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
@@ -26,12 +26,17 @@ import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
+import CommonTable from '../../components/common/CommonTable'
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg']
+const MAX_IMAGE_SIZE_MB = 2
 
 export default function ProfilePage() {
-  const { user, users = [], resetAccounts } = useAuth()
+  const { user, users = [], resetAccounts, updateProfile } = useAuth()
   const { resetAllData } = useData()
   const toast = useToast()
   const [searchParams] = useSearchParams()
+  const fileInputRef = useRef(null)
 
   const [activeTab, setActiveTab] = useState(() => {
     const tabParam = searchParams.get('tab')
@@ -47,14 +52,78 @@ export default function ProfilePage() {
   const [name, setName] = useState(user?.name || '')
   const [email, setEmail] = useState(user?.email || '')
   const [phone, setPhone] = useState(user?.phone || '+91 98401 23456')
+  const [avatar, setAvatar] = useState(user?.avatar || '')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
 
+  // Sync avatar if user updates
+  useEffect(() => {
+    if (user?.avatar) {
+      setAvatar(user.avatar)
+    }
+  }, [user?.avatar])
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    // 1. File Type Validation
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
+      toast.error(
+        'Invalid Image Type',
+        'Only JPG, PNG, and WebP format images are supported.'
+      )
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+
+    // 2. File Size Validation (<= 2MB)
+    const fileSizeMB = file.size / (1024 * 1024)
+    if (fileSizeMB > MAX_IMAGE_SIZE_MB) {
+      toast.error(
+        'File Too Large',
+        `Image size must be less than ${MAX_IMAGE_SIZE_MB}MB. (Current: ${fileSizeMB.toFixed(1)}MB)`
+      )
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+
+    // Read and convert to base64 data URL
+    const reader = new FileReader()
+    reader.onload = () => {
+      const base64Url = reader.result
+      setAvatar(base64Url)
+      if (updateProfile) {
+        updateProfile({ avatar: base64Url })
+      }
+      toast.success(
+        'Photo Uploaded',
+        'Profile picture updated successfully.'
+      )
+    }
+    reader.onerror = () => {
+      toast.error('Upload Error', 'Failed to read image file. Please try another image.')
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleRemovePhoto = () => {
+    setAvatar('')
+    if (updateProfile) {
+      updateProfile({ avatar: '' })
+    }
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    toast.info('Photo Removed', 'Profile avatar reset to initial letters.')
+  }
+
   const handleSaveProfile = (e) => {
     e.preventDefault()
+    if (updateProfile) {
+      updateProfile({ name, email, phone, avatar })
+    }
     toast.success('Profile Updated', 'Personal information saved successfully.')
   }
 
@@ -99,24 +168,42 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 w-full">
+      {/* Hidden file input with strict type accept */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/jpg,image/webp"
+        className="hidden"
+        onChange={handleImageFileChange}
+      />
+
       {/* Header Profile Banner */}
       <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-          <div className="relative">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-primary to-blue-400 text-white flex items-center justify-center text-3xl font-black shadow-md">
-              {user?.name?.charAt(0) || 'U'}
-            </div>
+          <div className="relative group">
+            {avatar ? (
+              <img
+                src={avatar}
+                alt={user?.name || 'User'}
+                className="w-20 h-20 rounded-2xl object-cover border-2 border-primary/20 shadow-md"
+              />
+            ) : (
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-tr from-primary to-blue-400 text-white flex items-center justify-center text-3xl font-black shadow-md">
+                {user?.name?.charAt(0) || 'U'}
+              </div>
+            )}
             <button
               type="button"
-              className="absolute -bottom-1 -right-1 p-1.5 rounded-lg bg-surface border border-border text-text-secondary hover:text-text-primary shadow-sm"
-              title="Change profile picture"
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute -bottom-1 -right-1 p-2 rounded-xl bg-surface border border-border text-primary hover:bg-primary hover:text-white shadow-md transition-all group-hover:scale-105"
+              title="Upload new profile photo (JPG, PNG, WebP)"
             >
-              <Camera className="w-3.5 h-3.5" />
+              <Camera className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5 flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight">
                 {user?.name || 'Authorized Staff'}
@@ -129,10 +216,29 @@ export default function ProfilePage() {
               <Building className="w-3.5 h-3.5" />
               Thai Residency – Centralized Hotel Operations
             </p>
-            <p className="text-xs text-text-secondary flex items-center gap-2">
-              <Calendar className="w-3.5 h-3.5" />
-              Employee ID: <strong className="text-text-primary">{user?.employeeId || user?.staffId || 'TR-EMP-001'}</strong>
-            </p>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-text-secondary pt-0.5">
+              <span className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5" />
+                Employee ID: <strong className="text-text-primary">{user?.employeeId || user?.staffId || 'TR-EMP-001'}</strong>
+              </span>
+              <span className="text-border">•</span>
+              <span className="text-[11px] text-text-muted">
+                Supported formats: <strong className="text-text-secondary">JPG, PNG, WebP (Max 2MB)</strong>
+              </span>
+            </div>
+
+            {avatar && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={handleRemovePhoto}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-500 hover:text-rose-600 transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Remove photo
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -283,46 +389,97 @@ export default function ProfilePage() {
       ) : activeTab === 'users' ? (
         /* Employees & Roles View */
         <div className="space-y-4">
-          <div>
-            <h2 className="text-lg font-bold text-text flex items-center gap-2">
-              <Users className="w-5 h-5 text-primary" />
-              Employees & User Roles
-            </h2>
-            <p className="text-xs text-text-muted">
-              The 4 operational tiers: Owner (Super Admin), Supervisor (Admin), FO (Front Office), and HK (Housekeeping).
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-text flex items-center gap-2">
+                <Users className="w-5 h-5 text-primary" />
+                Employees & User Roles
+              </h2>
+              <p className="text-xs text-text-muted mt-0.5">
+                The 4 operational tiers: Owner (Super Admin), Supervisor (Admin), FO (Front Office), and HK (Housekeeping).
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-text-secondary bg-surface-muted border border-border px-3 py-1 rounded-full shrink-0">
+              {users.length} Employee{users.length !== 1 ? 's' : ''}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {users.map((u) => (
-              <div key={u.id} className="bg-surface rounded-2xl border border-border p-5 shadow-sm space-y-4">
-                <div className="flex items-start justify-between">
+          <CommonTable
+            caption="Employee list"
+            rowKey="id"
+            columns={[
+              {
+                key: 'name',
+                header: 'Employee',
+                primary: true,
+                render: (u) => (
                   <div className="flex items-center gap-3">
-                    <img src={u.avatar} alt={u.name} className="w-12 h-12 rounded-full object-cover border border-border" />
-                    <div>
-                      <h3 className="font-bold text-sm text-text">{u.name}</h3>
-                      <span className="text-[11px] text-text-muted">{u.title}</span>
+                    {u.avatar ? (
+                      <img
+                        src={u.avatar}
+                        alt={u.name}
+                        className="w-9 h-9 rounded-full object-cover border border-border shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                        {u.name?.charAt(0) || 'U'}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-semibold text-xs text-text-primary truncate">{u.name}</div>
+                      <div className="text-[11px] text-text-muted truncate">{u.title}</div>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/10 text-primary uppercase">
-                    {u.role}
+                ),
+              },
+              {
+                key: 'employeeId',
+                header: 'Employee ID',
+                render: (u) => (
+                  <span className="font-mono text-xs text-text-secondary">{u.employeeId}</span>
+                ),
+              },
+              {
+                key: 'department',
+                header: 'Department',
+                render: (u) => (
+                  <span className="text-xs text-text-primary">{u.department}</span>
+                ),
+              },
+              {
+                key: 'role',
+                header: 'Role',
+                render: (u) => (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-primary/10 text-primary uppercase tracking-wide">
+                    <BadgeCheck className="w-3.5 h-3.5" />
+                    {ROLE_LABELS[u.role] || u.role}
                   </span>
-                </div>
-
-                <div className="bg-surface-subtle p-3 rounded-xl border border-border space-y-1.5 text-xs text-text-muted">
-                  <div><strong>Employee ID:</strong> {u.employeeId}</div>
-                  <div><strong>Department:</strong> {u.department}</div>
-                  <div className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" /> {u.email}</div>
-                  <div className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> {u.phone}</div>
-                </div>
-
-                <div className="text-[11px] font-semibold text-text flex items-center gap-1">
-                  <BadgeCheck className="w-4 h-4 text-emerald-600" />
-                  Role: {ROLE_LABELS[u.role]}
-                </div>
-              </div>
-            ))}
-          </div>
+                ),
+              },
+              {
+                key: 'email',
+                header: 'Email',
+                render: (u) => (
+                  <span className="flex items-center gap-1.5 text-xs text-text-secondary">
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{u.email}</span>
+                  </span>
+                ),
+              },
+              {
+                key: 'phone',
+                header: 'Phone',
+                mobile: false,
+                render: (u) => (
+                  <span className="flex items-center gap-1.5 text-xs text-text-secondary">
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
+                    {u.phone}
+                  </span>
+                ),
+              },
+            ]}
+            rows={users}
+          />
         </div>
       ) : (
         /* System Settings & Reset Data View */

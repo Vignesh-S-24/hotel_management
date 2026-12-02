@@ -27,7 +27,8 @@ export const getNavItems = (role) => {
         { label: 'Laundry Tracking', to: '/app/laundry', icon: LaundryIcon, section: 'Resources' },
         { label: 'Daily Supplies', to: '/app/supplies', icon: SuppliesIcon, section: 'Resources' },
         { label: 'Central Stock', to: '/app/stock', icon: StockIcon, section: 'Resources' },
-        { label: 'Reports & Audits', to: '/app/reports', icon: ReportsIcon, section: 'Reports' },
+        { label: 'Reports', to: '/app/reports', icon: ReportsIcon, section: 'Reports' },
+        { label: 'Audit Log', to: '/app/audit-log', icon: TasksIcon, section: 'Reports' },
       ]
 
     case ROLES.SUPERVISOR:
@@ -42,6 +43,7 @@ export const getNavItems = (role) => {
         { label: 'Daily Supplies', to: '/app/supplies', icon: SuppliesIcon, section: 'Resources' },
         { label: 'Stock Management', to: '/app/stock', icon: StockIcon, section: 'Resources' },
         { label: 'Operational Reports', to: '/app/reports', icon: ReportsIcon, section: 'Reports' },
+        { label: 'Audit Log', to: '/app/audit-log', icon: TasksIcon, section: 'Reports' },
       ]
 
     case ROLES.FO:
@@ -56,6 +58,7 @@ export const getNavItems = (role) => {
         { label: 'Daily Supplies', to: '/app/supplies', icon: SuppliesIcon, section: 'Supplies' },
         { label: 'Stock & Issuance', to: '/app/stock', icon: StockIcon, section: 'Stock' },
         { label: 'Reports', to: '/app/reports', icon: ReportsIcon, section: 'Reports' },
+        { label: 'Audit Log', to: '/app/audit-log', icon: TasksIcon, section: 'Reports' },
       ]
 
     case ROLES.HK:
