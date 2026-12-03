@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   CheckSquare,
@@ -274,6 +275,10 @@ export default function DashboardPage() {
 
   const [hoveredDay, setHoveredDay] = useState(null)
   const [hoveredOps, setHoveredOps] = useState(false)
+  const [overviewFilter, setOverviewFilter] = useState(() => ({
+    preset: 'thisWeek',
+    ...getPresetRange('thisWeek'),
+  }))
 
   const formattedDate = new Date().toLocaleDateString('en-GB', {
     weekday: 'long',
@@ -294,14 +299,79 @@ export default function DashboardPage() {
       ? Math.round((roomBreakdown.list[1].count / roomBreakdown.total) * 100)
       : 0
 
-  const weeklyHousekeeping = [
-    { day: 'Mon', assigned: 8, completed: 8, pending: 4 },
-    { day: 'Tue', assigned: 12, completed: 10, pending: 6 },
-    { day: 'Wed', assigned: 10, completed: 7, pending: 4 },
-    { day: 'Thu', assigned: 10, completed: 7, pending: 4 },
-    { day: 'Fri', assigned: 12, completed: 10, pending: 6 },
-    { day: 'Sun', assigned: 10, completed: 10, pending: 6 },
-  ]
+  const weeklyHousekeeping = useMemo(() => {
+    const { preset, start: startStr, end: endStr } = overviewFilter
+    if (preset === 'previousWeek') {
+      return [
+        { day: 'Mon', assigned: 7, completed: 6, pending: 2 },
+        { day: 'Tue', assigned: 11, completed: 9, pending: 4 },
+        { day: 'Wed', assigned: 9, completed: 8, pending: 3 },
+        { day: 'Thu', assigned: 13, completed: 11, pending: 3 },
+        { day: 'Fri', assigned: 10, completed: 9, pending: 2 },
+        { day: 'Sat', assigned: 14, completed: 12, pending: 4 },
+        { day: 'Sun', assigned: 8, completed: 7, pending: 2 },
+      ]
+    }
+    if (preset === 'thisMonth' || preset === 'previousMonth') {
+      return [
+        { day: 'Wk 1', assigned: 12, completed: 10, pending: 3 },
+        { day: 'Wk 2', assigned: 14, completed: 12, pending: 4 },
+        { day: 'Wk 3', assigned: 11, completed: 9, pending: 5 },
+        { day: 'Wk 4', assigned: 15, completed: 13, pending: 3 },
+      ]
+    }
+    if (preset === 'thisQuarter' || preset === 'previousQuarter') {
+      return [
+        { day: 'M1', assigned: 13, completed: 11, pending: 3 },
+        { day: 'M2', assigned: 15, completed: 13, pending: 4 },
+        { day: 'M3', assigned: 12, completed: 10, pending: 2 },
+      ]
+    }
+    if (preset === 'thisYear' || preset === 'previousYear') {
+      return [
+        { day: 'Q1', assigned: 12, completed: 10, pending: 3 },
+        { day: 'Q2', assigned: 14, completed: 12, pending: 4 },
+        { day: 'Q3', assigned: 13, completed: 11, pending: 3 },
+        { day: 'Q4', assigned: 15, completed: 13, pending: 2 },
+      ]
+    }
+    if (preset === 'today' || preset === 'yesterday') {
+      return [
+        { day: preset === 'today' ? 'Today' : 'Yesterday', assigned: 11, completed: 9, pending: 3 },
+      ]
+    }
+    if (preset === 'custom' && startStr && endStr) {
+      const start = new Date(startStr)
+      const end = new Date(endStr)
+      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && start <= end) {
+        const days = []
+        const cur = new Date(start)
+        let idx = 0
+        while (cur <= end && days.length < 7) {
+          const label = cur.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })
+          const seed = (cur.getDate() + idx) % 6
+          days.push({
+            day: label,
+            assigned: 8 + seed,
+            completed: 6 + (seed % 5),
+            pending: 2 + (seed % 4),
+          })
+          cur.setDate(cur.getDate() + 1)
+          idx += 1
+        }
+        return days
+      }
+    }
+    return [
+      { day: 'Mon', assigned: 8, completed: 8, pending: 4 },
+      { day: 'Tue', assigned: 12, completed: 10, pending: 6 },
+      { day: 'Wed', assigned: 10, completed: 7, pending: 4 },
+      { day: 'Thu', assigned: 14, completed: 12, pending: 3 },
+      { day: 'Fri', assigned: 11, completed: 9, pending: 5 },
+      { day: 'Sat', assigned: 15, completed: 13, pending: 4 },
+      { day: 'Sun', assigned: 9, completed: 8, pending: 2 },
+    ]
+  }, [overviewFilter])
 
   return (
     <div className="space-y-5 pb-8">
@@ -560,30 +630,30 @@ export default function DashboardPage() {
           <div className="grid grid-cols-2 gap-3">
             <Link
               to="/app/tasks"
-              className="rounded-xl bg-blue-50/80 hover:bg-blue-100/80 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
+              className="rounded-xl bg-blue-50/80 dark:bg-blue-500/10 hover:bg-blue-100/80 dark:hover:bg-blue-500/20 border border-blue-200/50 dark:border-blue-500/20 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
             >
-              <ClipboardCheck className="w-6 h-6 text-blue-600" />
+              <ClipboardCheck className="w-6 h-6 text-blue-600 dark:text-blue-400" />
               <span className="text-xs font-semibold text-text-primary">Assign Task</span>
             </Link>
             <Link
               to="/app/floor-walk"
-              className="rounded-xl bg-sky-50/80 hover:bg-sky-100/80 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
+              className="rounded-xl bg-sky-50/80 dark:bg-sky-500/10 hover:bg-sky-100/80 dark:hover:bg-sky-500/20 border border-sky-200/50 dark:border-sky-500/20 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
             >
-              <Footprints className="w-6 h-6 text-sky-600" />
+              <Footprints className="w-6 h-6 text-sky-600 dark:text-sky-400" />
               <span className="text-xs font-semibold text-text-primary">Floor Walk</span>
             </Link>
             <Link
               to="/app/rooms"
-              className="rounded-xl bg-purple-50/80 hover:bg-purple-100/80 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
+              className="rounded-xl bg-purple-50/80 dark:bg-purple-500/10 hover:bg-purple-100/80 dark:hover:bg-purple-500/20 border border-purple-200/50 dark:border-purple-500/20 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
             >
-              <BedDouble className="w-6 h-6 text-purple-600" />
+              <BedDouble className="w-6 h-6 text-purple-600 dark:text-purple-400" />
               <span className="text-xs font-semibold text-text-primary">Room Status</span>
             </Link>
             <Link
               to="/app/supplies"
-              className="rounded-xl bg-emerald-50/80 hover:bg-emerald-100/80 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
+              className="rounded-xl bg-emerald-50/80 dark:bg-emerald-500/10 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 border border-emerald-200/50 dark:border-emerald-500/20 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
             >
-              <Boxes className="w-6 h-6 text-emerald-600" />
+              <Boxes className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
               <span className="text-xs font-semibold text-text-primary">Add Supply</span>
             </Link>
           </div>
@@ -597,7 +667,7 @@ export default function DashboardPage() {
             <AlertCircle className="w-4 h-4 text-rose-500" />
             <h2 className="text-sm sm:text-base font-bold text-text-primary">Needs attention</h2>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 text-xs font-bold tabular-nums">
+          <span className="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-bold tabular-nums">
             {totalAttentionCount}
           </span>
         </div>
@@ -605,9 +675,9 @@ export default function DashboardPage() {
         {totalAttentionCount > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {roomsNeedingAssignment > 0 && (
-              <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5 flex items-center justify-between gap-3">
+              <div className="bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/25 rounded-xl p-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                     <AlertCircle className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -738,9 +808,7 @@ export default function DashboardPage() {
                 Housekeeping Overview
               </h2>
             </div>
-            <span className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-medium text-text-secondary bg-slate-50/60">
-              This Week
-            </span>
+            <CommonDateRangeFilter value={overviewFilter} onChange={setOverviewFilter} />
           </div>
 
           <div className="flex items-center justify-center gap-5 text-xs text-text-secondary mb-4">

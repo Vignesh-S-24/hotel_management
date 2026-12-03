@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import {
   FileBarChart,
   Download,
@@ -78,10 +79,10 @@ export default function ReportsPage() {
 
   const [activeReport, setActiveReport] = useState('daily_tasks')
   const [viewMode, setViewMode] = useState('chart')
-  const [dateRange, setDateRange] = useState('30d')
-  const [customStartDate, setCustomStartDate] = useState('')
-  const [customEndDate, setCustomEndDate] = useState('')
-  const [customMenuOpen, setCustomMenuOpen] = useState(false)
+  const [dateFilter, setDateFilter] = useState(() => ({
+    preset: 'thisMonth',
+    ...getPresetRange('thisMonth'),
+  }))
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [filterOpen, setFilterOpen] = useState(false)
@@ -145,101 +146,7 @@ export default function ReportsPage() {
       <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm space-y-3.5">
         {/* Top Row: Date Range Dropdown (+ Custom Date Inputs) + View Mode Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex flex-wrap items-center gap-2.5">
-            <div className="relative inline-flex items-center">
-              <Calendar className="w-4 h-4 text-text-secondary absolute left-3 pointer-events-none" />
-              <select
-                value={dateRange}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setDateRange(val)
-                  setCustomMenuOpen(val === 'custom')
-                }}
-                className="pl-9 pr-8 py-2 rounded-xl border border-border bg-surface text-xs font-semibold text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
-              >
-                <option value="today">Today</option>
-                <option value="7d">Last 7 days</option>
-                <option value="30d">Last 30 days</option>
-                <option value="custom">Custom Range</option>
-              </select>
-            </div>
-
-            {dateRange === 'custom' && (
-              <button
-                type="button"
-                onClick={() => setCustomMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:bg-surface-muted text-xs font-medium text-text-primary transition-colors"
-              >
-                <Calendar className="w-3.5 h-3.5 text-primary" />
-                <span>
-                  {customStartDate && customEndDate
-                    ? `${customStartDate} – ${customEndDate}`
-                    : 'Select dates'}
-                </span>
-              </button>
-            )}
-
-            {dateRange === 'custom' && customMenuOpen && (
-              <div className="absolute left-0 top-full mt-2 z-40 w-72 rounded-2xl border border-border bg-surface p-4 shadow-overlay space-y-3 animate-pop-in">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-text-primary">Custom Date Range</span>
-                  <button
-                    type="button"
-                    onClick={() => setCustomMenuOpen(false)}
-                    className="w-6 h-6 rounded-full hover:bg-surface-muted flex items-center justify-center text-text-secondary"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">
-                      Start Date
-                    </label>
-                    <input
-                      type="date"
-                      value={customStartDate}
-                      onChange={(e) => setCustomStartDate(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-border bg-surface text-xs font-medium text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">
-                      End Date
-                    </label>
-                    <input
-                      type="date"
-                      value={customEndDate}
-                      onChange={(e) => setCustomEndDate(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-xl border border-border bg-surface text-xs font-medium text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomStartDate('')
-                      setCustomEndDate('')
-                      setCustomMenuOpen(false)
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-text-secondary hover:bg-surface-muted"
-                  >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCustomMenuOpen(false)}
-                    className="px-3.5 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-hover"
-                  >
-                    Apply
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <CommonDateRangeFilter value={dateFilter} onChange={setDateFilter} align="left" />
 
           <div className="flex items-center gap-3">
             <span className="text-xs text-text-secondary font-medium">
@@ -312,18 +219,13 @@ export default function ReportsPage() {
 
           {(selectedCategory !== 'all' ||
             searchQuery.trim() !== '' ||
-            dateRange !== '30d' ||
-            customStartDate ||
-            customEndDate) && (
+            dateFilter.preset !== 'thisMonth') && (
             <button
               type="button"
               onClick={() => {
                 setSelectedCategory('all')
                 setSearchQuery('')
-                setDateRange('30d')
-                setCustomStartDate('')
-                setCustomEndDate('')
-                setCustomMenuOpen(false)
+                setDateFilter({ preset: 'thisMonth', ...getPresetRange('thisMonth') })
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 text-rose-600 text-xs font-semibold transition-colors shrink-0"
             >

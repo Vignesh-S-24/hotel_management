@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import {
   ShieldCheck,
   Download,
@@ -53,6 +54,10 @@ export default function AuditLogPage() {
   const toast = useToast()
   const [search, setSearch] = useState('')
   const [selectedActor, setSelectedActor] = useState('all')
+  const [dateFilter, setDateFilter] = useState(() => ({
+    preset: 'thisMonth',
+    ...getPresetRange('thisMonth'),
+  }))
 
   const actors = useMemo(() => {
     const names = new Set(
@@ -63,6 +68,11 @@ export default function AuditLogPage() {
 
   const filteredLogs = useMemo(() => {
     return activityLogs.filter((log) => {
+      const ts = log.timestamp || log.createdAt
+      if (ts && dateFilter.start && dateFilter.end) {
+        const logDate = new Date(ts).toISOString().split('T')[0]
+        if (logDate < dateFilter.start || logDate > dateFilter.end) return false
+      }
       const actor = log.actorName || log.user || 'System'
       if (selectedActor !== 'all' && actor !== selectedActor) return false
       if (!search.trim()) return true
@@ -74,7 +84,7 @@ export default function AuditLogPage() {
         (log.details || '').toLowerCase().includes(q)
       )
     })
-  }, [activityLogs, search, selectedActor])
+  }, [activityLogs, search, selectedActor, dateFilter])
 
   const groupedByDate = useMemo(() => {
     const groups = []
@@ -178,6 +188,7 @@ export default function AuditLogPage() {
             </option>
           ))}
         </select>
+        <CommonDateRangeFilter value={dateFilter} onChange={setDateFilter} />
       </div>
 
       {/* Timeline */}
