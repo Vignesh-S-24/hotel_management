@@ -16,13 +16,17 @@ import {
   Coffee,
   BarChart3,
   List,
+  Search,
+  SlidersHorizontal,
+  Check,
+  X,
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../components/common/CommonToast'
-import CommonSelect from '../../components/common/CommonSelect'
 import CommonTable from '../../components/common/CommonTable'
 import CommonBadge from '../../components/common/CommonBadge'
+import { formatStatusLabel } from '../../utils/formatStatus'
 
 export default function ReportsPage() {
   const { user } = useAuth()
@@ -74,6 +78,13 @@ export default function ReportsPage() {
 
   const [activeReport, setActiveReport] = useState('daily_tasks')
   const [viewMode, setViewMode] = useState('chart')
+  const [dateRange, setDateRange] = useState('30d')
+  const [customStartDate, setCustomStartDate] = useState('')
+  const [customEndDate, setCustomEndDate] = useState('')
+  const [customMenuOpen, setCustomMenuOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState('all')
+  const [filterOpen, setFilterOpen] = useState(false)
 
   const reportOptions = [
     { id: 'daily_tasks', label: '1. Daily Task Report', count: tasks.length },
@@ -130,52 +141,349 @@ export default function ReportsPage() {
         </button>
       </div>
 
-      {/* Report Selection with CommonSelect */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-border pb-3">
-        <CommonSelect
-          label="Select Operational Report (25 Specifications)"
-          value={activeReport}
-          onChange={(e) => setActiveReport(e.target.value)}
-          options={reportOptions.map((rep) => ({
-            value: rep.id,
-            label: `${rep.label} (${rep.count} records)`,
-          }))}
-          className="w-full sm:w-[480px]"
-          selectClassName="text-xs font-semibold"
-        />
+      {/* Report Filter Bar */}
+      <div className="bg-surface rounded-2xl border border-border p-4 shadow-sm space-y-3.5">
+        {/* Top Row: Date Range Dropdown (+ Custom Date Inputs) + View Mode Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex flex-wrap items-center gap-2.5">
+            <div className="relative inline-flex items-center">
+              <Calendar className="w-4 h-4 text-text-secondary absolute left-3 pointer-events-none" />
+              <select
+                value={dateRange}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setDateRange(val)
+                  setCustomMenuOpen(val === 'custom')
+                }}
+                className="pl-9 pr-8 py-2 rounded-xl border border-border bg-surface text-xs font-semibold text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
+              >
+                <option value="today">Today</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
+                <option value="custom">Custom Range</option>
+              </select>
+            </div>
 
-        <div className="flex items-center gap-3 pb-1">
-          <span className="text-xs text-text-secondary font-medium">
-            Total: <strong>{reportOptions.find((r) => r.id === activeReport)?.count || 0}</strong> records
-          </span>
-          <div className="inline-flex rounded-xl bg-surface-muted p-1 border border-border">
-            <button
-              type="button"
-              onClick={() => setViewMode('chart')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                viewMode === 'chart'
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              Chart View
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                viewMode === 'list'
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              List View
-            </button>
+            {dateRange === 'custom' && (
+              <button
+                type="button"
+                onClick={() => setCustomMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:bg-surface-muted text-xs font-medium text-text-primary transition-colors"
+              >
+                <Calendar className="w-3.5 h-3.5 text-primary" />
+                <span>
+                  {customStartDate && customEndDate
+                    ? `${customStartDate} – ${customEndDate}`
+                    : 'Select dates'}
+                </span>
+              </button>
+            )}
+
+            {dateRange === 'custom' && customMenuOpen && (
+              <div className="absolute left-0 top-full mt-2 z-40 w-72 rounded-2xl border border-border bg-surface p-4 shadow-overlay space-y-3 animate-pop-in">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-text-primary">Custom Date Range</span>
+                  <button
+                    type="button"
+                    onClick={() => setCustomMenuOpen(false)}
+                    className="w-6 h-6 rounded-full hover:bg-surface-muted flex items-center justify-center text-text-secondary"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">
+                      Start Date
+                    </label>
+                    <input
+                      type="date"
+                      value={customStartDate}
+                      onChange={(e) => setCustomStartDate(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-border bg-surface text-xs font-medium text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-secondary mb-1">
+                      End Date
+                    </label>
+                    <input
+                      type="date"
+                      value={customEndDate}
+                      onChange={(e) => setCustomEndDate(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-border bg-surface text-xs font-medium text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomStartDate('')
+                      setCustomEndDate('')
+                      setCustomMenuOpen(false)
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-text-secondary hover:bg-surface-muted"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustomMenuOpen(false)}
+                    className="px-3.5 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-hover"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-text-secondary font-medium">
+              Total: <strong>{reportOptions.find((r) => r.id === activeReport)?.count || 0}</strong> records
+            </span>
+            <div className="inline-flex rounded-xl bg-surface-muted p-1 border border-border">
+              <button
+                type="button"
+                onClick={() => setViewMode('chart')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  viewMode === 'chart'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                Chart View
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  viewMode === 'list'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                List View
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* Search Input + Filter Button + Clear Option */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-text-secondary absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search report name, category..."
+              className="w-full pl-10 pr-9 py-2 rounded-xl border border-border bg-background text-sm text-text-primary placeholder:text-text-secondary/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full hover:bg-surface-muted flex items-center justify-center text-text-secondary"
+                title="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setFilterOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border bg-surface hover:bg-surface-muted text-xs font-semibold text-text-primary transition-colors shrink-0"
+            title="Filter reports"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-text-secondary" />
+            <span>Filters</span>
+            {selectedCategory !== 'all' && (
+              <span className="w-2 h-2 rounded-full bg-gold" />
+            )}
+          </button>
+
+          {(selectedCategory !== 'all' ||
+            searchQuery.trim() !== '' ||
+            dateRange !== '30d' ||
+            customStartDate ||
+            customEndDate) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory('all')
+                setSearchQuery('')
+                setDateRange('30d')
+                setCustomStartDate('')
+                setCustomEndDate('')
+                setCustomMenuOpen(false)
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 text-rose-600 text-xs font-semibold transition-colors shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Clear</span>
+            </button>
+          )}
+        </div>
+
+        {/* Category Pills (Staff, Rooms, Repairs, etc.) */}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {[
+            { id: 'tasks', label: 'Staff', count: tasks.length, defaultReport: 'employee_performance' },
+            { id: 'rooms', label: 'Rooms', count: rooms.length, defaultReport: 'room_status' },
+            { id: 'maintenance', label: 'Repairs', count: maintenanceRequests.length, defaultReport: 'maintenance' },
+            { id: 'laundry', label: 'Laundry', count: laundryItems.length, defaultReport: 'laundry_dispatch' },
+            { id: 'stock', label: 'Stock', count: stockItems.length, defaultReport: 'inventory_balance' },
+            { id: 'meals', label: 'Breakfast & Tea', count: (mealRecords.length > 0 ? mealRecords : breakfastRecords).length + teaCoffeeRecords.length, defaultReport: 'daily_breakfast' },
+            { id: 'activity', label: 'Activity', count: activityLogs.length, defaultReport: 'daily_activity' },
+          ]
+            .filter(
+              (cat) =>
+                !searchQuery.trim() ||
+                cat.label.toLowerCase().includes(searchQuery.toLowerCase())
+            )
+            .map((cat) => {
+              const isActive = selectedCategory === cat.id
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    if (isActive) {
+                      setSelectedCategory('all')
+                    } else {
+                      setSelectedCategory(cat.id)
+                      setActiveReport(cat.defaultReport)
+                    }
+                  }}
+                  className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                    isActive
+                      ? 'bg-primary text-white border-primary shadow-sm'
+                      : 'bg-background text-text-primary border-border hover:bg-surface-muted'
+                  }`}
+                >
+                  <span>{cat.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-surface-muted text-text-secondary'
+                    }`}
+                  >
+                    {cat.count}
+                  </span>
+                </button>
+              )
+            })}
+        </div>
       </div>
+
+      {/* Filter Modal */}
+      {filterOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4 animate-fade-in">
+          <div className="bg-surface w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-border p-5 sm:p-6 shadow-overlay max-h-[85vh] overflow-y-auto space-y-5 animate-pop-in">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-text-primary">Filter reports</h3>
+              <button
+                type="button"
+                onClick={() => setFilterOpen(false)}
+                className="w-8 h-8 rounded-full hover:bg-surface-muted flex items-center justify-center text-text-secondary"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Category */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-text-secondary">Category</div>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'all', label: 'Any' },
+                  { id: 'tasks', label: 'Tasks' },
+                  { id: 'rooms', label: 'Room status' },
+                  { id: 'laundry', label: 'Laundry' },
+                  { id: 'stock', label: 'Stock' },
+                  { id: 'maintenance', label: 'Maintenance' },
+                  { id: 'meals', label: 'Breakfast & Tea' },
+                  { id: 'activity', label: 'Activity' },
+                ].map((cat) => {
+                  const active = selectedCategory === cat.id
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                        active
+                          ? 'bg-gold text-white border-gold shadow-sm'
+                          : 'bg-surface text-text-primary border-border hover:bg-surface-muted'
+                      }`}
+                    >
+                      {active && <Check className="w-3.5 h-3.5" />}
+                      {cat.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Report Type */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-text-secondary">Report type</div>
+              <div className="flex flex-wrap gap-2">
+                {reportOptions.map((rep) => {
+                  const active = activeReport === rep.id
+                  return (
+                    <button
+                      key={rep.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveReport(rep.id)
+                        setFilterOpen(false)
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                        active
+                          ? 'bg-gold text-white border-gold shadow-sm'
+                          : 'bg-surface text-text-primary border-border hover:bg-surface-muted'
+                      }`}
+                    >
+                      {active && <Check className="w-3.5 h-3.5" />}
+                      {rep.label.replace(/^\d+\.\s*/, '')}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('all')
+                  setSearchQuery('')
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-text-secondary hover:bg-surface-muted"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterOpen(false)}
+                className="px-5 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Chart / Graph View */}
       {viewMode === 'chart' && (() => {
@@ -366,7 +674,7 @@ export default function ReportsPage() {
               { key: 'number', header: 'Room', primary: true, render: (r) => <span className="font-bold text-text-primary">Room {r.number}</span> },
               { key: 'type', header: 'Type' },
               { key: 'cleaningType', header: 'Cleaning Activity', render: (r) => <span className="capitalize">{r.cleaningType || 'Regular'}</span> },
-              { key: 'status', header: 'Status', render: (r) => <CommonBadge tone={r.status === 'ready' ? 'success' : 'neutral'}>{r.status}</CommonBadge> },
+              { key: 'status', header: 'Status', render: (r) => <CommonBadge tone={r.status === 'ready' ? 'success' : 'neutral'}>{formatStatusLabel(r.status)}</CommonBadge> },
               { key: 'verificationRemarks', header: 'Verification Note', render: (r) => r.verificationRemarks || '—' },
             ]}
             rows={rooms}
@@ -381,7 +689,7 @@ export default function ReportsPage() {
               { key: 'assignedToName', header: 'Housekeeper' },
               { key: 'standardTime', header: 'Standard Time', render: () => '30 mins' },
               { key: 'actualTime', header: 'Actual Elapsed', render: () => '27 mins' },
-              { key: 'status', header: 'Status', render: (t) => <CommonBadge tone="success">{t.status}</CommonBadge> },
+              { key: 'status', header: 'Status', render: (t) => <CommonBadge tone="success">{formatStatusLabel(t.status)}</CommonBadge> },
             ]}
             rows={tasks.filter((t) => t.category === 'Room Cleaning')}
           />
@@ -471,7 +779,7 @@ export default function ReportsPage() {
               { key: 'itemName', header: 'Item' },
               { key: 'requestedQty', header: 'Requested Qty' },
               { key: 'currentBalance', header: 'Stock at Request', render: (r) => <span className="text-rose-600 font-semibold">{r.currentBalance} (Zero Verified)</span> },
-              { key: 'status', header: 'Status', render: (r) => <CommonBadge tone={r.status === 'APPROVED' ? 'success' : r.status === 'PENDING' ? 'warning' : 'neutral'}>{r.status}</CommonBadge> },
+              { key: 'status', header: 'Status', render: (r) => <CommonBadge tone={r.status === 'APPROVED' ? 'success' : r.status === 'PENDING' ? 'warning' : 'neutral'}>{formatStatusLabel(r.status)}</CommonBadge> },
             ]}
             rows={stockRequests}
           />
@@ -527,9 +835,9 @@ export default function ReportsPage() {
               { key: 'roomOrArea', header: 'Room / Area', primary: true, render: (m) => <span className="font-bold text-text-primary">{m.roomOrArea}</span> },
               { key: 'category', header: 'Category' },
               { key: 'issueDescription', header: 'Issue' },
-              { key: 'priority', header: 'Priority', render: (m) => <CommonBadge tone={m.priority === 'CRITICAL' ? 'error' : m.priority === 'HIGH' ? 'warning' : 'neutral'}>{m.priority}</CommonBadge> },
+              { key: 'priority', header: 'Priority', render: (m) => <CommonBadge tone={m.priority === 'CRITICAL' ? 'error' : m.priority === 'HIGH' ? 'warning' : 'neutral'}>{formatStatusLabel(m.priority)}</CommonBadge> },
               { key: 'roomBlocked', header: 'Room Blocked', render: (m) => m.roomBlocked ? <span className="text-rose-600 font-bold">Yes (Blocked)</span> : 'No' },
-              { key: 'status', header: 'Status', render: (m) => <CommonBadge tone={m.status === 'VERIFIED' ? 'success' : m.status === 'PENDING' ? 'warning' : 'neutral'}>{m.status}</CommonBadge> },
+              { key: 'status', header: 'Status', render: (m) => <CommonBadge tone={m.status === 'VERIFIED' ? 'success' : m.status === 'PENDING' ? 'warning' : 'neutral'}>{formatStatusLabel(m.status)}</CommonBadge> },
             ]}
             rows={maintenanceRequests}
           />

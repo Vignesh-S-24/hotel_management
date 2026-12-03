@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext'
 import { TASK_STATUS, TASK_PRIORITY, ROLES } from '../../utils/constants'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
+import { formatStatusLabel } from '../../utils/formatStatus'
 import CommonModal from '../../components/common/CommonModal'
 import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonTable from '../../components/common/CommonTable'
@@ -48,21 +49,13 @@ export default function TaskVerificationPage() {
   const [dueTime, setDueTime] = useState('14:00')
   const [instructions, setInstructions] = useState('')
 
-  // Filter tasks based on role:
-  // Supervisors and Owners see all tasks.
-  // HK and FO see their own assigned tasks.
   const myTasks = (tasks || []).filter((t) => {
     if (isSupervisorOrOwner) return true
     return t.assignedToId === user?.staffId || t.assignedToId === user?.id
   })
 
-  // Tasks in VERIFICATION_PENDING (Section 4 & 19: Level 1 Task Verification by Supervisor)
   const pendingTasks = myTasks.filter(
     (t) => t.status === TASK_STATUS.VERIFICATION_PENDING
-  )
-
-  const otherTasks = myTasks.filter(
-    (t) => t.status !== TASK_STATUS.VERIFICATION_PENDING
   )
 
   const handleApprove = (task) => {
@@ -247,7 +240,7 @@ export default function TaskVerificationPage() {
               header: 'Priority',
               render: (t) => (
                 <CommonBadge tone={t.priority === 'urgent' ? 'error' : t.priority === 'high' ? 'warning' : 'neutral'}>
-                  {t.priority}
+                  {formatStatusLabel(t.priority)}
                 </CommonBadge>
               ),
             },
@@ -267,7 +260,7 @@ export default function TaskVerificationPage() {
                       : 'neutral'
                   }
                 >
-                  {t.status.toUpperCase()}
+                  {formatStatusLabel(t.status)}
                 </CommonBadge>
               ),
             },

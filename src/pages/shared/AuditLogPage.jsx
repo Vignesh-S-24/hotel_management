@@ -194,7 +194,7 @@ export default function AuditLogPage() {
                 </div>
 
                 {/* Timeline Items */}
-                <div className="relative space-y-3 before:absolute before:left-[88px] sm:before:left-[104px] before:top-2 before:bottom-2 before:w-px before:bg-border">
+                <div className="relative space-y-3 before:absolute before:left-[98px] sm:before:left-[118px] before:top-2 before:bottom-2 before:w-px before:bg-border">
                   {group.items.map((log, idx) => {
                     const actor = log.actorName || log.user || 'System'
                     const ts = log.timestamp || log.at || log.createdAt
@@ -209,7 +209,7 @@ export default function AuditLogPage() {
 
                         {/* Node Icon */}
                         <div
-                          className={`relative z-10 w-8 h-8 rounded-full border flex items-center justify-center shrink-0 mt-1 ${style.bg}`}
+                          className={`relative z-10 w-8 h-8 rounded-full border ring-4 ring-surface flex items-center justify-center shrink-0 mt-1 ${style.bg}`}
                         >
                           <Icon className="w-3.5 h-3.5" />
                         </div>

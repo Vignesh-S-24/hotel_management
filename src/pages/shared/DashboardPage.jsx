@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   CheckSquare,
@@ -31,6 +31,12 @@ import {
   ArrowLeftRight,
   PlusSquare,
   BarChart3,
+  Calendar,
+  Zap,
+  ArrowRight,
+  Circle,
+  Footprints,
+  Paintbrush,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
@@ -53,13 +59,6 @@ const AVATAR_PALETTES = [
   'bg-indigo-100 text-indigo-800',
 ]
 
-function getInitials(name = '') {
-  const parts = String(name).trim().split(/\s+/)
-  if (parts.length === 0 || !parts[0]) return 'ST'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[1][0]).toUpperCase()
-}
-
 function formatTime(isoOrDate) {
   if (!isoOrDate) return ''
   const d = new Date(isoOrDate)
@@ -68,6 +67,7 @@ function formatTime(isoOrDate) {
 }
 
 function DonutChart({ segments, total }) {
+  const [hoveredSeg, setHoveredSeg] = useState(null)
   const size = 148
   const strokeWidth = 18
   const radius = (size - strokeWidth) / 2
@@ -77,6 +77,15 @@ function DonutChart({ segments, total }) {
 
   return (
     <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      {hoveredSeg && (
+        <div className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-20 whitespace-nowrap rounded-xl bg-slate-900 text-white px-2.5 py-1.5 text-[11px] shadow-lg pointer-events-none">
+          <span className="font-bold">{hoveredSeg.label}:</span>{' '}
+          <span className="tabular-nums">{hoveredSeg.count}</span>{' '}
+          <span className="text-slate-300">
+            ({total > 0 ? Math.round((hoveredSeg.count / total) * 100) : 0}%)
+          </span>
+        </div>
+      )}
       <svg width={size} height={size} className="-rotate-90">
         <circle
           cx={size / 2}
@@ -101,17 +110,20 @@ function DonutChart({ segments, total }) {
                 r={radius}
                 fill="transparent"
                 stroke={seg.color}
-                strokeWidth={strokeWidth}
+                strokeWidth={hoveredSeg?.key === seg.key ? strokeWidth + 3 : strokeWidth}
                 strokeDasharray={`${dashLength} ${circumference}`}
                 strokeDashoffset={dashOffset}
                 strokeLinecap="butt"
+                className="cursor-pointer transition-all"
+                onMouseEnter={() => setHoveredSeg(seg)}
+                onMouseLeave={() => setHoveredSeg(null)}
               />
             )
           })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-        <span className="text-3xl font-black text-slate-900 leading-none">{total}</span>
-        <span className="text-[11px] font-medium text-slate-500 mt-1">Total Rooms</span>
+        <span className="text-3xl font-black text-text-primary leading-none">{total}</span>
+        <span className="text-[11px] font-medium text-text-secondary mt-1">Rooms</span>
       </div>
     </div>
   )
@@ -127,9 +139,9 @@ function StatMiniCard({ icon: Icon, iconBg, value, label, sublabel, to }) {
         <Icon className="w-4 h-4" />
       </div>
       <div>
-        <div className="text-2xl font-black text-slate-900 leading-tight">{value}</div>
-        <div className="text-xs font-medium text-slate-500 mt-0.5">{label}</div>
-        {sublabel && <div className="text-[11px] text-slate-400 mt-0.5">{sublabel}</div>}
+        <div className="text-2xl font-black text-text-primary leading-tight">{value}</div>
+        <div className="text-xs font-medium text-text-secondary mt-0.5">{label}</div>
+        {sublabel && <div className="text-[11px] text-text-secondary mt-0.5">{sublabel}</div>}
       </div>
     </Link>
   )
@@ -139,7 +151,7 @@ function SectionSubheading({ title }) {
   return (
     <div className="flex items-center gap-2 mb-2.5">
       <span className="w-1 h-4 rounded-full bg-amber-500 inline-block" />
-      <h3 className="text-sm font-bold text-slate-800">{title}</h3>
+      <h3 className="text-sm font-bold text-text-primary">{title}</h3>
     </div>
   )
 }
@@ -150,17 +162,9 @@ export default function DashboardPage() {
   const {
     tasks = [],
     rooms = [],
-    laundryItems = [],
     stockItems = [],
-    floorInspections = [],
     activityLogs = [],
-    maintenanceRequests = [],
-    mealRecords = [],
-    breakfastRecords = [],
-    teaCoffeeRecords = [],
   } = useData()
-
-  const todayStr = new Date().toISOString().split('T')[0]
 
   // Room status breakdown for donut chart
   const roomBreakdown = useMemo(() => {
@@ -194,79 +198,17 @@ export default function DashboardPage() {
     return { total, list }
   }, [rooms])
 
-  // Housekeepers on shift
-  const housekeepers = useMemo(() => {
-    const hkUsers = users.filter((u) => u.role === ROLES.HK)
-    return hkUsers.map((hk, idx) => {
-      const activeCount = tasks.filter(
-        (t) =>
-          t.assignedTo === hk.id &&
-          [TASK_STATUS.ASSIGNED, TASK_STATUS.IN_PROGRESS].includes(t.status)
-      ).length
-      return {
-        ...hk,
-        initials: getInitials(hk.name),
-        firstName: (hk.name || 'Staff').split(' ')[0],
-        activeCount,
-        palette: AVATAR_PALETTES[idx % AVATAR_PALETTES.length],
-        isBusy: activeCount > 0,
-      }
-    })
-  }, [users, tasks])
-
   // Daily tasks metrics
-  const totalTasks = tasks.length
   const pendingTasks = tasks.filter(
     (t) => t.status === TASK_STATUS.PENDING || t.status === TASK_STATUS.ASSIGNED
   ).length
   const inProgressTasks = tasks.filter((t) => t.status === TASK_STATUS.IN_PROGRESS).length
-  const verificationTasks = tasks.filter(
-    (t) => t.status === TASK_STATUS.VERIFICATION_PENDING
-  ).length
   const verifiedTasks = tasks.filter(
     (t) => t.status === TASK_STATUS.VERIFIED || t.status === TASK_STATUS.COMPLETED
   ).length
-  const rejectedTasks = tasks.filter(
-    (t) => t.status === TASK_STATUS.REJECTED || t.status === TASK_STATUS.REWORK_REQUIRED
-  ).length
-
-  // Floor walk status
-  const todayWalks = floorInspections.filter((f) => f.date === todayStr)
-  const morningWalkDone = todayWalks.some(
-    (f) => f.shift === 'morning' || f.type === 'morning' || f.timeOfDay === 'Morning'
-  )
-  const eveningWalkDone = todayWalks.some(
-    (f) => f.shift === 'evening' || f.type === 'evening' || f.timeOfDay === 'Evening'
-  )
-
-  // Laundry metrics
-  const dirtyLaundry = laundryItems.reduce((acc, i) => acc + Number(i.dirtyQty || 0), 0)
-  const atLaundry = laundryItems.reduce(
-    (acc, i) => acc + Number(i.sentQty || i.atLaundryQty || 0),
-    0
-  )
-  const freshLaundry = laundryItems.reduce((acc, i) => acc + Number(i.freshQty || 0), 0)
 
   // Maintenance metrics
   const underMaintenance = rooms.filter((r) => r.maintenanceBlocked).length
-  const maintenancePending = maintenanceRequests.filter(
-    (m) => m.status === 'PENDING' || m.status === 'IN_PROGRESS'
-  ).length
-  const maintenanceDone = maintenanceRequests.filter(
-    (m) => m.status === 'COMPLETED' || m.status === 'RESOLVED'
-  ).length
-
-  // Meals & Tea/Coffee
-  const todayAllMeals =
-    mealRecords && mealRecords.length > 0
-      ? mealRecords
-      : (breakfastRecords || []).map((b) => ({ ...b, mealType: 'Breakfast' }))
-  const todayMealsCount = todayAllMeals
-    .filter((m) => m.date === todayStr)
-    .reduce((sum, m) => sum + Number(m.customersServed || 0), 0)
-  const todayTeaCoffeeCount = teaCoffeeRecords
-    .filter((t) => t.date === todayStr)
-    .reduce((sum, t) => sum + Number(t.teaCount || 0) + Number(t.coffeeCount || 0), 0)
 
   // Needs attention items
   const roomsNeedingAssignment = rooms.filter(
@@ -319,7 +261,7 @@ export default function DashboardPage() {
     unavailableStaff.length > 0 && {
       id: 'staff',
       icon: UserX,
-      iconBg: 'bg-slate-100 text-slate-600',
+      iconBg: 'bg-surface-muted text-text-secondary',
       title: `${unavailableStaff.length} housekeeper${unavailableStaff.length > 1 ? 's' : ''} unavailable`,
       subtitle: unavailableStaff.slice(0, 2).map((u) => u.name).join(', '),
       to: user?.role === ROLES.OWNER ? '/app/users' : '/app/profile',
@@ -330,75 +272,103 @@ export default function DashboardPage() {
 
   const recentLogs = activityLogs.slice(0, 8)
 
+  const [hoveredDay, setHoveredDay] = useState(null)
+  const [hoveredOps, setHoveredOps] = useState(false)
+
+  const formattedDate = new Date().toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+
+  const readyRoomsCount = rooms.filter(
+    (r) => r.status === ROOM_STATUS.READY || r.status === ROOM_STATUS.AVAILABLE
+  ).length
+  const completedOpsCount = readyRoomsCount + verifiedTasks
+  const totalOpsCount = Math.max(completedOpsCount + inProgressTasks + pendingTasks, 1)
+  const opsCompletionPct = Math.round((completedOpsCount / totalOpsCount) * 100)
+
+  const occupiedPct =
+    roomBreakdown.total > 0
+      ? Math.round((roomBreakdown.list[1].count / roomBreakdown.total) * 100)
+      : 0
+
+  const weeklyHousekeeping = [
+    { day: 'Mon', assigned: 8, completed: 8, pending: 4 },
+    { day: 'Tue', assigned: 12, completed: 10, pending: 6 },
+    { day: 'Wed', assigned: 10, completed: 7, pending: 4 },
+    { day: 'Thu', assigned: 10, completed: 7, pending: 4 },
+    { day: 'Fri', assigned: 12, completed: 10, pending: 6 },
+    { day: 'Sun', assigned: 10, completed: 10, pending: 6 },
+  ]
+
   return (
-    <div className="space-y-4 pb-6">
+    <div className="space-y-5 pb-8">
       {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-primary to-blue-700 text-white rounded-2xl px-5 py-3.5 sm:px-6 sm:py-4 shadow-md relative overflow-hidden">
-        <div className="relative z-10 max-w-2xl">
-          <h1 className="text-lg sm:text-xl font-black tracking-tight mb-0.5">
-            Welcome back, {user?.name}!
+      <div className="relative rounded-2xl overflow-hidden shadow-md bg-primary text-white min-h-[132px] flex items-center">
+        <div className="absolute left-0 top-0 bottom-0 w-2.5 bg-gradient-to-b from-amber-400 via-amber-500 to-orange-500 rounded-r-full" />
+
+        <div className="relative z-10 px-6 sm:px-8 py-5 max-w-xl">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+            Welcome back, {user?.name || 'Owner'}!
           </h1>
-          <p className="text-xs sm:text-sm text-white/85 leading-snug">
-            Centralized operations management for Thai Residency. Real-time visibility into daily floor walks, room turnaround, laundry logistics, supplies, and employee task verifications.
+          <p className="text-xs sm:text-sm text-blue-100/90 mt-1">
+            Here&apos;s your residency overview for today.
           </p>
+          <div className="flex items-center gap-2 text-xs text-blue-100/80 mt-3 font-medium">
+            <Calendar className="w-3.5 h-3.5 text-blue-200" />
+            <span>{formattedDate}</span>
+          </div>
         </div>
       </div>
 
-      {/* Room KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+      {/* 4 KPI Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
-            label: 'TOTAL ROOMS',
+            label: 'Total Rooms',
             value: roomBreakdown.total,
-            sub: `${roomBreakdown.total > 0 ? Math.round((roomBreakdown.list[1].count / roomBreakdown.total) * 100) : 0}% occupied`,
-            icon: Building2,
-            iconBg: 'bg-slate-100 text-slate-700',
-            to: '/app/rooms',
-          },
-          {
-            label: 'OCCUPIED',
-            value: roomBreakdown.list[1].count,
-            icon: User,
+            trend: '↑ 0%',
+            trendColor: 'text-emerald-600',
+            icon: BedDouble,
             iconBg: 'bg-blue-50 text-blue-600',
+            waveColor: '#dbeafe',
+            strokeColor: '#93c5fd',
             to: '/app/rooms',
           },
           {
-            label: 'AVAILABLE',
-            value: roomBreakdown.list[0].count,
-            sub: `${rooms.filter((r) => r.status === ROOM_STATUS.READY).length} ready`,
-            icon: CheckCircle2,
+            label: 'Occupied',
+            value: roomBreakdown.list[1].count,
+            trend: `↑ ${occupiedPct}%`,
+            trendColor: 'text-emerald-600',
+            icon: User,
             iconBg: 'bg-emerald-50 text-emerald-600',
+            waveColor: '#d1fae5',
+            strokeColor: '#6ee7b7',
             to: '/app/rooms',
           },
           {
-            label: 'CLEANING',
+            label: 'Cleaning',
             value: roomBreakdown.list[2].count,
-            sub: `${roomsNeedingAssignment} unassigned`,
-            icon: Sparkles,
+            trend: '↑ 0%',
+            trendColor: 'text-emerald-600',
+            icon: Paintbrush,
             iconBg: 'bg-amber-50 text-amber-600',
+            waveColor: '#fef3c7',
+            strokeColor: '#fcd34d',
             to: '/app/rooms',
           },
           {
-            label: 'INSPECTION',
-            value: roomBreakdown.list[3].count,
-            icon: ClipboardCheck,
-            iconBg: 'bg-purple-50 text-purple-600',
-            to: '/app/room-verification',
-          },
-          {
-            label: 'REPAIR',
+            label: 'Repair',
             value: roomBreakdown.list[4].count,
+            trend: '↓ 0%',
+            trendColor: 'text-rose-500',
             icon: Wrench,
-            iconBg: 'bg-rose-50 text-rose-600',
+            iconBg: 'bg-rose-50 text-rose-500',
+            waveColor: '#ffe4e6',
+            strokeColor: '#fda4af',
             to: '/app/maintenance',
-          },
-          {
-            label: 'READY',
-            value: rooms.filter((r) => r.status === ROOM_STATUS.READY).length,
-            sub: 'Can be allocated',
-            icon: BadgeCheck,
-            iconBg: 'bg-teal-50 text-teal-600',
-            to: '/app/rooms',
           },
         ].map((kpi) => {
           const Icon = kpi.icon
@@ -406,464 +376,441 @@ export default function DashboardPage() {
             <Link
               key={kpi.label}
               to={kpi.to}
-              className="bg-surface rounded-xl border border-slate-100 p-3 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-2"
+              className="relative bg-surface rounded-2xl border border-border p-4 sm:p-5 shadow-sm hover:shadow-md transition-all overflow-hidden group"
             >
-              <div className="flex items-center justify-between">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${kpi.iconBg}`}>
-                  <Icon className="w-4 h-4" />
+              <div className="relative z-10 flex items-center gap-3.5">
+                <div
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${kpi.iconBg}`}
+                >
+                  <Icon className="w-5 h-5" />
                 </div>
-                <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />
-              </div>
-              <div>
-                <div className="text-xl font-black text-slate-900 leading-tight">{kpi.value}</div>
-                <div className="text-[10px] font-bold tracking-wider text-slate-500 uppercase mt-0.5">
-                  {kpi.label}
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-text-secondary">{kpi.label}</div>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-2xl font-bold text-text-primary tabular-nums">
+                      {kpi.value}
+                    </span>
+                    <span className={`text-[11px] font-semibold ${kpi.trendColor}`}>
+                      {kpi.trend}
+                    </span>
+                  </div>
                 </div>
-                {kpi.sub && <div className="text-[11px] text-slate-400 mt-0.5">{kpi.sub}</div>}
               </div>
+              <svg
+                viewBox="0 0 200 40"
+                preserveAspectRatio="none"
+                className="absolute bottom-0 left-0 right-0 w-full h-8 pointer-events-none"
+              >
+                <path
+                  d="M0,26 C35,10 70,34 115,18 C150,6 175,22 200,14 L200,40 L0,40 Z"
+                  fill={kpi.waveColor}
+                  fillOpacity="0.65"
+                />
+                <path
+                  d="M0,26 C35,10 70,34 115,18 C150,6 175,22 200,14"
+                  fill="none"
+                  stroke={kpi.strokeColor}
+                  strokeWidth="1.5"
+                  strokeOpacity="0.7"
+                />
+              </svg>
             </Link>
           )
         })}
       </div>
 
-      {/* Quick actions */}
-      <div>
-        <h2 className="text-sm sm:text-base font-bold text-slate-900 mb-2 px-0.5">Quick actions</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          <Link
-            to="/app/rooms"
-            className="bg-surface rounded-xl border border-slate-100 p-3 shadow-sm hover:shadow-md transition-all flex items-center gap-2.5"
-          >
-            <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-              <BedDouble className="w-4 h-4" />
+      {/* Middle Row: Today's Operations + Room Status + Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Today's Operations */}
+        <div className="lg:col-span-4 bg-surface rounded-2xl border border-border p-5 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-text-primary" />
+              <h2 className="text-sm sm:text-base font-bold text-text-primary">
+                Today&apos;s Operations
+              </h2>
             </div>
-            <span className="text-xs font-bold text-slate-800">Add Room</span>
-          </Link>
-          <Link
-            to="/app/rooms"
-            className="bg-surface rounded-xl border border-slate-100 p-3 shadow-sm hover:shadow-md transition-all flex items-center gap-2.5"
-          >
-            <div className="w-9 h-9 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-              <UserPlus className="w-4 h-4" />
+            <Link
+              to="/app/tasks"
+              className="text-xs font-semibold text-primary hover:opacity-80 flex items-center gap-1"
+            >
+              View Details <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 my-2">
+            <div
+              onMouseEnter={() => setHoveredOps(true)}
+              onMouseLeave={() => setHoveredOps(false)}
+              className="relative w-28 h-28 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              {hoveredOps && (
+                <div className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-20 w-36 rounded-xl bg-slate-900 text-white px-2.5 py-2 text-[11px] shadow-lg pointer-events-none">
+                  <div className="font-bold mb-1 border-b border-white/15 pb-0.5">
+                    Operations ({opsCompletionPct}%)
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-blue-300">Ready</span>
+                    <span className="font-bold tabular-nums">{readyRoomsCount}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-amber-300">In Progress</span>
+                    <span className="font-bold tabular-nums">{inProgressTasks}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-300">Pending</span>
+                    <span className="font-bold tabular-nums">{pendingTasks}</span>
+                  </div>
+                </div>
+              )}
+              <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="transparent"
+                  stroke="#f1f5f9"
+                  strokeWidth="10"
+                />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="transparent"
+                  stroke="#10b981"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray={`${(opsCompletionPct / 100) * 251.2} 251.2`}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-xl font-extrabold text-text-primary tabular-nums">
+                  {opsCompletionPct}%
+                </span>
+                <span className="text-[11px] font-medium text-text-secondary">Completed</span>
+              </div>
             </div>
-            <span className="text-xs font-bold text-slate-800">Assign Housekeeper</span>
-          </Link>
-          <Link
-            to="/app/tasks"
-            className="bg-surface rounded-xl border border-slate-100 p-3 shadow-sm hover:shadow-md transition-all flex items-center gap-2.5"
-          >
-            <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <ArrowLeftRight className="w-4 h-4" />
+
+            <div className="flex-1 space-y-2.5">
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+                <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
+                <span className="font-bold text-text-primary tabular-nums">{readyRoomsCount}</span>
+                <span className="text-text-secondary">Ready</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+                <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+                <span className="font-bold text-text-primary tabular-nums">{inProgressTasks}</span>
+                <span className="text-text-secondary">In Progress</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+                <Circle className="w-4 h-4 text-text-secondary shrink-0" />
+                <span className="font-bold text-text-primary tabular-nums">{pendingTasks}</span>
+                <span className="text-text-secondary">Pending</span>
+              </div>
             </div>
-            <span className="text-xs font-bold text-slate-800">Reassign Task</span>
-          </Link>
-          <Link
-            to="/app/rooms"
-            className="bg-surface rounded-xl border border-slate-100 p-3 shadow-sm hover:shadow-md transition-all flex items-center gap-2.5"
-          >
-            <div className="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4" />
+          </div>
+
+          <div className="mt-4 h-2 w-full bg-surface-muted rounded-full overflow-hidden">
+            <div
+              className="h-full bg-blue-600 rounded-full transition-all duration-500"
+              style={{ width: `${Math.max(opsCompletionPct, 8)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Room Status */}
+        <div className="lg:col-span-4 bg-surface rounded-2xl border border-border p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <Building2 className="w-4 h-4 text-text-primary" />
+            <h2 className="text-sm sm:text-base font-bold text-text-primary">Room Status</h2>
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <DonutChart segments={roomBreakdown.list} total={roomBreakdown.total} />
+
+            <div className="flex-1 space-y-2">
+              {roomBreakdown.list.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => navigate('/app/rooms')}
+                  className="w-full flex items-center justify-between text-xs sm:text-sm hover:bg-surface-muted px-2 py-1 rounded-lg transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="text-text-secondary font-medium">{item.label}</span>
+                  </div>
+                  <span className="font-bold text-text-primary tabular-nums">{item.count}</span>
+                </button>
+              ))}
             </div>
-            <span className="text-xs font-bold text-slate-800">View Cleaning</span>
-          </Link>
-          <Link
-            to="/app/stock"
-            className="bg-surface rounded-xl border border-slate-100 p-3 shadow-sm hover:shadow-md transition-all flex items-center gap-2.5"
-          >
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <PlusSquare className="w-4 h-4" />
-            </div>
-            <span className="text-xs font-bold text-slate-800">Add Inventory</span>
-          </Link>
-          <Link
-            to="/app/reports"
-            className="bg-surface rounded-xl border border-slate-100 p-3 shadow-sm hover:shadow-md transition-all flex items-center gap-2.5"
-          >
-            <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <BarChart3 className="w-4 h-4" />
-            </div>
-            <span className="text-xs font-bold text-slate-800">View Reports</span>
-          </Link>
+          </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="lg:col-span-4 bg-surface rounded-2xl border border-border p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <Zap className="w-4 h-4 text-text-primary" />
+            <h2 className="text-sm sm:text-base font-bold text-text-primary">Quick Actions</h2>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Link
+              to="/app/tasks"
+              className="rounded-xl bg-blue-50/80 hover:bg-blue-100/80 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
+            >
+              <ClipboardCheck className="w-6 h-6 text-blue-600" />
+              <span className="text-xs font-semibold text-text-primary">Assign Task</span>
+            </Link>
+            <Link
+              to="/app/floor-walk"
+              className="rounded-xl bg-sky-50/80 hover:bg-sky-100/80 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
+            >
+              <Footprints className="w-6 h-6 text-sky-600" />
+              <span className="text-xs font-semibold text-text-primary">Floor Walk</span>
+            </Link>
+            <Link
+              to="/app/rooms"
+              className="rounded-xl bg-purple-50/80 hover:bg-purple-100/80 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
+            >
+              <BedDouble className="w-6 h-6 text-purple-600" />
+              <span className="text-xs font-semibold text-text-primary">Room Status</span>
+            </Link>
+            <Link
+              to="/app/supplies"
+              className="rounded-xl bg-emerald-50/80 hover:bg-emerald-100/80 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center"
+            >
+              <Boxes className="w-6 h-6 text-emerald-600" />
+              <span className="text-xs font-semibold text-text-primary">Add Supply</span>
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* Top Grid: Room Status Overview + Needs Attention */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Room Status Overview Card */}
-        <div className="lg:col-span-6 bg-surface rounded-2xl border border-slate-100 p-4 sm:p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3.5">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">Room status overview</h2>
-            <button
-              type="button"
-              onClick={() => navigate('/app/rooms')}
-              className="text-xs font-medium text-slate-400 hover:text-primary transition-colors"
-            >
-              Tap to filter
-            </button>
+      {/* Needs Attention */}
+      <div className="bg-surface rounded-2xl border border-border p-5 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-4 h-4 text-rose-500" />
+            <h2 className="text-sm sm:text-base font-bold text-text-primary">Needs attention</h2>
           </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-6">
-            <DonutChart segments={roomBreakdown.list} total={roomBreakdown.total} />
-
-            <div className="flex-1 w-full space-y-2.5">
-              {roomBreakdown.list.map((item) => {
-                const pct =
-                  roomBreakdown.total > 0
-                    ? Math.round((item.count / roomBreakdown.total) * 100)
-                    : 0
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => navigate('/app/rooms')}
-                    className="w-full flex items-center justify-between text-left hover:bg-slate-50 px-2 py-1 rounded-lg transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="w-2.5 h-2.5 rounded-sm shrink-0"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="text-sm text-slate-700 font-medium">{item.label}</span>
-                    </div>
-                    <div className="flex items-center gap-4 tabular-nums">
-                      <span className="text-sm font-bold text-slate-900">{item.count}</span>
-                      <span className="text-xs text-slate-400 w-8 text-right">{pct}%</span>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 text-xs font-bold tabular-nums">
+            {totalAttentionCount}
+          </span>
         </div>
 
-        {/* Needs Attention */}
-        <div className="lg:col-span-6 space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">Needs attention</h2>
-            <span className="w-6 h-6 rounded-full bg-rose-50 text-rose-600 text-xs font-bold flex items-center justify-center">
-              {totalAttentionCount}
-            </span>
-          </div>
-
-          <div className="space-y-2.5">
+        {totalAttentionCount > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {roomsNeedingAssignment > 0 && (
-              <div className="bg-orange-50/80 border border-orange-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+              <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
-                    <AlertCircle className="w-5 h-5" />
+                  <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <AlertCircle className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-slate-900 truncate">
-                      {roomsNeedingAssignment} room{roomsNeedingAssignment > 1 ? 's' : ''} need cleaning assignment
+                    <div className="text-xs sm:text-sm font-bold text-text-primary truncate">
+                      {roomsNeedingAssignment} room{roomsNeedingAssignment > 1 ? 's' : ''} need cleaning
                     </div>
-                    <div className="text-xs text-slate-500 truncate">
-                      Waiting for housekeeper assignment
+                    <div className="text-[11px] text-text-secondary truncate">
+                      Waiting for assignment
                     </div>
                   </div>
                 </div>
                 <Link
                   to="/app/rooms"
-                  className="px-4 py-1.5 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors shrink-0"
+                  className="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors shrink-0"
                 >
                   Assign
                 </Link>
               </div>
             )}
 
-            {attentionItems.length > 0 ? (
-              attentionItems.map((item) => {
-                const Icon = item.icon
-                return (
-                  <Link
-                    key={item.id}
-                    to={item.to}
-                    className="bg-surface border border-slate-100 rounded-2xl p-3.5 shadow-sm hover:shadow-md hover:border-slate-200 transition-all flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.iconBg}`}>
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 truncate">{item.title}</div>
-                        <div className="text-xs text-slate-500 truncate">{item.subtitle}</div>
-                      </div>
+            {attentionItems.map((item) => {
+              const Icon = item.icon
+              return (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  className="bg-surface-muted/60 border border-border rounded-xl p-3.5 hover:bg-surface-muted/70 transition-all flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${item.iconBg}`}
+                    >
+                      <Icon className="w-4 h-4" />
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                  </Link>
-                )
-              })
-            ) : (
-              roomsNeedingAssignment === 0 && (
-                <div className="bg-surface border border-slate-100 rounded-2xl p-6 text-center text-sm text-slate-500">
-                  All caught up! No urgent items need attention.
-                </div>
-              )
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Housekeepers on shift */}
-      <div>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900">Housekeepers on shift</h2>
-          <Link
-            to={user?.role === ROLES.OWNER ? '/app/users' : '/app/profile'}
-            className="text-xs font-semibold text-slate-500 hover:text-primary flex items-center gap-0.5"
-          >
-            Staff <ChevronRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {housekeepers.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            {housekeepers.map((hk) => (
-              <div
-                key={hk.id}
-                className="bg-surface rounded-2xl border border-slate-100 p-4 shadow-sm flex flex-col items-center text-center"
-              >
-                <div className="relative mb-2.5">
-                  <div
-                    className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-sm ${hk.palette}`}
-                  >
-                    {hk.initials}
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-text-primary truncate">
+                        {item.title}
+                      </div>
+                      <div className="text-[11px] text-text-secondary truncate">{item.subtitle}</div>
+                    </div>
                   </div>
-                  <span
-                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white ${
-                      hk.isBusy ? 'bg-amber-500' : 'bg-emerald-500'
-                    }`}
-                  />
-                </div>
-                <div className="text-sm font-bold text-slate-900 truncate w-full">{hk.firstName}</div>
-                <div className="text-xs text-slate-400 mt-0.5">{hk.activeCount} active</div>
-              </div>
-            ))}
+                  <ChevronRight className="w-4 h-4 text-text-secondary shrink-0" />
+                </Link>
+              )
+            })}
           </div>
         ) : (
-          <div className="bg-surface rounded-2xl border border-slate-100 p-5 text-sm text-slate-500 text-center">
-            No housekeeping staff found.
+          <div className="py-4 text-center text-xs sm:text-sm text-text-secondary">
+            All caught up! No urgent items need attention.
           </div>
         )}
       </div>
 
-      {/* Operations Today */}
-      <div className="space-y-3.5">
-        <h2 className="text-sm sm:text-base font-bold text-slate-900 px-0.5">Operations today</h2>
-
-        {/* Daily tasks */}
-        <div>
-          <SectionSubheading title="Daily tasks" />
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-            <StatMiniCard
-              icon={CheckSquare}
-              iconBg="bg-slate-100 text-slate-700"
-              value={totalTasks}
-              label="Total tasks"
-              to="/app/tasks"
-            />
-            <StatMiniCard
-              icon={Clock}
-              iconBg="bg-amber-50 text-amber-600"
-              value={pendingTasks}
-              label="Pending"
-              to="/app/tasks"
-            />
-            <StatMiniCard
-              icon={Play}
-              iconBg="bg-blue-50 text-blue-600"
-              value={inProgressTasks}
-              label="In progress"
-              to="/app/tasks"
-            />
-            <StatMiniCard
-              icon={ClipboardCheck}
-              iconBg="bg-purple-50 text-purple-600"
-              value={verificationTasks}
-              label="Verification"
-              to="/app/task-verification"
-            />
-            <StatMiniCard
-              icon={BadgeCheck}
-              iconBg="bg-emerald-50 text-emerald-600"
-              value={verifiedTasks}
-              label="Verified"
-              to="/app/tasks"
-            />
-            <StatMiniCard
-              icon={RotateCcw}
-              iconBg="bg-rose-50 text-rose-600"
-              value={rejectedTasks}
-              label="Rejected"
-              to="/app/tasks"
-            />
-          </div>
-        </div>
-
-        {/* Floor walk & Breakfast / Tea */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div>
-            <SectionSubheading title="Floor walk" />
-            <div className="grid grid-cols-2 gap-3">
-              <StatMiniCard
-                icon={Sun}
-                iconBg="bg-amber-50 text-amber-500"
-                value={morningWalkDone ? 'Done' : 'Pending'}
-                label="Morning walk"
-                sublabel={morningWalkDone ? 'Completed today' : 'Morning pending'}
-                to="/app/floor-walk"
-              />
-              <StatMiniCard
-                icon={Moon}
-                iconBg="bg-orange-50 text-orange-500"
-                value={eveningWalkDone ? 'Done' : 'Pending'}
-                label="Evening walk"
-                sublabel={eveningWalkDone ? 'Completed today' : 'Evening pending'}
-                to="/app/floor-walk"
-              />
-            </div>
-          </div>
-
-          <div>
-            <SectionSubheading title="Breakfast & tea / coffee" />
-            <div className="grid grid-cols-2 gap-3">
-              <StatMiniCard
-                icon={UtensilsCrossed}
-                iconBg="bg-amber-50 text-amber-700"
-                value={todayMealsCount}
-                label="Meals served"
-                sublabel="Today's total"
-                to="/app/breakfast-tea"
-              />
-              <StatMiniCard
-                icon={Coffee}
-                iconBg="bg-yellow-50 text-yellow-700"
-                value={todayTeaCoffeeCount}
-                label="Tea & Coffee"
-                sublabel="Cups served today"
-                to="/app/breakfast-tea"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Laundry & Repair & Maintenance */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div>
-            <SectionSubheading title="Laundry" />
-            <div className="grid grid-cols-3 gap-3">
-              <StatMiniCard
-                icon={Shirt}
-                iconBg="bg-orange-50 text-orange-600"
-                value={dirtyLaundry}
-                label="Dirty"
-                to="/app/laundry"
-              />
-              <StatMiniCard
-                icon={Truck}
-                iconBg="bg-blue-50 text-blue-600"
-                value={atLaundry}
-                label="At laundry"
-                to="/app/laundry"
-              />
-              <StatMiniCard
-                icon={Sparkles}
-                iconBg="bg-emerald-50 text-emerald-600"
-                value={freshLaundry}
-                label="Fresh"
-                to="/app/laundry"
-              />
-            </div>
-          </div>
-
-          <div>
-            <SectionSubheading title="Repair & maintenance" />
-            <div className="grid grid-cols-3 gap-3">
-              <StatMiniCard
-                icon={Hammer}
-                iconBg="bg-rose-50 text-rose-600"
-                value={underMaintenance}
-                label="Under maintenance"
-                to="/app/maintenance"
-              />
-              <StatMiniCard
-                icon={Wrench}
-                iconBg="bg-amber-50 text-amber-600"
-                value={maintenancePending}
-                label="Maintenance pending"
-                to="/app/maintenance"
-              />
-              <StatMiniCard
-                icon={CheckCircle2}
-                iconBg="bg-emerald-50 text-emerald-600"
-                value={maintenanceDone}
-                label="Maintenance done"
-                to="/app/maintenance"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Live Activity */}
-      <div>
-        <div className="flex items-center justify-between mb-3 px-1">
-            <div className="flex items-center gap-3">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900">Live activity</h2>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 uppercase tracking-wider">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                LIVE
-              </span>
+      {/* Bottom Row: Recent Activity + Housekeeping Overview */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Recent Activity */}
+        <div className="lg:col-span-5 bg-surface rounded-2xl border border-border p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-text-primary" />
+              <h2 className="text-sm sm:text-base font-bold text-text-primary">Recent Activity</h2>
             </div>
             <Link
-              to="/app/reports"
-              className="text-xs font-semibold text-slate-500 hover:text-primary flex items-center gap-0.5"
+              to="/app/audit-log"
+              className="text-xs font-semibold text-primary hover:opacity-80 flex items-center gap-1"
             >
-              View all <ChevronRight className="w-3.5 h-3.5" />
+              View All <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="bg-surface rounded-3xl border border-slate-100 shadow-sm divide-y divide-slate-100">
-            {recentLogs.length > 0 ? (
-              recentLogs.map((log, idx) => {
-                const actorName = log.actorName || log.user || 'System'
-                const isSystem = actorName.toLowerCase() === 'system'
-                const palette = AVATAR_PALETTES[idx % AVATAR_PALETTES.length]
+          {recentLogs.length > 0 ? (
+            <div className="relative pl-4 space-y-4">
+              <div className="absolute left-[7px] top-2 bottom-2 w-0.5 bg-surface-muted" />
+              {recentLogs.slice(0, 4).map((log, idx) => {
+                const actorName = log.user || log.actor || 'System'
+                const dotColors = [
+                  'bg-emerald-500',
+                  'bg-purple-500',
+                  'bg-blue-500',
+                  'bg-amber-500',
+                ]
+                const iconBgs = [
+                  'bg-emerald-50 text-emerald-600',
+                  'bg-purple-50 text-purple-600',
+                  'bg-blue-50 text-blue-600',
+                  'bg-amber-50 text-amber-600',
+                ]
                 return (
-                  <div key={log.id || idx} className="p-4 flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
-                      {isSystem ? (
-                        <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
-                          <Cpu className="w-4 h-4" />
-                        </div>
-                      ) : (
-                        <div
-                          className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${palette}`}
-                        >
-                          {getInitials(actorName)}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm text-slate-800 leading-snug">
-                          <span className="font-bold text-slate-900">{actorName}</span>{' '}
-                          {log.message || log.action || 'updated status'}
-                        </p>
-                        {log.details && (
-                          <p className="text-xs text-slate-400 mt-0.5 truncate">{log.details}</p>
-                        )}
-                      </div>
+                  <div key={log.id || idx} className="relative flex items-start gap-3">
+                    <span
+                      className={`absolute -left-[13px] top-3 w-2 h-2 rounded-full ring-4 ring-surface ${
+                        dotColors[idx % dotColors.length]
+                      }`}
+                    />
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                        iconBgs[idx % iconBgs.length]
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
                     </div>
-                    <div className="text-[11px] font-medium text-slate-400 shrink-0 tabular-nums">
-                      {formatTime(log.timestamp || log.at || log.createdAt)}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs sm:text-sm font-semibold text-text-primary leading-snug truncate">
+                        {log.message || log.action || `${actorName} updated status`}
+                      </p>
+                      <p className="text-[11px] text-text-secondary mt-0.5">
+                        {formatTime(log.timestamp || log.at || log.createdAt) || 'Today'} •{' '}
+                        {log.module || log.category || 'Operations'}
+                      </p>
                     </div>
                   </div>
                 )
-              })
-            ) : (
-              <div className="p-8 text-center text-sm text-slate-400">
-                No recent activity recorded yet.
-              </div>
-            )}
+              })}
+            </div>
+          ) : (
+            <div className="py-8 text-center text-xs sm:text-sm text-text-secondary">
+              No recent activity recorded yet.
+            </div>
+          )}
+        </div>
+
+        {/* Housekeeping Overview */}
+        <div className="lg:col-span-7 bg-surface rounded-2xl border border-border p-5 shadow-sm flex flex-col justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              <h2 className="text-sm sm:text-base font-bold text-text-primary">
+                Housekeeping Overview
+              </h2>
+            </div>
+            <span className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-medium text-text-secondary bg-slate-50/60">
+              This Week
+            </span>
           </div>
+
+          <div className="flex items-center justify-center gap-5 text-xs text-text-secondary mb-4">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
+              <span>Assigned</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+              <span>Completed</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+              <span>Pending</span>
+            </div>
+          </div>
+
+          <div className="relative flex items-end gap-2 sm:gap-4 h-40 pt-2 pl-7 pr-2">
+            <div className="absolute left-0 top-2 bottom-6 flex flex-col justify-between text-[10px] text-text-secondary tabular-nums">
+              <span>15</span>
+              <span>10</span>
+              <span>5</span>
+              <span>0</span>
+            </div>
+
+            {weeklyHousekeeping.map((d) => (
+              <div
+                key={d.day}
+                onMouseEnter={() => setHoveredDay(d.day)}
+                onMouseLeave={() => setHoveredDay(null)}
+                className="relative flex-1 flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer group"
+              >
+                {hoveredDay === d.day && (
+                  <div className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-20 w-32 rounded-xl bg-slate-900 text-white px-2.5 py-2 text-[11px] shadow-lg pointer-events-none">
+                    <div className="font-bold mb-1 border-b border-white/15 pb-0.5">{d.day}</div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-blue-300">Assigned</span>
+                      <span className="font-bold tabular-nums">{d.assigned}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-emerald-300">Completed</span>
+                      <span className="font-bold tabular-nums">{d.completed}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-amber-300">Pending</span>
+                      <span className="font-bold tabular-nums">{d.pending}</span>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-end gap-1 h-full w-full justify-center">
+                  <div
+                    className="w-2.5 sm:w-3.5 bg-blue-600 group-hover:bg-blue-500 rounded-t-md transition-all"
+                    style={{ height: `${(d.assigned / 15) * 100}%` }}
+                  />
+                  <div
+                    className="w-2.5 sm:w-3.5 bg-emerald-500 group-hover:bg-emerald-400 rounded-t-md transition-all"
+                    style={{ height: `${(d.completed / 15) * 100}%` }}
+                  />
+                  <div
+                    className="w-2.5 sm:w-3.5 bg-amber-400 group-hover:bg-amber-300 rounded-t-md transition-all"
+                    style={{ height: `${(d.pending / 15) * 100}%` }}
+                  />
+                </div>
+                <span className="text-[11px] font-medium text-text-secondary group-hover:text-text-primary transition-colors">
+                  {d.day}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   )

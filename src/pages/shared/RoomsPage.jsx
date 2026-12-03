@@ -82,21 +82,35 @@ export default function RoomsPage() {
   const getStatusBadge = (status) => {
     switch (status) {
       case ROOM_STATUS.OCCUPIED:
+      case ROOM_STATUS.NOT_AVAILABLE:
         return <CommonBadge tone="neutral">Occupied</CommonBadge>
+      case ROOM_STATUS.AVAILABLE:
+        return <CommonBadge tone="success">Available</CommonBadge>
       case ROOM_STATUS.CHECKOUT_PENDING:
         return <CommonBadge tone="warning">Checkout Pending</CommonBadge>
       case ROOM_STATUS.CLEANING_PENDING:
-        return <CommonBadge tone="error">Cleaning Pending</CommonBadge>
+      case ROOM_STATUS.CLEANING_REQUIRED:
+        return <CommonBadge tone="error">Needs Cleaning</CommonBadge>
+      case ROOM_STATUS.CLEANING_ASSIGNED:
+        return <CommonBadge tone="info">Cleaning Assigned</CommonBadge>
       case ROOM_STATUS.CLEANING_IN_PROGRESS:
         return <CommonBadge tone="info">Cleaning In Progress</CommonBadge>
+      case ROOM_STATUS.CLEANING_COMPLETED:
+        return <CommonBadge tone="violet">Cleaning Done</CommonBadge>
       case ROOM_STATUS.VERIFICATION_PENDING:
-        return <CommonBadge tone="violet" dot className="">Verification Pending</CommonBadge>
+      case ROOM_STATUS.INSPECTION_PENDING:
+        return <CommonBadge tone="violet" dot>Inspection Pending</CommonBadge>
       case ROOM_STATUS.RECLEAN_REQUIRED:
-        return <CommonBadge tone="warning">Reclean Required</CommonBadge>
+      case ROOM_STATUS.RE_CLEANING_REQUIRED:
+        return <CommonBadge tone="warning">Re-clean Required</CommonBadge>
       case ROOM_STATUS.READY:
         return <CommonBadge tone="success">Ready</CommonBadge>
-      default:
-        return <CommonBadge tone="neutral">{status}</CommonBadge>
+      default: {
+        const formatted = String(status || 'Unknown')
+          .replace(/_/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase())
+        return <CommonBadge tone="neutral">{formatted}</CommonBadge>
+      }
     }
   }
 
