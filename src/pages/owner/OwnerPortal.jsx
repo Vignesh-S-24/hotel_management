@@ -15,8 +15,7 @@ import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonInput from '../../components/common/CommonInput'
 import CommonTable from '../../components/common/CommonTable'
-import { useToast } from '../../components/common/CommonToast'
-
+import { toast } from 'react-toastify'
 export default function OwnerPortal() {
   const { user } = useAuth()
   const {
@@ -27,19 +26,17 @@ export default function OwnerPortal() {
     rooms,
     stockItems,
   } = useData()
-  const toast = useToast()
-
-  const [activeTab, setActiveTab] = useState('standard_consumption')
+const [activeTab, setActiveTab] = useState('standard_consumption')
   const [editingId, setEditingId] = useState(null)
   const [val, setVal] = useState('')
 
   const handleSaveStandard = (id) => {
     if (!val || isNaN(val)) {
-      toast.error('Validation Error', 'Please enter a valid numeric standard quantity.')
+      toast.error('Validation Error')
       return
     }
     updateStandardConsumption(id, Number(val))
-    toast.success('Standard Updated', 'Configured new room standard consumption.')
+    toast.success('Standard Updated')
     setEditingId(null)
   }
 
@@ -51,9 +48,6 @@ export default function OwnerPortal() {
             <Building className="w-6 h-6 text-primary" />
             Owner & Super Admin Control Center
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary">
-            Executive oversight, standard consumption benchmarks, material wastage audits, and system configuration.
-          </p>
         </div>
       </div>
 

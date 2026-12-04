@@ -27,7 +27,7 @@ import {
   MAINTENANCE_AREAS,
   ROLES,
 } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
@@ -44,9 +44,7 @@ export default function MaintenancePage() {
     addMaintenanceRequest,
     updateMaintenanceStatus,
   } = useData()
-  const toast = useToast()
-
-  // Tabs: 'rooms', 'pending', 'completed'
+// Tabs: 'rooms', 'pending', 'completed'
   const [activeTab, setActiveTab] = useState('rooms')
 
   // Modals
@@ -147,14 +145,14 @@ export default function MaintenancePage() {
       reportedBy: user?.name,
     })
 
-    toast.success('Maintenance Reported', `Request logged for ${targetType === 'room' ? `Room ${data.roomNumber}` : data.commonArea}`)
+    toast.success('Maintenance Reported')
     setShowAddModal(false)
     createForm.reset()
   }
 
   const handleStartWork = (req) => {
     updateMaintenanceStatus(req.id, MAINTENANCE_STATUS.IN_PROGRESS)
-    toast.info('Work Started', `Maintenance #${req.id} set to In Progress.`)
+    toast.info('Work Started')
   }
 
   const handleConfirmComplete = (data) => {
@@ -164,7 +162,7 @@ export default function MaintenancePage() {
       materialsUsed: data.materialsUsed,
       afterPhotos: [],
     })
-    toast.success('Work Completed', `Submitted #${selectedReq.id} for supervisor verification.`)
+    toast.success('Work Completed')
     setShowCompleteModal(false)
     setSelectedReq(null)
     completeForm.reset()
@@ -172,7 +170,7 @@ export default function MaintenancePage() {
 
   const handleVerify = (req) => {
     updateMaintenanceStatus(req.id, MAINTENANCE_STATUS.VERIFIED)
-    toast.success('Maintenance Verified', `Issue #${req.id} closed and verified.`)
+    toast.success('Maintenance Verified')
   }
 
   const handleConfirmReopen = (data) => {
@@ -180,7 +178,7 @@ export default function MaintenancePage() {
     updateMaintenanceStatus(selectedReq.id, MAINTENANCE_STATUS.REOPENED, {
       reopenedReason: data.reopenReason,
     })
-    toast.warning('Maintenance Reopened', `Task #${selectedReq.id} returned to pending.`)
+    toast.warning('Maintenance Reopened')
     setShowReopenModal(false)
     setSelectedReq(null)
     reopenForm.reset()
@@ -195,9 +193,6 @@ export default function MaintenancePage() {
             <Wrench className="w-6 h-6 text-primary" />
             Repair & Maintenance Management
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary">
-            Centralized tracking of room repairs, facility issues, work assignments, and supervisor verifications (Section 19).
-          </p>
         </div>
 
         <CommonButton

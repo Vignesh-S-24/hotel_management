@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import CommonSelect from '../../components/common/CommonSelect'
 import adminBanner from '../../assets/banners/admin-panel.jpg'
@@ -31,9 +31,7 @@ export default function ReportsPage() {
     maintenanceRequests = [],
     activityLogs = [],
   } = useData()
-  const toast = useToast()
-
-  const [dateFilter, setDateFilter] = useState(() => ({
+const [dateFilter, setDateFilter] = useState(() => ({
     preset: 'thisMonth',
     ...getPresetRange('thisMonth'),
   }))
@@ -91,7 +89,7 @@ export default function ReportsPage() {
   }, [activityLogs])
 
   const handleExport = () => {
-    toast.success('Report Exported', 'Generated CSV report for residence operations.')
+    toast.success('Report Exported')
   }
 
   const handleReset = () => {
@@ -99,7 +97,7 @@ export default function ReportsPage() {
     setSelectedStaff('all')
     setSelectedFacility('all')
     setDateFilter({ preset: 'thisMonth', ...getPresetRange('thisMonth') })
-    toast.info('Filters Reset', 'All report filters have been reset.')
+    toast.info('Filters Reset')
   }
 
   // Donut chart math
@@ -116,9 +114,6 @@ export default function ReportsPage() {
             <BarChart3 className="w-7 h-7 text-primary" />
             Reports
           </h1>
-          <p className="text-sm text-text-muted">
-            View detailed reports and insights about residence operations
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -268,7 +263,7 @@ export default function ReportsPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => toast.success('Filters Applied', 'Report view updated.')}
+            onClick={() => toast.success('Filters Applied')}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2447] hover:bg-[#17366B] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors"
           >
             <Filter className="h-3.5 w-3.5" />

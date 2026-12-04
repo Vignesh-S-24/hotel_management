@@ -1,13 +1,10 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
-import { KeyRound, Mail, ArrowRight, ShieldCheck } from 'lucide-react'
+import { KeyRound, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { DEMO_PASSWORD } from '../../data/users'
-import { ROLE_LABELS } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
 import thaiLogo from '../../assets/logo/ThaiLogo.svg'
 
 const loginSchema = yup.object({
@@ -16,16 +13,15 @@ const loginSchema = yup.object({
 })
 
 export default function Login() {
-  const { login, users } = useAuth()
+  const { login } = useAuth()
   const navigate = useNavigate()
-  const toast = useToast()
-  const [loading, setLoading] = useState(false)
+const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
 
   const {
     control,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm({
     resolver: yupResolver(loginSchema),
@@ -40,15 +36,8 @@ export default function Login() {
     if (!res.ok) {
       setError(res.error)
     } else {
-      toast.success('Signed in successfully', `Welcome back, ${res.user.name}`)
       navigate('/app/dashboard')
     }
-  }
-
-  const selectDemoAccount = (user) => {
-    setValue('identifier', user.email, { shouldValidate: true })
-    setValue('password', DEMO_PASSWORD, { shouldValidate: true })
-    setError('')
   }
 
   return (
@@ -113,14 +102,22 @@ export default function Login() {
                 control={control}
                 render={({ field }) => (
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     {...field}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-surface text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-border bg-surface text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                   />
                 )}
               />
               <KeyRound className="w-4 h-4 text-text-muted absolute left-3.5 top-3.5" />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3.5 top-3.5 text-text-muted hover:text-text"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
             {errors.password && (
               <p className="mt-1 text-xs text-rose-500 font-medium">{errors.password.message}</p>
@@ -135,39 +132,16 @@ export default function Login() {
             {loading ? 'Authenticating...' : 'Sign In to Operations'}
             <ArrowRight className="w-4 h-4" />
           </button>
+
+          <div className="flex items-center justify-between pt-2 text-xs">
+            <Link to="/forgot-password" className="font-semibold text-primary hover:underline">
+              Forgot password?
+            </Link>
+            <Link to="/signup" className="font-semibold text-primary hover:underline">
+              Create account (Sign Up)
+            </Link>
+          </div>
         </form>
-      </div>
-
-      {/* Demo Accounts Panel */}
-      <div className="bg-surface-subtle border border-border rounded-2xl p-5">
-        <div className="flex items-center gap-2 mb-3">
-          <ShieldCheck className="w-4 h-4 text-primary" />
-          <h2 className="text-xs font-bold uppercase tracking-wider text-text">
-            Quick Demo Login (Select Role)
-          </h2>
-        </div>
-        <p className="text-xs text-text-muted mb-3">
-          Tap any of the 4 operational roles below to auto-fill credentials:
-        </p>
-
-        <div className="grid grid-cols-1 gap-2">
-          {users.map((u) => (
-            <button
-              key={u.id}
-              type="button"
-              onClick={() => selectDemoAccount(u)}
-              className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-surface hover:border-primary/50 hover:bg-primary/5 transition-all text-left"
-            >
-              <div>
-                <div className="text-xs font-bold text-text">{u.name}</div>
-                <div className="text-[11px] text-text-muted">{u.email} • ID: {u.employeeId}</div>
-              </div>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                {ROLE_LABELS[u.role] || u.role}
-              </span>
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   )

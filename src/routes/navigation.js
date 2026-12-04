@@ -7,7 +7,6 @@ import {
   SuppliesIcon,
   StockIcon,
   ReportsIcon,
-  UsersIcon,
   MaintenanceIcon,
   BreakfastIcon,
 } from '../components/icons/NavIcons'

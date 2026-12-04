@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import { useTheme } from '../../context/ThemeContext'
 import { ROLES, ROLE_LABELS } from '../../utils/constants'
-import { useToast } from '../common/CommonToast'
+import { toast } from 'react-toastify'
 import NotificationDrawer from '../shared/NotificationDrawer'
 import AppHeaderSearch from './AppHeaderSearch'
 
@@ -14,8 +14,7 @@ export default function AppHeader({ onMenu }) {
   const { user, logout, switchRole } = useAuth()
   const { notifications } = useData()
   const { mode, toggle } = useTheme()
-  const toast = useToast()
-  const navigate = useNavigate()
+const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const [notificationOpen, setNotificationOpen] = useState(false)
   const menuRef = useRef(null)
@@ -48,7 +47,7 @@ export default function AppHeader({ onMenu }) {
     startTransition(() => {
       const next = switchRole(targetRole)
       if (!next) return
-      toast.info(`Switched Role: ${ROLE_LABELS[next.role]}`, `Signed in as ${next.name}`)
+      toast.info(`Switched Role: ${ROLE_LABELS[next.role]}`)
       navigate('/app/dashboard')
     })
   }
@@ -153,17 +152,6 @@ export default function AppHeader({ onMenu }) {
                   >
                     <User className="h-4 w-4 text-text-secondary" />
                     <span>View Profile</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      navigate('/app/profile?tab=settings')
-                    }}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-text-primary hover:bg-surface-muted transition-colors"
-                  >
-                    <RotateCcw className="h-4 w-4 text-text-secondary" />
-                    <span>System Settings & Reset</span>
                   </button>
                 </div>
 

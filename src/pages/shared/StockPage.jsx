@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import { STOCK_CATEGORIES, ROLES } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
@@ -23,9 +23,7 @@ import CommonSearch from '../../components/common/CommonSearch'
 export default function StockPage() {
   const { user } = useAuth()
   const { stockItems, addStockItem, recordStockTransaction } = useData()
-  const toast = useToast()
-
-  const [activeCategory, setActiveCategory] = useState('All')
+const [activeCategory, setActiveCategory] = useState('All')
   const [searchTerm, setSearchTerm] = useState('')
 
   // Modals
@@ -64,7 +62,7 @@ export default function StockPage() {
     defaultValues: { quantity: '', notes: '' },
   })
 
-  const canManage = user.role === ROLES.OWNER || user.role === ROLES.SUPERVISOR
+  const canManage = user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR
 
   const filteredItems = stockItems.filter((item) => {
     if (activeCategory !== 'All' && item.category !== activeCategory) return false
@@ -83,7 +81,7 @@ export default function StockPage() {
       unit: data.unit,
       location: data.location,
     })
-    toast.success('Stock Item Added', `${data.name} created under ${data.category}`)
+    toast.success('Stock Item Added')
     setShowAddModal(false)
     createForm.reset()
   }
@@ -112,9 +110,6 @@ export default function StockPage() {
             <Boxes className="w-7 h-7 text-primary" />
             Central Stock Management
           </h1>
-          <p className="text-sm text-text-muted">
-            Categories: Laundry, EB (Electricity), Plumbing, Others. Stock Formula: Available = Opening + Received - Used.
-          </p>
         </div>
 
         {canManage && (
@@ -128,16 +123,7 @@ export default function StockPage() {
         )}
       </div>
 
-      {/* Stock Formula Banner */}
-      <div className="bg-primary-soft/40 border border-primary/20 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 font-bold text-text-primary">
-          <span className="p-1 rounded bg-primary text-white font-mono text-[10px]">FORMULA</span>
-          <span>Automatic Central Stock Calculation:</span>
-        </div>
-        <div className="flex items-center gap-2 font-bold text-sm text-primary">
-          <span>Available Stock = Opening Stock + Received Stock – Used Stock</span>
-        </div>
-      </div>
+
 
       {/* Search and Categories Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">

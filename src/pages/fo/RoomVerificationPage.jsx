@@ -24,14 +24,11 @@ import CommonModal from '../../components/common/CommonModal'
 import CommonTable from '../../components/common/CommonTable'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
-import { useToast } from '../../components/common/CommonToast'
-
+import { toast } from 'react-toastify'
 export default function RoomVerificationPage() {
   const { user } = useAuth()
   const { rooms, verifyRoomCleaning, shiftHandovers = [], recordShiftHandover } = useData()
-  const toast = useToast()
-
-  const [activeTab, setActiveTab] = useState('verification') // 'verification' | 'handover'
+const [activeTab, setActiveTab] = useState('verification') // 'verification' | 'handover'
   const [selectedRoom, setSelectedRoom] = useState(null)
   const [rejectModalOpen, setRejectModalOpen] = useState(false)
 
@@ -75,7 +72,7 @@ export default function RoomVerificationPage() {
       openComplaints: String(data.openComplaints),
       handoverNotes: data.handoverNotes,
     })
-    toast.success('Front Desk Handover Logged', `Shift notes handed over to ${data.incomingStaff}.`)
+    toast.success('Front Desk Handover Logged')
     setShowHandoverModal(false)
     handoverForm.reset()
   }
@@ -88,7 +85,7 @@ export default function RoomVerificationPage() {
 
   const handleApprove = (room) => {
     verifyRoomCleaning(room.id, true, `Approved by FO ${user?.name || 'Ananya'}. Room ready for check-in.`)
-    toast.success('Room Verified READY', `Room ${room.number} is now AVAILABLE for guest occupancy!`)
+    toast.success('Room Verified READY')
   }
 
   const handleOpenReject = (room) => {
@@ -100,7 +97,7 @@ export default function RoomVerificationPage() {
   const handleConfirmReject = (data) => {
     if (!selectedRoom) return
     verifyRoomCleaning(selectedRoom.id, false, data.rejectionReason)
-    toast.warning('Reclean Requested', `Room ${selectedRoom.number} marked as RE_CLEANING_REQUIRED. HK notified.`)
+    toast.warning('Reclean Requested')
     setRejectModalOpen(false)
   }
 
@@ -112,9 +109,6 @@ export default function RoomVerificationPage() {
             <ShieldCheck className="w-6 h-6 text-primary" />
             Front Office Room Verification & Shift Handover
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary">
-            Level-2 room inspection: Physical audit of cleaned suites, guest readiness, and reception duty handover logs.
-          </p>
         </div>
 
         {activeTab === 'handover' && (
@@ -134,7 +128,7 @@ export default function RoomVerificationPage() {
           onClick={() => setActiveTab('verification')}
           className={`flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors ${
             activeTab === 'verification'
-              ? 'bg-primary text-primary-foreground'
+              ? 'bg-primary text-white'
               : 'bg-surface text-text-secondary hover:bg-surface-muted'
           }`}
         >
@@ -146,7 +140,7 @@ export default function RoomVerificationPage() {
           onClick={() => setActiveTab('handover')}
           className={`flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors ${
             activeTab === 'handover'
-              ? 'bg-primary text-primary-foreground'
+              ? 'bg-primary text-white'
               : 'bg-surface text-text-secondary hover:bg-surface-muted'
           }`}
         >

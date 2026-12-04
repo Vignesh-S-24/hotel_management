@@ -9,8 +9,7 @@ import CommonButton from '../common/CommonButton'
 import CommonInput from '../common/CommonInput'
 import CommonModal from '../common/CommonModal'
 import CommonSelect from '../common/CommonSelect'
-import { useToast } from '../common/CommonToast'
-
+import { toast } from 'react-toastify'
 const schema = yup.object({
   target: yup.string().oneOf(['room', 'area']),
   roomId: yup.string().when('target', { is: 'room', then: (s) => s.required('Choose a room') }),
@@ -26,8 +25,7 @@ const schema = yup.object({
 export default function MaintenanceFormModal({ open, onClose, initialRoomId = '', allowAssign = false }) {
   const { rooms, createMaintenance } = useData()
   const { technicians } = useStaffOptions()
-  const toast = useToast()
-  const defaults = { target: 'room', roomId: initialRoomId, location: '', title: '', category: 'Plumbing', priority: 'normal', description: '', assigneeId: '' }
+const defaults = { target: 'room', roomId: initialRoomId, location: '', title: '', category: 'Plumbing', priority: 'normal', description: '', assigneeId: '' }
   const {
     register,
     handleSubmit,
@@ -48,7 +46,7 @@ export default function MaintenanceFormModal({ open, onClose, initialRoomId = ''
   const onSubmit = async (v) => {
     await new Promise((r) => setTimeout(r, 300))
     createMaintenance({ ...v, roomId: v.target === 'room' ? v.roomId : null, location: v.target === 'area' ? v.location : '' })
-    toast.success('Repair reported', allowAssign ? v.title : 'Super Admin has been notified.')
+    toast.success('Repair reported')
     onClose()
   }
 

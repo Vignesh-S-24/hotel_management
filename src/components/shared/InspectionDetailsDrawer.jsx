@@ -4,14 +4,13 @@ import { formatDateTime } from '../../utils/formatDate'
 import CommonBadge from '../common/CommonBadge'
 import CommonButton from '../common/CommonButton'
 import CommonDrawer from '../common/CommonDrawer'
-import { useToast } from '../common/CommonToast'
+import { toast } from 'react-toastify'
 import DetailList from './DetailList'
 import { InspectionBadge } from './StatusBadge'
 
 export default function InspectionDetailsDrawer({ inspection, onClose, footer, canResolve = false }) {
   const { roomLabel, staffName, tasks, inspections, resolveCorrectiveAction } = useData()
-  const toast = useToast()
-  if (!inspection) return null
+if (!inspection) return null
   const task = tasks.find((t) => t.id === inspection.taskId)
   const earlier = inspections.filter((i) => i.taskId === inspection.taskId && i.id !== inspection.id)
 

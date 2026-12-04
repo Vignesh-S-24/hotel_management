@@ -13,7 +13,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import { FLOOR_WALK_SHIFTS, ROLES } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
@@ -23,9 +23,7 @@ import CommonSelect from '../../components/common/CommonSelect'
 export default function FloorWalkPage() {
   const { user } = useAuth()
   const { floors, floorInspections, addFloorInspection } = useData()
-  const toast = useToast()
-
-  const [activeShiftFilter, setActiveShiftFilter] = useState('all')
+const [activeShiftFilter, setActiveShiftFilter] = useState('all')
   const [showLogModal, setShowLogModal] = useState(false)
 
   const floorWalkSchema = yup.object({
@@ -54,7 +52,7 @@ export default function FloorWalkPage() {
   })
 
 
-  const canLog = user.role === ROLES.SUPERVISOR || user.role === ROLES.OWNER
+  const canLog = user?.role === ROLES.SUPERVISOR || user?.role === ROLES.OWNER
 
   const filteredInspections = floorInspections.filter((fi) => {
     if (activeShiftFilter === 'all') return true
@@ -74,7 +72,7 @@ export default function FloorWalkPage() {
       status: 'completed',
     })
 
-    toast.success('Floor Walk Submitted', `${data.shift.toUpperCase()} inspection recorded.`)
+    toast.success('Floor Walk Submitted')
     setShowLogModal(false)
     reset()
   }
@@ -88,9 +86,6 @@ export default function FloorWalkPage() {
             <Footprints className="w-7 h-7 text-primary" />
             Daily Floor Walk Inspections
           </h1>
-          <p className="text-sm text-text-muted">
-            Mandatory two floor walks per day (Morning & Evening) with photo proof and remarks.
-          </p>
         </div>
 
         {canLog && (

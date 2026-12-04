@@ -7,8 +7,7 @@ import { useData } from '../../context/DataContext'
 import { passwordRules, phoneRules } from '../../utils/validation'
 import CommonButton from '../common/CommonButton'
 import CommonInput from '../common/CommonInput'
-import { useToast } from '../common/CommonToast'
-
+import { toast } from 'react-toastify'
 const profileSchema = yup.object({
   name: yup.string().trim().required('Name required').max(60),
   email: yup.string().trim().required('Email required').email('Enter a valid email'),
@@ -18,8 +17,7 @@ const profileSchema = yup.object({
 export function ProfileForm() {
   const { user, updateProfile } = useAuth()
   const { updateStaffContact } = useData()
-  const toast = useToast()
-  const {
+const {
     register,
     handleSubmit,
     reset,
@@ -63,8 +61,7 @@ const passwordSchema = yup.object({
 
 export function ChangePasswordForm() {
   const { changePassword } = useAuth()
-  const toast = useToast()
-  const {
+const {
     register,
     handleSubmit,
     reset,
@@ -76,7 +73,7 @@ export function ChangePasswordForm() {
     const res = await changePassword(current, password)
     if (!res.ok) return setError('current', { message: res.error })
     reset({ current: '', password: '', confirm: '' })
-    toast.success('Password updated', 'Use the new password next time you sign in.')
+    toast.success('Password updated')
   }
 
   return (

@@ -26,14 +26,11 @@ import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonTable from '../../components/common/CommonTable'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
-import { useToast } from '../../components/common/CommonToast'
-
+import { toast } from 'react-toastify'
 export default function TaskVerificationPage() {
   const { user, users } = useAuth()
   const { tasks, createTask, verifyTask, updateTaskStatus, submitTaskCompletion } = useData()
-  const toast = useToast()
-
-  // Role permissions
+// Role permissions
   const isSupervisorOrOwner = user?.role === ROLES.SUPERVISOR || user?.role === ROLES.OWNER
 
   const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -92,12 +89,12 @@ export default function TaskVerificationPage() {
 
   const handleApprove = (task) => {
     verifyTask(task.id, true, `Approved verified by Supervisor ${user?.name || 'Rajesh'}`)
-    toast.success('Task Verified Approved', `Task "${task.title}" has been approved.`)
+    toast.success('Task Verified Approved')
   }
 
   const handleStartTask = (task) => {
     updateTaskStatus(task.id, TASK_STATUS.IN_PROGRESS)
-    toast.info('Task Started', `Started work on "${task.title}".`)
+    toast.info('Task Started')
   }
 
   const handleOpenCompleteModal = (task) => {
@@ -112,7 +109,7 @@ export default function TaskVerificationPage() {
       photos: [],
       remarks: data.completionRemarks || 'Task work completed by staff',
     })
-    toast.success('Task Submitted', `"${selectedTask.title}" submitted for Supervisor Verification.`)
+    toast.success('Task Submitted')
     setCompleteModalOpen(false)
     setSelectedTask(null)
   }
@@ -126,7 +123,7 @@ export default function TaskVerificationPage() {
   const handleConfirmReject = (data) => {
     if (!selectedTask) return
     verifyTask(selectedTask.id, false, data.rejectionReason)
-    toast.warning('Rework Required', `Task "${selectedTask.title}" marked as REWORK_REQUIRED.`)
+    toast.warning('Rework Required')
     setRejectModalOpen(false)
   }
 
@@ -144,7 +141,7 @@ export default function TaskVerificationPage() {
       instructions: data.instructions,
     })
 
-    toast.success('Task Created', `Assigned "${data.title}" to ${assignee?.name || 'Staff'}.`)
+    toast.success('Task Created')
     setCreateModalOpen(false)
     createTaskForm.reset()
   }
@@ -157,11 +154,6 @@ export default function TaskVerificationPage() {
             <ClipboardCheck className="w-6 h-6 text-primary" />
             {isSupervisorOrOwner ? 'Daily Task Assignment & Level-1 Verification' : 'My Daily Assigned Tasks'}
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary">
-            {isSupervisorOrOwner
-              ? 'Create daily hotel tasks, monitor employee progress, and audit completed work proofs.'
-              : 'View tasks assigned to you, update status, and review supervisor verification notes.'}
-          </p>
         </div>
 
         {isSupervisorOrOwner && (

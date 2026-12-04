@@ -7,6 +7,9 @@ import ProtectedRoute, { GuestRoute, RoleRedirect } from './ProtectedRoute'
 import { ROLES } from '../utils/constants'
 
 const Login = lazy(() => import('../pages/auth/Login'))
+const Signup = lazy(() => import('../pages/auth/Signup'))
+const ForgotPassword = lazy(() => import('../pages/auth/ForgotPassword'))
+const ResetPassword = lazy(() => import('../pages/auth/ResetPassword'))
 const NotFound = lazy(() => import('../pages/NotFound'))
 const Unauthorized = lazy(() => import('../pages/Unauthorized'))
 
@@ -41,6 +44,9 @@ export default function AppRoutes() {
         <Route element={<GuestRoute />}>
           <Route element={<AuthLayout />}>
             <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
           </Route>
         </Route>
 

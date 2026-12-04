@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { LAUNDRY_CATEGORIES } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
@@ -27,9 +27,7 @@ export default function LaundryPage() {
     dispatchLaundry,
     returnLaundry,
   } = useData()
-  const toast = useToast()
-
-  const [activeCategory, setActiveCategory] = useState('All')
+const [activeCategory, setActiveCategory] = useState('All')
 
   // Modals
   const [showCollectModal, setShowCollectModal] = useState(false)
@@ -76,14 +74,14 @@ export default function LaundryPage() {
 
   const handleCollect = (data) => {
     collectDirtyLaundry(data.itemId, data.qty)
-    toast.success('Dirty Laundry Collected', `${data.qty} items recorded.`)
+    toast.success('Dirty Laundry Collected')
     setShowCollectModal(false)
     collectForm.reset({ itemId: laundryItems[0]?.id || '', qty: '' })
   }
 
   const handleDispatch = (data) => {
     dispatchLaundry(data.itemId, data.qty, data.vendorName)
-    toast.info('Laundry Dispatched', `${data.qty} items sent to ${data.vendorName}`)
+    toast.info('Laundry Dispatched')
     setShowDispatchModal(false)
     dispatchForm.reset({ itemId: laundryItems[0]?.id || '', qty: '', vendorName: 'Royal Cleaners & Laundry Ltd.' })
   }
@@ -95,7 +93,7 @@ export default function LaundryPage() {
       missingQty: data.missingQty,
       notes: data.notes,
     })
-    toast.success('Laundry Returned & Fresh Stock Updated', `${data.returnedQty} fresh items added to stock.`)
+    toast.success('Laundry Returned & Fresh Stock Updated')
     setShowReturnModal(false)
     returnForm.reset({ itemId: laundryItems[0]?.id || '', returnedQty: '', damagedQty: 0, missingQty: 0, notes: '' })
   }
@@ -109,9 +107,6 @@ export default function LaundryPage() {
             <Shirt className="w-7 h-7 text-primary" />
             Laundry Management
           </h1>
-          <p className="text-sm text-text-muted">
-            Track full lifecycle: Dirty Linen → Send to Vendor → Return (Damage/Missing) → Fresh Stock.
-          </p>
         </div>
 
         {/* Action Buttons */}
@@ -150,22 +145,6 @@ export default function LaundryPage() {
         </div>
       </div>
 
-      {/* Workflow Diagram Banner */}
-      <div className="bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-emerald-500/10 border border-border rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 font-bold text-text-primary">
-          <span>Workflow:</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 font-medium">
-          <CommonBadge tone="warning">1. Dirty Laundry</CommonBadge>
-          <ArrowRight className="w-3.5 h-3.5 text-text-secondary" />
-          <CommonBadge tone="info">2. Send for Laundry</CommonBadge>
-          <ArrowRight className="w-3.5 h-3.5 text-text-secondary" />
-          <CommonBadge tone="violet">3. Return & Damage Check</CommonBadge>
-          <ArrowRight className="w-3.5 h-3.5 text-text-secondary" />
-          <CommonBadge tone="success" className="font-bold">4. Fresh Laundry (+ Stock Auto-Updated)</CommonBadge>
-        </div>
-      </div>
-
       {/* Category filter */}
       <div className="flex items-center gap-2 overflow-x-auto border-b border-border pb-3">
         {['All', ...LAUNDRY_CATEGORIES].map((cat) => (
@@ -187,7 +166,6 @@ export default function LaundryPage() {
       <div className="space-y-3">
         <div className="p-4 border-b border-border flex items-center justify-between">
           <h2 className="text-sm font-bold text-text">Current Laundry Stock Status</h2>
-          <span className="text-xs text-text-muted">Updated in real-time</span>
         </div>
 
         <CommonTable

@@ -1,7 +1,9 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 
-const instance = axios.create();
+const instance = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || '',
+});
 
 const getErrorMessage = (error) => {
   if (!error) return "Something went wrong";
@@ -68,14 +70,33 @@ instance.interceptors.response.use(
     const originalRequest = error.config;
 
     if (
-      (error?.response?.status === 403 && !originalRequest?._retry) ||
-      (error?.response?.status === 401 && !originalRequest?._retry)
+      !originalRequest?.skipAuthRefresh &&
+      ((error?.response?.status === 403 && !originalRequest?._retry) ||
+        (error?.response?.status === 401 && !originalRequest?._retry))
     ) {
       originalRequest._retry = true;
       try {
-        // refresh token logic
+        const refreshToken = sessionStorage.getItem("refreshToken");
+        if (refreshToken) {
+          const base = import.meta.env.VITE_API_BASE_URL || "";
+          const refreshRes = await instance.post(
+            "/auth/refresh",
+            { refreshToken },
+            { baseURL: base, skipAuthRefresh: true },
+          );
+          const newAccess = refreshRes?.data?.accessToken || refreshRes?.accessToken;
+          const newRefresh = refreshRes?.data?.refreshToken || refreshRes?.refreshToken;
+          if (newAccess) {
+            sessionStorage.setItem("accessToken", newAccess);
+            if (newRefresh) sessionStorage.setItem("refreshToken", newRefresh);
+            originalRequest.headers.Authorization = `Bearer ${newAccess}`;
+            return instance(originalRequest);
+          }
+        }
       } catch (err) {
         console.error("Token refresh failed:", err);
+        sessionStorage.removeItem("accessToken");
+        sessionStorage.removeItem("refreshToken");
       }
     }
 

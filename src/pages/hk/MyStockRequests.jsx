@@ -20,8 +20,7 @@ import CommonModal from '../../components/common/CommonModal'
 import CommonTable from '../../components/common/CommonTable'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
-import { useToast } from '../../components/common/CommonToast'
-
+import { toast } from 'react-toastify'
 export default function MyStockRequests() {
   const { user } = useAuth()
   const {
@@ -30,9 +29,7 @@ export default function MyStockRequests() {
     requestStock,
     recordWastage,
   } = useData()
-  const toast = useToast()
-
-  // Filter personal stock for this logged-in HK staff
+// Filter personal stock for this logged-in HK staff
   const myStock = (housekeeperStock || []).filter(
     (h) => h.housekeeperId === user?.staffId || h.housekeeperId === 's-hk1'
   )
@@ -72,10 +69,7 @@ export default function MyStockRequests() {
   const handleOpenRequest = (item) => {
     // Critical Section 15 Business Rule Check:
     if (Number(item.currentStock) > 0) {
-      toast.error(
-        'Request Blocked by System Rule',
-        `Current balance is ${item.currentStock} ${item.unit}. You can ONLY request additional stock when your balance is exactly ZERO (0).`
-      )
+      toast.error('Request Blocked by System Rule')
       return
     }
     setSelectedStockItem(item)
@@ -92,11 +86,11 @@ export default function MyStockRequests() {
     })
 
     if (!res.ok) {
-      toast.error('Stock Request Denied', res.error)
+      toast.error('Stock Request Denied')
       return
     }
 
-    toast.success('Stock Request Submitted', `Requested ${data.qty} units for approval.`)
+    toast.success('Stock Request Submitted')
     setShowRequestModal(false)
     requestForm.reset()
   }
@@ -112,7 +106,7 @@ export default function MyStockRequests() {
       notes: data.notes,
     })
 
-    toast.warning('Wastage Recorded', `Reported ${data.qty} ${wastageItem.unit} as wasted due to ${data.reason}.`)
+    toast.warning('Wastage Recorded')
     setShowWastageModal(false)
     wastageForm.reset()
   }
@@ -126,9 +120,6 @@ export default function MyStockRequests() {
             <Package className="w-6 h-6 text-primary" />
             Housekeeper Personal Stock & Replenishment
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary">
-            Personal trolley stock inventory with strictly validated zero-balance replenishment requests.
-          </p>
         </div>
       </div>
 

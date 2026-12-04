@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { FOOD_WASTAGE_REASONS, MEAL_TYPE_OPTIONS } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
@@ -33,9 +33,7 @@ export default function BreakfastTeaPage() {
     recordTeaCoffeeCount,
     recordBreakfastWastage,
   } = useData()
-  const toast = useToast()
-
-  // Unified list of meals: uses mealRecords, plus falls back to breakfastRecords if not yet in mealRecords
+// Unified list of meals: uses mealRecords, plus falls back to breakfastRecords if not yet in mealRecords
   const allMeals = (() => {
     if (mealRecords && mealRecords.length > 0) return mealRecords
     return (breakfastRecords || []).map((b) => ({
@@ -131,7 +129,7 @@ export default function BreakfastTeaPage() {
       })
     }
 
-    toast.success(`${data.mealType} Count Saved`, `Recorded ${data.customersServed} guests for ${data.mealDate}.`)
+    toast.success(`${data.mealType} Count Saved`)
     setShowMealModal(false)
     mealForm.reset()
   }
@@ -145,7 +143,7 @@ export default function BreakfastTeaPage() {
       remarks: data.tcRemarks,
     })
 
-    toast.success('Beverage Count Saved', `Recorded ${data.teaCount} tea & ${data.coffeeCount} coffee for ${data.tcDate}.`)
+    toast.success('Beverage Count Saved')
     setShowTeaCoffeeModal(false)
     tcForm.reset()
   }
@@ -160,7 +158,7 @@ export default function BreakfastTeaPage() {
       remarks: data.wastageRemarks,
     })
 
-    toast.warning('Wastage Recorded', `Logged ${data.wastageQty} wasted ${data.wastageItem} (${data.wastageReason}).`)
+    toast.warning('Wastage Recorded')
     setShowWastageModal(false)
     wastageForm.reset()
   }
@@ -199,9 +197,6 @@ export default function BreakfastTeaPage() {
             <Utensils className="w-7 h-7 text-primary shrink-0" />
             <span>Dining, Meals & Beverages Management</span>
           </h1>
-          <p className="text-sm text-text-muted mt-0.5">
-            Complete daily tracking for Breakfast, Lunch, Dinner, Tea & Coffee service, and audited food wastage.
-          </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-nowrap overflow-x-auto pb-1 xl:pb-0">

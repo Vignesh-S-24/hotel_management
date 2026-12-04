@@ -1,17 +1,16 @@
 import { useState, useEffect } from 'react'
 import { BrowserRouter } from 'react-router-dom'
-import { ToastProvider } from './components/common/CommonToast'
 import { AuthProvider } from './context/AuthContext'
 import { DataProvider } from './context/DataContext'
 import { ThemeProvider } from './context/ThemeContext'
 import CommonLoader from './components/common/CommonLoader'
+import CommonToast from './components/common/CommonToast'
 import AppRoutes from './routes/AppRoutes'
 
 export default function App() {
   const [initialLoading, setInitialLoading] = useState(true)
 
   useEffect(() => {
-    // Elegant boot splash timer on initial page reload / visit (smooth luxury transition)
     const timer = setTimeout(() => {
       setInitialLoading(false)
     }, 1100)
@@ -26,13 +25,12 @@ export default function App() {
     // startTransition keeps the current page on screen while the next lazy page loads.
     <BrowserRouter future={{ v7_startTransition: true }}>
       <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <DataProvider>
-              <AppRoutes />
-            </DataProvider>
-          </AuthProvider>
-        </ToastProvider>
+        <AuthProvider>
+          <DataProvider>
+            <AppRoutes />
+            <CommonToast />
+          </DataProvider>
+        </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>
   )

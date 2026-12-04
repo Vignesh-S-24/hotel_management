@@ -25,7 +25,7 @@ import {
   ROOM_STATUS,
   ROOM_STATUS_LABELS,
 } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
@@ -45,9 +45,7 @@ export default function RoomsPage() {
     activityLogs = [],
     maintenanceRequests = [],
   } = useData()
-  const toast = useToast()
-
-  const [filterFloor, setFilterFloor] = useState('all')
+const [filterFloor, setFilterFloor] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all')
 
   // Modals state
@@ -93,8 +91,8 @@ export default function RoomsPage() {
   const [selectedRoomForVerify, setSelectedRoomForVerify] = useState(null)
   const [verifyRemarks, setVerifyRemarks] = useState('')
 
-  const isSupervisorOrOwner = user.role === ROLES.SUPERVISOR || user.role === ROLES.OWNER
-  const isFO = user.role === ROLES.FO || isSupervisorOrOwner
+  const isSupervisorOrOwner = user?.role === ROLES.SUPERVISOR || user?.role === ROLES.OWNER
+  const isFO = user?.role === ROLES.FO || isSupervisorOrOwner
 
   const hkStaffList = users.filter((u) => u.role === ROLES.HK)
 
@@ -155,7 +153,7 @@ export default function RoomsPage() {
       photos: [],
       remarks: data.remarks || '',
     })
-    toast.success(`Room ${selectedRoomForClean.number} Submitted`, 'Submitted for Front Office verification.')
+    toast.success(`Room ${selectedRoomForClean.number} Submitted`)
     setSelectedRoomForClean(null)
     cleanForm.reset()
   }
@@ -176,9 +174,6 @@ export default function RoomsPage() {
             <BedDouble className="w-7 h-7 text-primary" />
             Room & Housekeeping Management
           </h1>
-          <p className="text-sm text-text-muted">
-            Guest Checkout → Room Cleaning Assignment → HK Cleaning → FO Verification → Room Ready.
-          </p>
         </div>
 
         {/* Cleaning types indicator */}
@@ -230,7 +225,7 @@ export default function RoomsPage() {
       {/* Rooms Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filteredRooms.map((room) => {
-          const isAssignedToMe = room.assignedHkId === user.staffId
+          const isAssignedToMe = Boolean(user?.staffId && room.assignedHkId === user?.staffId)
           const assignedStaff = users.find((u) => u.staffId === room.assignedHkId)
 
           return (

@@ -19,7 +19,7 @@ export default function HeaderSearch({ className = '' }) {
   const rootRef = useRef(null)
   const inputRef = useRef(null)
 
-  const isAdmin = user.role === 'admin'
+  const isAdmin = user?.role === 'admin'
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
   const groups = useMemo(() => {

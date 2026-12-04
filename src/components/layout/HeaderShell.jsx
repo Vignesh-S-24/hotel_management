@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import { useTheme } from '../../context/ThemeContext'
 import { ROLE_HOME, ROLE_LABELS } from '../../utils/constants'
-import { useToast } from '../common/CommonToast'
+import { toast } from 'react-toastify'
 import HeaderSearch from './HeaderSearch'
 
 export function Avatar({ name, size = 'h-9 w-9' }) {
@@ -27,8 +27,7 @@ export default function HeaderShell({ onMenu, onNotifications, profilePath, prof
   const { user, logout, switchRole } = useAuth()
   const { unreadCount } = useData()
   const { mode, toggle } = useTheme()
-  const toast = useToast()
-  const navigate = useNavigate()
+const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -45,7 +44,7 @@ export default function HeaderShell({ onMenu, onNotifications, profilePath, prof
     }
   }, [menuOpen])
 
-  const otherRole = user.role === 'admin' ? 'client' : 'admin'
+  const otherRole = user?.role === 'admin' ? 'client' : 'admin'
 
   const handleSwitch = () => {
     setMenuOpen(false)
@@ -54,7 +53,7 @@ export default function HeaderShell({ onMenu, onNotifications, profilePath, prof
     startTransition(() => {
       const next = switchRole(otherRole)
       if (!next) return
-      toast.info(`Switched to ${ROLE_LABELS[next.role]}`, `Signed in as ${next.name} (demo).`)
+      toast.info(`Switched to ${ROLE_LABELS[next.role]}`)
       navigate(ROLE_HOME[next.role])
     })
   }
@@ -98,7 +97,7 @@ export default function HeaderShell({ onMenu, onNotifications, profilePath, prof
             <Avatar name={user.name} size="h-8 w-8" />
             <span className="hidden text-left leading-tight md:block">
               <span className="block text-sm font-medium text-text-primary">{user.name}</span>
-              <span className="block text-xs text-text-secondary">{ROLE_LABELS[user.role]}</span>
+              <span className="block text-xs text-text-secondary">{ROLE_LABELS[user?.role]}</span>
             </span>
             <ChevronDown className="hidden h-4 w-4 text-text-secondary md:block" aria-hidden />
           </button>

@@ -2,7 +2,7 @@ import { Download, Printer } from 'lucide-react'
 import CommonButton from '../common/CommonButton'
 import CommonCard, { StatCard } from '../common/CommonCard'
 import CommonTable from '../common/CommonTable'
-import { useToast } from '../common/CommonToast'
+import { toast } from 'react-toastify'
 import { exportCsv } from '../../utils/exportCsv'
 import BarList from './BarList'
 import ColumnChart from './ColumnChart'
@@ -10,12 +10,11 @@ import ColumnChart from './ColumnChart'
 // Renders one report: KPI tiles, one chart, and the table view of the data
 // (the table doubles as the accessible alternative to the chart).
 export default function ReportView({ report, filename }) {
-  const toast = useToast()
-  const { stats, chart, columns, rows, note } = report
+const { stats, chart, columns, rows, note } = report
 
   const download = () => {
     exportCsv(filename, columns, rows)
-    toast.success('Report exported', `${rows.length} rows saved as CSV (mock data).`)
+    toast.success('Report exported')
   }
 
   const tableColumns = columns.map((c) => ({

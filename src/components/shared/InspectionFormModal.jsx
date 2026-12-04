@@ -8,8 +8,7 @@ import { DEFECT_OPTIONS } from '../../utils/constants'
 import CommonButton from '../common/CommonButton'
 import CommonInput from '../common/CommonInput'
 import CommonModal from '../common/CommonModal'
-import { useToast } from '../common/CommonToast'
-
+import { toast } from 'react-toastify'
 const schema = yup.object({
   result: yup.string().oneOf(['passed', 'failed']).required('Choose Approve or Reject'),
   defects: yup.array().of(yup.string()).when('result', { is: 'failed', then: (s) => s.min(1, 'Flag at least one issue') }),
@@ -21,8 +20,7 @@ const schema = yup.object({
 // reopen for the housekeeper. Used by Super Admin and Reception.
 export default function InspectionFormModal({ inspection, onClose }) {
   const { recordInspection, roomLabel, staffName, tasks } = useData()
-  const toast = useToast()
-  const task = tasks.find((t) => t.id === inspection?.taskId)
+const task = tasks.find((t) => t.id === inspection?.taskId)
   const {
     register,
     handleSubmit,
@@ -44,8 +42,8 @@ export default function InspectionFormModal({ inspection, onClose }) {
       ...v,
       correctiveAction: v.correctiveAction || (v.result === 'failed' ? `Fix flagged items: ${v.defects.join(', ')}` : ''),
     })
-    if (v.result === 'passed') toast.success('Inspection approved', `${label} is ready to use.`)
-    else toast.warning('Inspection rejected', `${label} sent back to ${staffName(task?.assigneeId)}.`)
+    if (v.result === 'passed') toast.success('Inspection approved')
+    else toast.warning('Inspection rejected')
     onClose()
   }
 

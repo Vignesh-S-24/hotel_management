@@ -4,14 +4,12 @@ import { useStaffOptions } from '../../hooks/useStaffOptions'
 import CommonButton from '../common/CommonButton'
 import CommonModal from '../common/CommonModal'
 import CommonSelect from '../common/CommonSelect'
-import { useToast } from '../common/CommonToast'
-
+import { toast } from 'react-toastify'
 // APK: "Reassign inspector" / "Hand over inspection".
 export default function AssignInspectorModal({ inspection, onClose, title = 'Reassign inspector' }) {
   const { assignInspector, roomLabel, staffName } = useData()
   const { inspectors } = useStaffOptions()
-  const toast = useToast()
-  const [staffId, setStaffId] = useState('')
+const [staffId, setStaffId] = useState('')
 
   useEffect(() => setStaffId(''), [inspection])
   if (!inspection) return null
@@ -34,7 +32,7 @@ export default function AssignInspectorModal({ inspection, onClose, title = 'Rea
             disabled={!staffId}
             onClick={() => {
               assignInspector(inspection.id, staffId)
-              toast.success('Inspection reassigned', `${staffName(staffId)} will inspect ${roomLabel(inspection.roomId)}.`)
+              toast.success('Inspection reassigned')
               onClose()
             }}
           >

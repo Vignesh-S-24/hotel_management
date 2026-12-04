@@ -6,7 +6,7 @@ import { ArrowLeft, Lock } from 'lucide-react'
 import CommonButton from '../../components/common/CommonButton'
 import CommonEmptyState from '../../components/common/CommonEmptyState'
 import CommonInput from '../../components/common/CommonInput'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
 import { passwordRules } from '../../utils/validation'
 
@@ -22,8 +22,7 @@ export default function ResetPassword() {
   const [params] = useSearchParams()
   const token = params.get('token')
   const { resetPassword } = useAuth()
-  const toast = useToast()
-  const navigate = useNavigate()
+const navigate = useNavigate()
   const {
     register,
     handleSubmit,
@@ -48,7 +47,7 @@ export default function ResetPassword() {
       setError('root', { message: res.error })
       return
     }
-    toast.success('Password updated', 'Sign in with your new password.')
+    toast.success('Password updated')
     navigate('/login', { replace: true })
   }
 

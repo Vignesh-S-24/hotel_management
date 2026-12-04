@@ -24,8 +24,7 @@ import CommonBadge from '../../components/common/CommonBadge'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
 import CommonModal from '../../components/common/CommonModal'
-import { useToast } from '../../components/common/CommonToast'
-
+import { toast } from 'react-toastify'
 export default function CleaningTimerChecklist() {
   const { user } = useAuth()
   const {
@@ -33,9 +32,7 @@ export default function CleaningTimerChecklist() {
     submitRoomCleaning,
     addMaintenanceRequest,
   } = useData()
-  const toast = useToast()
-
-  // Maintenance reporting modal (Section 19.8 - HK report issue)
+// Maintenance reporting modal (Section 19.8 - HK report issue)
   const [showMaintModal, setShowMaintModal] = useState(false)
 
   // Find room assigned to HK currently in progress or assigned
@@ -95,7 +92,7 @@ export default function CleaningTimerChecklist() {
       roomBlocked: data.roomBlocked,
       reportedBy: `${user?.name || 'HK Staff'} (HK)`,
     })
-    toast.warning('Maintenance Reported', `Supervisor notified of ${data.category} issue in Room ${activeRoom.number}.`)
+    toast.warning('Maintenance Reported')
     setShowMaintModal(false)
     maintForm.reset()
   }
@@ -130,13 +127,13 @@ export default function CleaningTimerChecklist() {
     const now = Date.now()
     localStorage.setItem(timerStorageKey, String(now))
     setTimerRunning(true)
-    toast.info('Cleaning Timer Started', `Room ${activeRoom?.number} cleaning timer is ticking.`)
+    toast.info('Cleaning Timer Started')
   }
 
   const handleStopTimer = () => {
     localStorage.removeItem(timerStorageKey)
     setTimerRunning(false)
-    toast.info('Timer Paused', `Elapsed cleaning time recorded: ${formatTimer(elapsedSeconds)}`)
+    toast.info('Timer Paused')
   }
 
   const formatTimer = (totalSec) => {
@@ -167,14 +164,14 @@ export default function CleaningTimerChecklist() {
     ]
     const nextPhoto = samplePhotos[photos.length % samplePhotos.length]
     setPhotos([...photos, nextPhoto])
-    toast.success('Photo Attached', 'Cleaning completion proof photo added.')
+    toast.success('Photo Attached')
   }
 
   const handleSubmitCleaning = () => {
     // Validate mandatory items
     const mandatoryMissing = allSections.filter((i) => i.mandatory && !checkedItems[i.id])
     if (mandatoryMissing.length > 0) {
-      toast.error('Checklist Incomplete', `Please check all mandatory items (${mandatoryMissing.length} remaining).`)
+      toast.error('Checklist Incomplete')
       return
     }
 
@@ -189,7 +186,7 @@ export default function CleaningTimerChecklist() {
     setTimerRunning(false)
     setElapsedSeconds(0)
     setCheckedItems({})
-    toast.success('Submitted for FO Verification', `Room ${activeRoom?.number} moved to INSPECTION_PENDING for Front Office.`)
+    toast.success('Submitted for FO Verification')
   }
 
   return (
@@ -201,9 +198,6 @@ export default function CleaningTimerChecklist() {
             <Sparkles className="w-6 h-6 text-primary" />
             Digital Cleaning Checklist & Cleaning Timer
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary">
-            Live cleaning execution, real-time stopwatch, material consumption and 4-tier digital verification.
-          </p>
         </div>
 
         {/* Room Switcher */}

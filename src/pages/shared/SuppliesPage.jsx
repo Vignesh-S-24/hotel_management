@@ -8,7 +8,7 @@ import {
   Minus,
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
@@ -16,9 +16,7 @@ import CommonInput from '../../components/common/CommonInput'
 
 export default function SuppliesPage() {
   const { supplies, recordSupplyUsage, addSupplyStock } = useData()
-  const toast = useToast()
-
-  const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
+const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
   const [selectedSupplyForAdd, setSelectedSupplyForAdd] = useState(null)
 
   const qtySchema = yup.object({
@@ -42,7 +40,7 @@ export default function SuppliesPage() {
   const handleUse = (data) => {
     if (!selectedSupplyForUse) return
     recordSupplyUsage(selectedSupplyForUse.id, data.quantity)
-    toast.info('Supply Usage Recorded', `${data.quantity} ${selectedSupplyForUse.unit} consumed.`)
+    toast.info('Supply Usage Recorded')
     setSelectedSupplyForUse(null)
     useFormHook.reset({ quantity: '' })
   }
@@ -58,9 +56,6 @@ export default function SuppliesPage() {
             <PackageOpen className="w-7 h-7 text-primary" />
             Daily Hotel Supplies
           </h1>
-          <p className="text-sm text-text-muted">
-            Monitor daily consumption, track shortages, opening vs available stock.
-          </p>
         </div>
       </div>
 
@@ -202,7 +197,7 @@ export default function SuppliesPage() {
           onSubmit={addFormHook.handleSubmit((data) => {
             if (!selectedSupplyForAdd) return
             addSupplyStock(selectedSupplyForAdd.id, data.quantity)
-            toast.success('Stock Received', `${data.quantity} ${selectedSupplyForAdd.unit} added.`)
+            toast.success('Stock Received')
             setSelectedSupplyForAdd(null)
             addFormHook.reset({ quantity: '' })
           })}

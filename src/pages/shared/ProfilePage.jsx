@@ -15,17 +15,15 @@ import {
   Camera,
   Users,
   BadgeCheck,
-  Settings,
-  RotateCcw,
-  AlertTriangle,
   Trash2,
+  UserPlus,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { useData } from '../../context/DataContext'
-import { ROLE_LABELS } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
+import { ROLE_LABELS, ROLES } from '../../utils/constants'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
+import CommonSelect from '../../components/common/CommonSelect'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
 import CommonTable from '../../components/common/CommonTable'
@@ -34,11 +32,11 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg
 const MAX_IMAGE_SIZE_MB = 2
 
 export default function ProfilePage() {
-  const { user, users = [], resetAccounts, updateProfile } = useAuth()
-  const { resetAllData } = useData()
-  const toast = useToast()
-  const [searchParams] = useSearchParams()
+  const { user, users = [], addUser, updateProfile, changePassword } = useAuth()
+const [searchParams] = useSearchParams()
   const fileInputRef = useRef(null)
+  const [showAddUserModal, setShowAddUserModal] = useState(false)
+  const [isCreatingUser, setIsCreatingUser] = useState(false)
 
   const [activeTab, setActiveTab] = useState(() => {
     const tabParam = searchParams.get('tab')
@@ -52,8 +50,6 @@ export default function ProfilePage() {
     }
   }, [searchParams])
   const [avatar, setAvatar] = useState(user?.avatar || '')
-  const [showResetConfirmModal, setShowResetConfirmModal] = useState(false)
-  const [isResetting, setIsResetting] = useState(false)
 
   // Sync avatar if user updates
   useEffect(() => {
@@ -68,10 +64,7 @@ export default function ProfilePage() {
 
     // 1. File Type Validation
     if (!ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
-      toast.error(
-        'Invalid Image Type',
-        'Only JPG, PNG, and WebP format images are supported.'
-      )
+      toast.error('Invalid Image Type')
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
@@ -79,10 +72,7 @@ export default function ProfilePage() {
     // 2. File Size Validation (<= 2MB)
     const fileSizeMB = file.size / (1024 * 1024)
     if (fileSizeMB > MAX_IMAGE_SIZE_MB) {
-      toast.error(
-        'File Too Large',
-        `Image size must be less than ${MAX_IMAGE_SIZE_MB}MB. (Current: ${fileSizeMB.toFixed(1)}MB)`
-      )
+      toast.error('File Too Large')
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
@@ -95,13 +85,10 @@ export default function ProfilePage() {
       if (updateProfile) {
         updateProfile({ avatar: base64Url })
       }
-      toast.success(
-        'Photo Uploaded',
-        'Profile picture updated successfully.'
-      )
+      toast.success('Photo Uploaded')
     }
     reader.onerror = () => {
-      toast.error('Upload Error', 'Failed to read image file. Please try another image.')
+      toast.error('Upload Error')
     }
     reader.readAsDataURL(file)
   }
@@ -112,7 +99,7 @@ export default function ProfilePage() {
       updateProfile({ avatar: '' })
     }
     if (fileInputRef.current) fileInputRef.current.value = ''
-    toast.info('Photo Removed', 'Profile avatar reset to initial letters.')
+    toast.info('Photo Removed')
   }
 
   const profileSchema = yup.object({
@@ -143,7 +130,7 @@ export default function ProfilePage() {
     if (updateProfile) {
       updateProfile({ name: data.name, email: data.email, phone: data.phone, avatar })
     }
-    toast.success('Profile Updated', 'Personal information saved successfully.')
+    toast.success('Profile Updated')
   }
 
   const passwordSchema = yup.object({
@@ -161,29 +148,63 @@ export default function ProfilePage() {
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   })
 
-  const onSavePassword = () => {
-    toast.success('Password Changed', 'Your security password has been updated.')
+  const onSavePassword = async (data) => {
+    const res = await changePassword(data.currentPassword, data.newPassword)
+    if (!res.ok) return
     passwordForm.reset()
   }
 
-  const handleResetAllData = () => {
-    setIsResetting(true)
+  const addUserSchema = yup.object({
+    employeeId: yup.string().trim().required('Employee ID is required'),
+    name: yup.string().trim().required('Full name is required').min(2, 'Enter at least 2 characters'),
+    email: yup
+      .string()
+      .trim()
+      .required('Email address is required')
+      .matches(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Enter a valid email address'),
+    password: yup.string().required('Password is required').min(6, 'Minimum 6 characters'),
+    role: yup.string().required('Role is required'),
+    phone: yup
+      .string()
+      .trim()
+      .required('Phone number is required')
+      .matches(/^\d{10}$/, 'Phone number must be exactly 10 digits'),
+  })
+
+  const addUserForm = useForm({
+    resolver: yupResolver(addUserSchema),
+    mode: 'onChange',
+    defaultValues: {
+      employeeId: '',
+      name: '',
+      email: '',
+      password: '',
+      role: ROLES.OWNER,
+      phone: '',
+    },
+  })
+
+  const onSaveAddUser = async (data) => {
+    setIsCreatingUser(true)
     try {
-      resetAllData()
-      if (resetAccounts) {
-        resetAccounts()
-      }
-      toast.success('System Reset Successful', 'All rooms, tasks, inventory, maintenance & demo data have been restored to initial state.')
-      setShowResetConfirmModal(false)
-      setTimeout(() => {
-        window.location.reload()
-      }, 700)
+      await addUser({
+        employeeId: data.employeeId.trim(),
+        name: data.name.trim(),
+        email: data.email.trim(),
+        password: data.password,
+        role: data.role,
+        phone: data.phone.trim(),
+        title: ROLE_LABELS[data.role] || data.role,
+      })
+      setShowAddUserModal(false)
+      addUserForm.reset()
     } catch {
-      toast.error('Reset Failed', 'Could not reset system data.')
+      /* error toast handled globally by axiosInstance */
     } finally {
-      setIsResetting(false)
+      setIsCreatingUser(false)
     }
   }
+
 
   return (
     <div className="space-y-3 w-full">
@@ -296,19 +317,6 @@ export default function ProfilePage() {
           >
             {users.length}
           </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('settings')}
-          className={`pb-3 pt-1 flex items-center gap-2 text-sm font-bold transition-all border-b-2 ${
-            activeTab === 'settings'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-[#64748B] hover:text-text-primary hover:border-slate-300'
-          }`}
-        >
-          <Settings className="w-4 h-4" />
-          System Settings & Data
         </button>
       </div>
 
@@ -456,13 +464,19 @@ export default function ProfilePage() {
                 <Users className="w-5 h-5 text-primary" />
                 Employees & User Roles
               </h2>
-              <p className="text-xs text-text-muted mt-0.5">
-                The 4 operational tiers: Owner (Super Admin), Supervisor (Admin), FO (Front Office), and HK (Housekeeping).
-              </p>
             </div>
-            <span className="text-xs font-semibold text-text-secondary bg-surface-muted border border-border px-3 py-1 rounded-full shrink-0">
-              {users.length} Employee{users.length !== 1 ? 's' : ''}
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs font-semibold text-text-secondary bg-surface-muted border border-border px-3 py-1 rounded-full shrink-0">
+                {users.length} Employee{users.length !== 1 ? 's' : ''}
+              </span>
+              <CommonButton
+                size="md"
+                icon={UserPlus}
+                onClick={() => setShowAddUserModal(true)}
+              >
+                Add User
+              </CommonButton>
+            </div>
           </div>
 
           <CommonTable
@@ -542,96 +556,131 @@ export default function ProfilePage() {
             rows={users}
           />
         </div>
-      ) : (
-        /* System Settings & Reset Data View */
-        <div className="space-y-6 max-w-4xl">
-          <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm space-y-4">
-            <div>
-              <h2 className="text-lg font-bold text-text flex items-center gap-2">
-                <Settings className="w-5 h-5 text-primary" />
-                Hotel Data & System Settings
-              </h2>
-              <p className="text-xs text-text-muted mt-1">
-                Manage local storage state, clear cache, or restore default hotel operational datasets.
-              </p>
-            </div>
+      ) : null}
 
-            <div className="border-t border-border pt-4">
-              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold text-sm">
-                  <AlertTriangle className="w-4 h-4" />
-                  Demo Prototype Environment
-                </div>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  All hotel operational data (Rooms, Daily Tasks, Cleaning Logs, Laundry, Repairs, Food Logs, and Employees) are saved in your browser&apos;s local storage for rapid prototype testing.
-                </p>
-              </div>
-            </div>
-
-            {/* Danger Zone: Reset All Data */}
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-sm font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
-                    <RotateCcw className="w-4 h-4" />
-                    Reset All Hotel Data to Initial Demo State
-                  </h3>
-                  <p className="text-xs text-text-muted mt-1 max-w-xl">
-                    This will reset all modified rooms, daily tasks, floor walk logs, cleaning timer checklists, stock requests, laundry batches, meal entries, and user roles back to default pristine demo state.
-                  </p>
-                </div>
-
-                <CommonButton
-                  variant="danger"
-                  icon={RotateCcw}
-                  onClick={() => setShowResetConfirmModal(true)}
-                  className="shrink-0"
-                >
-                  Reset All Data
-                </CommonButton>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Confirmation Modal */}
+      {/* Add User Modal */}
       <CommonModal
-        open={showResetConfirmModal}
-        onClose={() => setShowResetConfirmModal(false)}
-        title="Confirm Reset All Hotel Data"
-        footer={
-          <div className="flex items-center justify-end gap-2">
+        open={showAddUserModal}
+        onClose={() => { setShowAddUserModal(false); addUserForm.reset() }}
+        title="Add New User"
+      >
+        <form onSubmit={addUserForm.handleSubmit(onSaveAddUser)} noValidate className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Controller
+              name="employeeId"
+              control={addUserForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Employee ID"
+                  placeholder="Enter ID"
+                  {...field}
+                  error={addUserForm.formState.errors.employeeId?.message}
+                  required
+                />
+              )}
+            />
+            <Controller
+              name="name"
+              control={addUserForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Full Name"
+                  placeholder="Enter full name"
+                  {...field}
+                  error={addUserForm.formState.errors.name?.message}
+                  required
+                />
+              )}
+            />
+          </div>
+
+          <Controller
+            name="email"
+            control={addUserForm.control}
+            render={({ field }) => (
+              <CommonInput
+                label="Email Address"
+                type="email"
+                placeholder="name@thairesidency.com"
+                {...field}
+                error={addUserForm.formState.errors.email?.message}
+                required
+              />
+            )}
+          />
+
+          <Controller
+            name="password"
+            control={addUserForm.control}
+            render={({ field }) => (
+              <CommonInput
+                label="Password"
+                type="password"
+                placeholder="Min. 6 characters"
+                {...field}
+                error={addUserForm.formState.errors.password?.message}
+                required
+              />
+            )}
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Controller
+              name="role"
+              control={addUserForm.control}
+              render={({ field }) => (
+                <CommonSelect
+                  label="Role"
+                  required
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  error={addUserForm.formState.errors.role?.message}
+                  options={[
+                    { value: ROLES.OWNER, label: 'Owner (Admin)' },
+                    { value: ROLES.SUPERVISOR, label: 'Supervisor' },
+                    { value: ROLES.FO, label: 'Front Office (FO)' },
+                    { value: ROLES.HK, label: 'Housekeeping (HK)' },
+                  ]}
+                />
+              )}
+            />
+            <Controller
+              name="phone"
+              control={addUserForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Phone Number"
+                  placeholder="10-digit number"
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  onBlur={field.onBlur}
+                  maxLength={10}
+                  error={addUserForm.formState.errors.phone?.message}
+                  required
+                />
+              )}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <CommonButton
-              variant="outline"
-              onClick={() => setShowResetConfirmModal(false)}
-              disabled={isResetting}
+              type="button"
+              variant="secondary"
+              disabled={isCreatingUser}
+              onClick={() => { setShowAddUserModal(false); addUserForm.reset() }}
             >
               Cancel
             </CommonButton>
             <CommonButton
-              variant="danger"
-              icon={RotateCcw}
-              onClick={handleResetAllData}
-              loading={isResetting}
+              type="submit"
+              variant="primary"
+              icon={UserPlus}
+              loading={isCreatingUser}
             >
-              Yes, Reset Everything
+              {isCreatingUser ? 'Creating...' : 'Create User'}
             </CommonButton>
           </div>
-        }
-      >
-        <div className="space-y-3 py-2 text-xs text-text-muted">
-          <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 flex items-start gap-2">
-            <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-            <div>
-              <strong className="block text-sm">Warning: This action cannot be undone.</strong>
-              All local changes you made (cleaning logs, created tasks, room verifications, new maintenance tickets) will be replaced with the original factory seed data.
-            </div>
-          </div>
-          <p>
-            Are you sure you want to proceed and reset all database stores now?
-          </p>
-        </div>
+        </form>
       </CommonModal>
     </div>
   )

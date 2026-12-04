@@ -8,8 +8,7 @@ import { useDialogBehavior } from '../../hooks/useDialogBehavior'
 import { NOTIFICATION_TYPES, ROLES } from '../../utils/constants'
 import { formatDateTime, timeAgo } from '../../utils/formatDate'
 import CommonBadge from '../common/CommonBadge'
-import { useToast } from '../common/CommonToast'
-
+import { toast } from 'react-toastify'
 const canNotify = typeof window !== 'undefined' && 'Notification' in window
 
 function DesktopAlertIcon(props) {
@@ -52,8 +51,7 @@ function MailboxIllustration() {
 export default function NotificationDrawer({ open, onClose }) {
   const { user } = useAuth()
   const { myNotifications, unreadCount, setNotificationRead, markAllNotificationsRead } = useData()
-  const toast = useToast()
-  const navigate = useNavigate()
+const navigate = useNavigate()
   const panelRef = useDialogBehavior(open, onClose)
   const titleId = useId()
   const [tab, setTab] = useState('all')
@@ -114,12 +112,12 @@ export default function NotificationDrawer({ open, onClose }) {
   if (!open) return null
 
   const enableDesktop = async () => {
-    if (!canNotify) return toast.error('Not supported', 'This browser does not support desktop notifications.')
+    if (!canNotify) return toast.error('Not supported')
     if (permission === 'granted') return toast.info('Desktop notifications are on')
     const result = await Notification.requestPermission()
     setPermission(result)
     if (result === 'granted') toast.success('Desktop notifications enabled')
-    else toast.error('Permission blocked', 'Allow notifications for this site in your browser settings.')
+    else toast.error('Permission blocked')
   }
 
   const openItem = (n) => {

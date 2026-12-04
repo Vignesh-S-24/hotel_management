@@ -5,14 +5,13 @@ import CommonButton from '../common/CommonButton'
 import CommonInput from '../common/CommonInput'
 import CommonModal from '../common/CommonModal'
 import CommonSelect from '../common/CommonSelect'
-import { useToast } from '../common/CommonToast'
+import { toast } from 'react-toastify'
 import { RoomStatusBadge } from './StatusBadge'
 
 // Admin override of a room's status (APK: "Change status" with a reason).
 export default function RoomStatusModal({ room, onClose }) {
   const { setRoomStatus } = useData()
-  const toast = useToast()
-  const [status, setStatus] = useState('')
+const [status, setStatus] = useState('')
   const [note, setNote] = useState('')
 
   useEffect(() => {
@@ -24,7 +23,7 @@ export default function RoomStatusModal({ room, onClose }) {
 
   const save = () => {
     setRoomStatus(room.id, status, note.trim())
-    toast.success('Status updated', `Room ${room.number} is now ${ROOM_STATUS_OPTIONS.find((o) => o.value === status).label}.`)
+    toast.success('Status updated')
     onClose()
   }
 

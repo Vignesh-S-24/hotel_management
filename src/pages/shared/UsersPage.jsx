@@ -18,7 +18,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import { ROLE_LABELS, ROLES } from '../../utils/constants'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
@@ -29,22 +29,21 @@ import CommonSelect from '../../components/common/CommonSelect'
 export default function UsersPage() {
   const { user: currentUser, users, addUser, updateUserRole, updateUserAvailability, deleteUser } = useAuth()
   const { rooms = [], tasks = [] } = useData()
-  const toast = useToast()
-
-  const [showAddModal, setShowAddModal] = useState(false)
+const [showAddModal, setShowAddModal] = useState(false)
   const [selectedStaffForDetail, setSelectedStaffForDetail] = useState(null)
   const [filterRole, setFilterRole] = useState('all')
 
   const addUserSchema = yup.object({
+    employeeId: yup.string().trim().required('Employee ID is required'),
     name: yup.string().trim().required('Full name is required').min(2, 'Name must be at least 2 characters'),
     email: yup.string().trim().required('Email address is required').email('Enter a valid email address'),
-    employeeId: yup.string().trim(),
+    password: yup.string().required('Password is required').min(6, 'Password must be at least 6 characters'),
     phone: yup
       .string()
       .trim()
-      .test('ten-digits', 'Phone number must be 10 digits', (val) => !val || /^\d{10}$/.test(val)),
+      .required('Phone number is required')
+      .matches(/^\d{10}$/, 'Phone number must be 10 digits'),
     role: yup.string().required('Role is required'),
-    department: yup.string().trim(),
   })
 
   const {
@@ -55,12 +54,12 @@ export default function UsersPage() {
   } = useForm({
     resolver: yupResolver(addUserSchema),
     defaultValues: {
+      employeeId: '',
       name: '',
       email: '',
-      employeeId: '',
+      password: '',
       phone: '',
-      role: ROLES.HK,
-      department: 'Housekeeping',
+      role: ROLES.OWNER,
     },
   })
 
@@ -77,20 +76,23 @@ export default function UsersPage() {
     on_leave: 'bg-rose-500/10 text-rose-600 border-rose-500/20',
   }
 
-  const handleAddUser = (data) => {
-    addUser({
-      name: data.name.trim(),
-      email: data.email.trim(),
-      employeeId: data.employeeId?.trim() || `TR-${Math.floor(100 + Math.random() * 900)}`,
-      phone: data.phone?.trim() || '9840000000',
-      role: data.role,
-      department: data.department?.trim() || (data.role === ROLES.HK ? 'Housekeeping' : data.role === ROLES.FO ? 'Front Office' : 'Operations'),
-      title: ROLE_LABELS[data.role] || data.role,
-    })
+  const handleAddUser = async (data) => {
+    try {
+      await addUser({
+        employeeId: data.employeeId.trim(),
+        name: data.name.trim(),
+        email: data.email.trim(),
+        password: data.password,
+        role: data.role,
+        phone: data.phone.trim(),
+        title: ROLE_LABELS[data.role] || data.role,
+      })
 
-    toast.success(`User ${data.name} added successfully!`)
-    setShowAddModal(false)
-    reset()
+      setShowAddModal(false)
+      reset()
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
   const handleDelete = (id, userName) => {
@@ -118,9 +120,6 @@ export default function UsersPage() {
             <UsersIcon className="h-6 w-6 text-primary" />
             User & Staff Management
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage employee access, user roles, and system credentials for Thai Residency.
-          </p>
         </div>
 
         {currentUser?.role === ROLES.OWNER && (
@@ -140,7 +139,7 @@ export default function UsersPage() {
           onClick={() => setFilterRole('all')}
           className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
             filterRole === 'all'
-              ? 'bg-primary text-primary-foreground font-semibold'
+              ? 'bg-primary text-white font-semibold'
               : 'bg-muted text-muted-foreground hover:bg-muted/80'
           }`}
         >
@@ -154,7 +153,7 @@ export default function UsersPage() {
               onClick={() => setFilterRole(rKey)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
                 filterRole === rKey
-                  ? 'bg-primary text-primary-foreground font-semibold'
+                  ? 'bg-primary text-white font-semibold'
                   : 'bg-muted text-muted-foreground hover:bg-muted/80'
               }`}
             >
@@ -321,9 +320,10 @@ export default function UsersPage() {
               render={({ field }) => (
                 <CommonInput
                   label="Employee ID"
-                  placeholder="e.g. TR-405"
+                  placeholder="e.g. 1234"
                   {...field}
                   error={errors.employeeId?.message}
+                  required
                 />
               )}
             />
@@ -339,6 +339,7 @@ export default function UsersPage() {
                   onBlur={field.onBlur}
                   maxLength={10}
                   error={errors.phone?.message}
+                  required
                 />
               )}
             />
@@ -346,32 +347,35 @@ export default function UsersPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <Controller
+              name="password"
+              control={control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Password"
+                  type="password"
+                  placeholder="Min. 6 characters"
+                  {...field}
+                  error={errors.password?.message}
+                  required
+                />
+              )}
+            />
+            <Controller
               name="role"
               control={control}
               render={({ field }) => (
                 <CommonSelect
                   label="System Role"
+                  required
                   value={field.value}
                   onChange={(e) => field.onChange(e.target.value)}
                   error={errors.role?.message}
                   options={[
-                    { value: ROLES.HK, label: 'Housekeeping (HK)' },
-                    { value: ROLES.FO, label: 'Front Office (FO)' },
+                    { value: ROLES.OWNER, label: 'Owner (Admin)' },
                     { value: ROLES.SUPERVISOR, label: 'Supervisor' },
-                    { value: ROLES.OWNER, label: 'Hotel Owner' },
+                    { value: ROLES.FO, label: 'Front Office (FO)' },
+                    { value: ROLES.HK, label: 'Housekeeping (HK)' },
                   ]}
-                />
-              )}
-            />
-            <Controller
-              name="department"
-              control={control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Department"
-                  placeholder="e.g. Housekeeping"
-                  {...field}
-                  error={errors.department?.message}
                 />
               )}
             />

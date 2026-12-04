@@ -21,7 +21,7 @@ import {
   LayoutGrid,
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
-import { useToast } from '../../components/common/CommonToast'
+import { toast } from 'react-toastify'
 import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import CommonSelect from '../../components/common/CommonSelect'
 
@@ -51,9 +51,7 @@ function getActionBadge(action = '') {
 
 export default function AuditLogPage() {
   const { activityLogs = [] } = useData()
-  const toast = useToast()
-
-  const [dateFilter, setDateFilter] = useState(() => ({
+const [dateFilter, setDateFilter] = useState(() => ({
     preset: 'last30Days',
     ...getPresetRange('thisMonth'),
   }))
@@ -150,7 +148,7 @@ export default function AuditLogPage() {
   const criticalCount = filteredLogs.filter((l) => l.action.toLowerCase().includes('delet')).length
 
   const handleExport = () => {
-    toast.success('Audit Log Exported', `Exported ${filteredLogs.length} audit log records.`)
+    toast.success('Audit Log Exported')
   }
 
   const handleReset = () => {
@@ -158,7 +156,7 @@ export default function AuditLogPage() {
     setSelectedModule('all')
     setSelectedAction('all')
     setPage(1)
-    toast.info('Filters Reset', 'All audit log filters have been cleared.')
+    toast.info('Filters Reset')
   }
 
   return (
@@ -170,9 +168,6 @@ export default function AuditLogPage() {
             <ShieldCheck className="w-7 h-7 text-primary" />
             Audit Log
           </h1>
-          <p className="text-sm text-text-muted">
-            Track all system activities, actions, and changes
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -316,7 +311,7 @@ export default function AuditLogPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => toast.success('Filters Applied', 'Audit log records updated.')}
+            onClick={() => toast.success('Filters Applied')}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2447] hover:bg-[#17366B] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors"
           >
             <Filter className="h-3.5 w-3.5" />
