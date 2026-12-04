@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import {
   Users as UsersIcon,
   UserPlus,
@@ -30,15 +33,36 @@ export default function UsersPage() {
 
   const [showAddModal, setShowAddModal] = useState(false)
   const [selectedStaffForDetail, setSelectedStaffForDetail] = useState(null)
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [employeeId, setEmployeeId] = useState('')
-  const [phone, setPhone] = useState('')
-  const [role, setRole] = useState(ROLES.HK)
-  const [department, setDepartment] = useState('Housekeeping')
-  const [shift, setShift] = useState('Morning')
-  const [availability, setAvailability] = useState('on_duty')
   const [filterRole, setFilterRole] = useState('all')
+
+  const addUserSchema = yup.object({
+    name: yup.string().trim().required('Full name is required').min(2, 'Name must be at least 2 characters'),
+    email: yup.string().trim().required('Email address is required').email('Enter a valid email address'),
+    employeeId: yup.string().trim(),
+    phone: yup
+      .string()
+      .trim()
+      .test('ten-digits', 'Phone number must be 10 digits', (val) => !val || /^\d{10}$/.test(val)),
+    role: yup.string().required('Role is required'),
+    department: yup.string().trim(),
+  })
+
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm({
+    resolver: yupResolver(addUserSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      employeeId: '',
+      phone: '',
+      role: ROLES.HK,
+      department: 'Housekeeping',
+    },
+  })
 
   const roleBadgeVariant = {
     [ROLES.OWNER]: 'default',
@@ -53,29 +77,20 @@ export default function UsersPage() {
     on_leave: 'bg-rose-500/10 text-rose-600 border-rose-500/20',
   }
 
-  const handleAddUser = (e) => {
-    e.preventDefault()
-    if (!name.trim() || !email.trim()) {
-      toast.error('Please fill in name and email')
-      return
-    }
-
+  const handleAddUser = (data) => {
     addUser({
-      name: name.trim(),
-      email: email.trim(),
-      employeeId: employeeId.trim() || `TR-${Math.floor(100 + Math.random() * 900)}`,
-      phone: phone.trim() || '+91 98400 00000',
-      role,
-      department: department.trim() || (role === ROLES.HK ? 'Housekeeping' : role === ROLES.FO ? 'Front Office' : 'Operations'),
-      title: ROLE_LABELS[role] || role,
+      name: data.name.trim(),
+      email: data.email.trim(),
+      employeeId: data.employeeId?.trim() || `TR-${Math.floor(100 + Math.random() * 900)}`,
+      phone: data.phone?.trim() || '9840000000',
+      role: data.role,
+      department: data.department?.trim() || (data.role === ROLES.HK ? 'Housekeeping' : data.role === ROLES.FO ? 'Front Office' : 'Operations'),
+      title: ROLE_LABELS[data.role] || data.role,
     })
 
-    toast.success(`User ${name} added successfully!`)
+    toast.success(`User ${data.name} added successfully!`)
     setShowAddModal(false)
-    setName('')
-    setEmail('')
-    setEmployeeId('')
-    setPhone('')
+    reset()
   }
 
   const handleDelete = (id, userName) => {
@@ -269,56 +284,96 @@ export default function UsersPage() {
         onClose={() => setShowAddModal(false)}
         title="Add New Employee"
       >
-        <form onSubmit={handleAddUser} className="space-y-4">
-          <CommonInput
-            label="Full Name"
-            placeholder="e.g. Anand Sharma"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
+        <form onSubmit={handleSubmit(handleAddUser)} noValidate className="space-y-4">
+          <Controller
+            name="name"
+            control={control}
+            render={({ field }) => (
+              <CommonInput
+                label="Full Name"
+                placeholder="e.g. Anand Sharma"
+                {...field}
+                error={errors.name?.message}
+                required
+              />
+            )}
           />
 
-          <CommonInput
-            label="Email Address"
-            type="email"
-            placeholder="e.g. anand@thairesidency.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
+          <Controller
+            name="email"
+            control={control}
+            render={({ field }) => (
+              <CommonInput
+                label="Email Address"
+                type="email"
+                placeholder="e.g. anand@thairesidency.com"
+                {...field}
+                error={errors.email?.message}
+                required
+              />
+            )}
           />
 
           <div className="grid grid-cols-2 gap-3">
-            <CommonInput
-              label="Employee ID"
-              placeholder="e.g. TR-405"
-              value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
+            <Controller
+              name="employeeId"
+              control={control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Employee ID"
+                  placeholder="e.g. TR-405"
+                  {...field}
+                  error={errors.employeeId?.message}
+                />
+              )}
             />
-            <CommonInput
-              label="Phone Number"
-              placeholder="+91 98400 12345"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+            <Controller
+              name="phone"
+              control={control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Phone Number"
+                  placeholder="10-digit number"
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  onBlur={field.onBlur}
+                  maxLength={10}
+                  error={errors.phone?.message}
+                />
+              )}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <CommonSelect
-              label="System Role"
-              value={role}
-              onChange={(val) => setRole(val)}
-              options={[
-                { value: ROLES.HK, label: 'Housekeeping (HK)' },
-                { value: ROLES.FO, label: 'Front Office (FO)' },
-                { value: ROLES.SUPERVISOR, label: 'Supervisor' },
-                { value: ROLES.OWNER, label: 'Hotel Owner' },
-              ]}
+            <Controller
+              name="role"
+              control={control}
+              render={({ field }) => (
+                <CommonSelect
+                  label="System Role"
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  error={errors.role?.message}
+                  options={[
+                    { value: ROLES.HK, label: 'Housekeeping (HK)' },
+                    { value: ROLES.FO, label: 'Front Office (FO)' },
+                    { value: ROLES.SUPERVISOR, label: 'Supervisor' },
+                    { value: ROLES.OWNER, label: 'Hotel Owner' },
+                  ]}
+                />
+              )}
             />
-            <CommonInput
-              label="Department"
-              placeholder="e.g. Housekeeping"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
+            <Controller
+              name="department"
+              control={control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Department"
+                  placeholder="e.g. Housekeeping"
+                  {...field}
+                  error={errors.department?.message}
+                />
+              )}
             />
           </div>
 

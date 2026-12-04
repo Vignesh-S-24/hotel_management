@@ -33,7 +33,7 @@ export default function AppLayout() {
           onToggleCollapse={() => setCollapsed((c) => !c)}
         />
         {/* Full-width content without artificial max-w-7xl restriction to remove empty left/right margins on collapse */}
-        <main className="flex-1 w-full px-3 pt-2 pb-4 sm:px-4 sm:pt-3 sm:pb-4 lg:px-5 lg:pt-3 lg:pb-4">
+        <main className="flex-1 w-full px-2 pt-2 pb-4 sm:px-3 sm:pt-3 sm:pb-4 lg:px-3.5 lg:pt-3 lg:pb-4">
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>

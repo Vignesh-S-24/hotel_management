@@ -1,20 +1,17 @@
 import { useState } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import {
   Coffee,
   Utensils,
   Trash2,
   Calendar,
-  Clock,
   Plus,
-  TrendingDown,
-  CheckCircle2,
-  AlertCircle,
-  FileText,
   Sun,
   Sunset,
   Moon,
 } from 'lucide-react'
-import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import { FOOD_WASTAGE_REASONS, MEAL_TYPE_OPTIONS } from '../../utils/constants'
 import { useToast } from '../../components/common/CommonToast'
@@ -26,7 +23,6 @@ import CommonSelect from '../../components/common/CommonSelect'
 import CommonTable from '../../components/common/CommonTable'
 
 export default function BreakfastTeaPage() {
-  const { user } = useAuth()
   const {
     mealRecords = [],
     breakfastRecords = [],
@@ -56,25 +52,47 @@ export default function BreakfastTeaPage() {
   const [showTeaCoffeeModal, setShowTeaCoffeeModal] = useState(false)
   const [showWastageModal, setShowWastageModal] = useState(false)
 
-  // Meal form fields (Breakfast, Lunch, Dinner)
-  const [mealDate, setMealDate] = useState(new Date().toISOString().split('T')[0])
-  const [mealType, setMealType] = useState('Breakfast')
-  const [customersServed, setCustomersServed] = useState('')
-  const [mealRemarks, setMealRemarks] = useState('')
+  const todayIso = new Date().toISOString().split('T')[0]
 
-  // Tea Coffee form fields
-  const [tcDate, setTcDate] = useState(new Date().toISOString().split('T')[0])
-  const [teaCount, setTeaCount] = useState('')
-  const [coffeeCount, setCoffeeCount] = useState('')
-  const [serviceTime, setServiceTime] = useState('07:00 - 10:30 AM')
-  const [tcRemarks, setTcRemarks] = useState('')
+  const mealSchema = yup.object({
+    mealDate: yup.string().required('Service date is required'),
+    mealType: yup.string().required('Meal session is required'),
+    customersServed: yup.number().typeError('Must be a number').required('Customer count is required').min(0, 'Cannot be negative'),
+    mealRemarks: yup.string().trim(),
+  })
 
-  // Wastage form fields
-  const [wastageDate, setWastageDate] = useState(new Date().toISOString().split('T')[0])
-  const [wastageItem, setWastageItem] = useState('Breakfast')
-  const [wastageQty, setWastageQty] = useState('1')
-  const [wastageReason, setWastageReason] = useState('Excess Prepared')
-  const [wastageRemarks, setWastageRemarks] = useState('')
+  const tcSchema = yup.object({
+    tcDate: yup.string().required('Service date is required'),
+    serviceTime: yup.string().trim(),
+    teaCount: yup.number().typeError('Must be a number').required('Tea count is required').min(0, 'Cannot be negative'),
+    coffeeCount: yup.number().typeError('Must be a number').required('Coffee count is required').min(0, 'Cannot be negative'),
+    tcRemarks: yup.string().trim(),
+  })
+
+  const wastageSchema = yup.object({
+    wastageDate: yup.string().required('Date is required'),
+    wastageItem: yup.string().required('Item is required'),
+    wastageQty: yup.number().typeError('Must be a number').required('Quantity is required').min(1, 'Minimum is 1'),
+    wastageReason: yup.string().required('Reason is required'),
+    wastageRemarks: yup.string().trim(),
+  })
+
+  const mealForm = useForm({
+    resolver: yupResolver(mealSchema),
+    defaultValues: { mealDate: todayIso, mealType: 'Breakfast', customersServed: '', mealRemarks: '' },
+  })
+
+  const tcForm = useForm({
+    resolver: yupResolver(tcSchema),
+    defaultValues: { tcDate: todayIso, serviceTime: '07:00 - 10:30 AM', teaCount: '', coffeeCount: '', tcRemarks: '' },
+  })
+
+  const wastageForm = useForm({
+    resolver: yupResolver(wastageSchema),
+    defaultValues: { wastageDate: todayIso, wastageItem: 'Breakfast', wastageQty: 1, wastageReason: 'Excess Prepared', wastageRemarks: '' },
+  })
+
+  const watchedMealType = mealForm.watch('mealType')
 
   // Metrics for Today
   const todayStr = new Date().toISOString().split('T')[0]
@@ -86,7 +104,6 @@ export default function BreakfastTeaPage() {
     allMeals.find((r) => r.date === todayStr && r.mealType === 'Lunch')?.customersServed || 0
   const todayDinner =
     allMeals.find((r) => r.date === todayStr && r.mealType === 'Dinner')?.customersServed || 0
-  const todayTotalMeals = Number(todayBreakfast) + Number(todayLunch) + Number(todayDinner)
 
   const todayTeaCoffee = teaCoffeeRecords.find((r) => r.date === todayStr)?.total || 0
   const todayWastage = breakfastWastage
@@ -94,82 +111,58 @@ export default function BreakfastTeaPage() {
     .reduce((sum, r) => sum + Number(r.quantity || 0), 0)
 
   const handleOpenAddMeal = (defaultType = 'Breakfast') => {
-    setMealType(defaultType)
-    setCustomersServed('')
-    setMealRemarks('')
+    mealForm.reset({ mealDate: todayIso, mealType: defaultType, customersServed: '', mealRemarks: '' })
     setShowMealModal(true)
   }
 
-  const handleSaveMeal = (e) => {
-    e.preventDefault()
-    if (!customersServed || Number(customersServed) < 0) {
-      toast.error('Invalid Count', 'Please enter a valid number of customers.')
-      return
-    }
-
+  const handleSaveMeal = (data) => {
     if (recordMealCount) {
       recordMealCount({
-        date: mealDate,
-        mealType,
-        customersServed: Number(customersServed),
-        remarks: mealRemarks,
+        date: data.mealDate,
+        mealType: data.mealType,
+        customersServed: Number(data.customersServed),
+        remarks: data.mealRemarks,
       })
     } else {
       recordBreakfastCount({
-        date: mealDate,
-        customersServed: Number(customersServed),
-        remarks: `[${mealType}] ${mealRemarks}`,
+        date: data.mealDate,
+        customersServed: Number(data.customersServed),
+        remarks: `[${data.mealType}] ${data.mealRemarks}`,
       })
     }
 
-    toast.success(`${mealType} Count Saved`, `Recorded ${customersServed} guests for ${mealDate}.`)
+    toast.success(`${data.mealType} Count Saved`, `Recorded ${data.customersServed} guests for ${data.mealDate}.`)
     setShowMealModal(false)
-    setCustomersServed('')
-    setMealRemarks('')
+    mealForm.reset()
   }
 
-  const handleSaveTeaCoffee = (e) => {
-    e.preventDefault()
-    if (Number(teaCount) < 0 || Number(coffeeCount) < 0) {
-      toast.error('Invalid Count', 'Counts must be zero or positive.')
-      return
-    }
-
+  const handleSaveTeaCoffee = (data) => {
     recordTeaCoffeeCount({
-      date: tcDate,
-      teaCount: Number(teaCount || 0),
-      coffeeCount: Number(coffeeCount || 0),
-      serviceTime,
-      remarks: tcRemarks,
+      date: data.tcDate,
+      teaCount: Number(data.teaCount || 0),
+      coffeeCount: Number(data.coffeeCount || 0),
+      serviceTime: data.serviceTime,
+      remarks: data.tcRemarks,
     })
 
-    toast.success('Beverage Count Saved', `Recorded ${teaCount} tea & ${coffeeCount} coffee for ${tcDate}.`)
+    toast.success('Beverage Count Saved', `Recorded ${data.teaCount} tea & ${data.coffeeCount} coffee for ${data.tcDate}.`)
     setShowTeaCoffeeModal(false)
-    setTeaCount('')
-    setCoffeeCount('')
-    setTcRemarks('')
+    tcForm.reset()
   }
 
-  const handleSaveWastage = (e) => {
-    e.preventDefault()
-    if (!wastageQty || Number(wastageQty) <= 0) {
-      toast.error('Invalid Quantity', 'Please enter a valid wastage quantity.')
-      return
-    }
-
+  const handleSaveWastage = (data) => {
     recordBreakfastWastage({
-      date: wastageDate,
-      item: wastageItem,
-      quantity: Number(wastageQty),
-      unit: ['Breakfast', 'Lunch', 'Dinner'].includes(wastageItem) ? 'portions' : 'cups',
-      reason: wastageReason,
-      remarks: wastageRemarks,
+      date: data.wastageDate,
+      item: data.wastageItem,
+      quantity: Number(data.wastageQty),
+      unit: ['Breakfast', 'Lunch', 'Dinner'].includes(data.wastageItem) ? 'portions' : 'cups',
+      reason: data.wastageReason,
+      remarks: data.wastageRemarks,
     })
 
-    toast.warning('Wastage Recorded', `Logged ${wastageQty} wasted ${wastageItem} (${wastageReason}).`)
+    toast.warning('Wastage Recorded', `Logged ${data.wastageQty} wasted ${data.wastageItem} (${data.wastageReason}).`)
     setShowWastageModal(false)
-    setWastageQty('1')
-    setWastageRemarks('')
+    wastageForm.reset()
   }
 
   // Filtered meals list according to active tab
@@ -554,42 +547,67 @@ export default function BreakfastTeaPage() {
             </>
           }
         >
-          <form id="meal-form" onSubmit={handleSaveMeal} className="space-y-4">
+          <form id="meal-form" onSubmit={mealForm.handleSubmit(handleSaveMeal)} noValidate className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <CommonInput
-                label="Service Date"
-                type="date"
-                required
-                value={mealDate}
-                onChange={(e) => setMealDate(e.target.value)}
+              <Controller
+                name="mealDate"
+                control={mealForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Service Date"
+                    type="date"
+                    required
+                    {...field}
+                    error={mealForm.formState.errors.mealDate?.message}
+                  />
+                )}
               />
 
-              <CommonSelect
-                label="Meal Session"
-                required
-                value={mealType}
-                onChange={(e) => setMealType(e.target.value)}
-                options={MEAL_TYPE_OPTIONS}
+              <Controller
+                name="mealType"
+                control={mealForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Meal Session"
+                    required
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={mealForm.formState.errors.mealType?.message}
+                    options={MEAL_TYPE_OPTIONS}
+                  />
+                )}
               />
             </div>
 
-            <CommonInput
-              label={`Number of Customers Served (${mealType})`}
-              type="number"
-              min="0"
-              required
-              value={customersServed}
-              onChange={(e) => setCustomersServed(e.target.value)}
-              placeholder="e.g. 50"
+            <Controller
+              name="customersServed"
+              control={mealForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label={`Number of Customers Served (${watchedMealType})`}
+                  type="number"
+                  min="0"
+                  required
+                  {...field}
+                  error={mealForm.formState.errors.customersServed?.message}
+                  placeholder="e.g. 50"
+                />
+              )}
             />
 
-            <CommonInput
-              label="Remarks / Audit Note"
-              multiline
-              rows={2}
-              value={mealRemarks}
-              onChange={(e) => setMealRemarks(e.target.value)}
-              placeholder={`e.g. ${mealType} buffet service completed smoothly...`}
+            <Controller
+              name="mealRemarks"
+              control={mealForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Remarks / Audit Note"
+                  multiline
+                  rows={2}
+                  {...field}
+                  error={mealForm.formState.errors.mealRemarks?.message}
+                  placeholder={`e.g. ${watchedMealType} buffet service completed smoothly...`}
+                />
+              )}
             />
           </form>
         </CommonModal>
@@ -620,53 +638,83 @@ export default function BreakfastTeaPage() {
             </>
           }
         >
-          <form id="tea-coffee-form" onSubmit={handleSaveTeaCoffee} className="space-y-4">
+          <form id="tea-coffee-form" onSubmit={tcForm.handleSubmit(handleSaveTeaCoffee)} noValidate className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <CommonInput
-                label="Service Date"
-                type="date"
-                required
-                value={tcDate}
-                onChange={(e) => setTcDate(e.target.value)}
+              <Controller
+                name="tcDate"
+                control={tcForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Service Date"
+                    type="date"
+                    required
+                    {...field}
+                    error={tcForm.formState.errors.tcDate?.message}
+                  />
+                )}
               />
 
-              <CommonInput
-                label="Service Window"
-                value={serviceTime}
-                onChange={(e) => setServiceTime(e.target.value)}
-                placeholder="e.g. 07:00 - 10:30 AM"
+              <Controller
+                name="serviceTime"
+                control={tcForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Service Window"
+                    {...field}
+                    error={tcForm.formState.errors.serviceTime?.message}
+                    placeholder="e.g. 07:00 - 10:30 AM"
+                  />
+                )}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <CommonInput
-                label="Tea Cups Count"
-                type="number"
-                min="0"
-                required
-                value={teaCount}
-                onChange={(e) => setTeaCount(e.target.value)}
-                placeholder="0"
+              <Controller
+                name="teaCount"
+                control={tcForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Tea Cups Count"
+                    type="number"
+                    min="0"
+                    required
+                    {...field}
+                    error={tcForm.formState.errors.teaCount?.message}
+                    placeholder="0"
+                  />
+                )}
               />
 
-              <CommonInput
-                label="Coffee Cups Count"
-                type="number"
-                min="0"
-                required
-                value={coffeeCount}
-                onChange={(e) => setCoffeeCount(e.target.value)}
-                placeholder="0"
+              <Controller
+                name="coffeeCount"
+                control={tcForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Coffee Cups Count"
+                    type="number"
+                    min="0"
+                    required
+                    {...field}
+                    error={tcForm.formState.errors.coffeeCount?.message}
+                    placeholder="0"
+                  />
+                )}
               />
             </div>
 
-            <CommonInput
-              label="Remarks"
-              multiline
-              rows={2}
-              value={tcRemarks}
-              onChange={(e) => setTcRemarks(e.target.value)}
-              placeholder="Delivery notes or special customer requests..."
+            <Controller
+              name="tcRemarks"
+              control={tcForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Remarks"
+                  multiline
+                  rows={2}
+                  {...field}
+                  error={tcForm.formState.errors.tcRemarks?.message}
+                  placeholder="Delivery notes or special customer requests..."
+                />
+              )}
             />
           </form>
         </CommonModal>
@@ -698,62 +746,94 @@ export default function BreakfastTeaPage() {
             </>
           }
         >
-          <form id="fb-wastage-form" onSubmit={handleSaveWastage} className="space-y-4">
+          <form id="fb-wastage-form" onSubmit={wastageForm.handleSubmit(handleSaveWastage)} noValidate className="space-y-4">
             <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-700 dark:text-rose-400">
               <p className="font-bold">Business Rule (Section 20.4):</p>
               <p>Wastage is tracked independently and does not reduce the number of customers served.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <CommonInput
-                label="Date"
-                type="date"
-                required
-                value={wastageDate}
-                onChange={(e) => setWastageDate(e.target.value)}
+              <Controller
+                name="wastageDate"
+                control={wastageForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Date"
+                    type="date"
+                    required
+                    {...field}
+                    error={wastageForm.formState.errors.wastageDate?.message}
+                  />
+                )}
               />
 
-              <CommonSelect
-                label="Meal / Beverage Item"
-                required
-                value={wastageItem}
-                onChange={(e) => setWastageItem(e.target.value)}
-                options={[
-                  { value: 'Breakfast', label: 'Breakfast (Portions)' },
-                  { value: 'Lunch', label: 'Lunch (Portions)' },
-                  { value: 'Dinner', label: 'Dinner (Portions)' },
-                  { value: 'Tea', label: 'Tea (Cups)' },
-                  { value: 'Coffee', label: 'Coffee (Cups)' },
-                ]}
+              <Controller
+                name="wastageItem"
+                control={wastageForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Meal / Beverage Item"
+                    required
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={wastageForm.formState.errors.wastageItem?.message}
+                    options={[
+                      { value: 'Breakfast', label: 'Breakfast (Portions)' },
+                      { value: 'Lunch', label: 'Lunch (Portions)' },
+                      { value: 'Dinner', label: 'Dinner (Portions)' },
+                      { value: 'Tea', label: 'Tea (Cups)' },
+                      { value: 'Coffee', label: 'Coffee (Cups)' },
+                    ]}
+                  />
+                )}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <CommonInput
-                label="Quantity"
-                type="number"
-                min="1"
-                required
-                value={wastageQty}
-                onChange={(e) => setWastageQty(e.target.value)}
+              <Controller
+                name="wastageQty"
+                control={wastageForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Quantity"
+                    type="number"
+                    min="1"
+                    required
+                    {...field}
+                    error={wastageForm.formState.errors.wastageQty?.message}
+                  />
+                )}
               />
 
-              <CommonSelect
-                label="Reason"
-                required
-                value={wastageReason}
-                onChange={(e) => setWastageReason(e.target.value)}
-                options={FOOD_WASTAGE_REASONS.map((r) => ({ value: r, label: r }))}
+              <Controller
+                name="wastageReason"
+                control={wastageForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Reason"
+                    required
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={wastageForm.formState.errors.wastageReason?.message}
+                    options={FOOD_WASTAGE_REASONS.map((r) => ({ value: r, label: r }))}
+                  />
+                )}
               />
             </div>
 
-            <CommonInput
-              label="Incident Description / Remarks"
-              multiline
-              rows={2}
-              value={wastageRemarks}
-              onChange={(e) => setWastageRemarks(e.target.value)}
-              placeholder="e.g. 3 dinner portions unconsumed after buffet hours..."
+            <Controller
+              name="wastageRemarks"
+              control={wastageForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Incident Description / Remarks"
+                  multiline
+                  rows={2}
+                  {...field}
+                  error={wastageForm.formState.errors.wastageRemarks?.message}
+                  placeholder="e.g. 3 dinner portions unconsumed after buffet hours..."
+                />
+              )}
             />
           </form>
         </CommonModal>

@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import {
   Wrench,
   AlertTriangle,
@@ -53,25 +56,59 @@ export default function MaintenancePage() {
   const [showDetailModal, setShowDetailModal] = useState(false)
   const [selectedReq, setSelectedReq] = useState(null)
 
-  // Add form fields
   const [targetType, setTargetType] = useState('room') // 'room' | 'common'
-  const [roomNumber, setRoomNumber] = useState('')
-  const [commonArea, setCommonArea] = useState('Reception')
-  const [floor, setFloor] = useState('1')
-  const [category, setCategory] = useState('Plumbing')
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [priority, setPriority] = useState('medium')
-  const [roomBlocked, setRoomBlocked] = useState(false)
-  const [assignedTo, setAssignedTo] = useState('Internal Staff')
-  const [expectedDate, setExpectedDate] = useState(new Date(Date.now() + 86400000).toISOString().split('T')[0])
 
-  // Completion modal fields
-  const [workDoneRemarks, setWorkDoneRemarks] = useState('')
-  const [materialsUsed, setMaterialsUsed] = useState('')
+  const createSchema = yup.object({
+    roomNumber: yup.string().when([], {
+      is: () => targetType === 'room',
+      then: (s) => s.required('Room number is required'),
+      otherwise: (s) => s.notRequired(),
+    }),
+    commonArea: yup.string().when([], {
+      is: () => targetType === 'common',
+      then: (s) => s.required('Common area is required'),
+      otherwise: (s) => s.notRequired(),
+    }),
+    floor: yup.string().required('Floor is required'),
+    category: yup.string().required('Category is required'),
+    priority: yup.string().required('Priority is required'),
+    title: yup.string().trim().required('Issue summary title is required').min(3, 'Enter at least 3 characters'),
+    description: yup.string().trim(),
+    roomBlocked: yup.boolean(),
+  })
 
-  // Reopen modal fields
-  const [reopenReason, setReopenReason] = useState('')
+  const completeSchema = yup.object({
+    workDoneRemarks: yup.string().trim().required('Resolution remarks are required').min(5, 'Enter at least 5 characters'),
+    materialsUsed: yup.string().trim(),
+  })
+
+  const reopenSchema = yup.object({
+    reopenReason: yup.string().trim().required('Mandatory reopen reason is required').min(5, 'Enter at least 5 characters'),
+  })
+
+  const createForm = useForm({
+    resolver: yupResolver(createSchema),
+    defaultValues: {
+      roomNumber: '',
+      commonArea: 'Reception',
+      floor: '1',
+      category: 'Plumbing',
+      priority: 'medium',
+      title: '',
+      description: '',
+      roomBlocked: false,
+    },
+  })
+
+  const completeForm = useForm({
+    resolver: yupResolver(completeSchema),
+    defaultValues: { workDoneRemarks: '', materialsUsed: '' },
+  })
+
+  const reopenForm = useForm({
+    resolver: yupResolver(reopenSchema),
+    defaultValues: { reopenReason: '' },
+  })
 
   // Filter lists
   const openRequests = maintenanceRequests.filter(
@@ -95,32 +132,24 @@ export default function MaintenancePage() {
         m.status === MAINTENANCE_STATUS.REOPENED)
   )
 
-  const handleCreate = (e) => {
-    e.preventDefault()
-    if (!title.trim()) {
-      toast.error('Title Required', 'Please enter a summary of the issue.')
-      return
-    }
-
+  const handleCreate = (data) => {
     addMaintenanceRequest({
-      roomNumber: targetType === 'room' ? roomNumber : '',
-      commonArea: targetType === 'common' ? commonArea : '',
-      floor: Number(floor),
-      category,
-      title,
-      description,
-      priority,
-      roomBlocked: targetType === 'room' ? roomBlocked : false,
-      assignedTo,
-      expectedCompletionDate: expectedDate,
+      roomNumber: targetType === 'room' ? data.roomNumber : '',
+      commonArea: targetType === 'common' ? data.commonArea : '',
+      floor: Number(data.floor),
+      category: data.category,
+      title: data.title,
+      description: data.description,
+      priority: data.priority,
+      roomBlocked: targetType === 'room' ? data.roomBlocked : false,
+      assignedTo: 'Internal Staff',
+      expectedCompletionDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
       reportedBy: user?.name,
     })
 
-    toast.success('Maintenance Reported', `Request logged for ${targetType === 'room' ? `Room ${roomNumber}` : commonArea}`)
+    toast.success('Maintenance Reported', `Request logged for ${targetType === 'room' ? `Room ${data.roomNumber}` : data.commonArea}`)
     setShowAddModal(false)
-    setTitle('')
-    setDescription('')
-    setRoomNumber('')
+    createForm.reset()
   }
 
   const handleStartWork = (req) => {
@@ -128,18 +157,17 @@ export default function MaintenancePage() {
     toast.info('Work Started', `Maintenance #${req.id} set to In Progress.`)
   }
 
-  const handleConfirmComplete = (e) => {
-    e.preventDefault()
+  const handleConfirmComplete = (data) => {
     if (!selectedReq) return
     updateMaintenanceStatus(selectedReq.id, MAINTENANCE_STATUS.COMPLETED, {
-      workDoneRemarks,
-      materialsUsed,
-      afterPhotos: ['https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=500'],
+      workDoneRemarks: data.workDoneRemarks,
+      materialsUsed: data.materialsUsed,
+      afterPhotos: [],
     })
     toast.success('Work Completed', `Submitted #${selectedReq.id} for supervisor verification.`)
     setShowCompleteModal(false)
     setSelectedReq(null)
-    setWorkDoneRemarks('')
+    completeForm.reset()
   }
 
   const handleVerify = (req) => {
@@ -147,19 +175,15 @@ export default function MaintenancePage() {
     toast.success('Maintenance Verified', `Issue #${req.id} closed and verified.`)
   }
 
-  const handleConfirmReopen = (e) => {
-    e.preventDefault()
-    if (!selectedReq || !reopenReason.trim()) {
-      toast.error('Reason Required', 'Mandatory reopen reason required.')
-      return
-    }
+  const handleConfirmReopen = (data) => {
+    if (!selectedReq) return
     updateMaintenanceStatus(selectedReq.id, MAINTENANCE_STATUS.REOPENED, {
-      reopenedReason: reopenReason,
+      reopenedReason: data.reopenReason,
     })
     toast.warning('Maintenance Reopened', `Task #${selectedReq.id} returned to pending.`)
     setShowReopenModal(false)
     setSelectedReq(null)
-    setReopenReason('')
+    reopenForm.reset()
   }
 
   return (
@@ -529,7 +553,7 @@ export default function MaintenancePage() {
             </>
           }
         >
-          <form id="add-maintenance-form" onSubmit={handleCreate} className="space-y-4">
+          <form id="add-maintenance-form" onSubmit={createForm.handleSubmit(handleCreate)} noValidate className="space-y-4">
             <div className="flex items-center gap-4 text-xs font-semibold">
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -553,77 +577,124 @@ export default function MaintenancePage() {
 
             <div className="grid grid-cols-2 gap-3">
               {targetType === 'room' ? (
-                <CommonSelect
-                  label="Room Number"
-                  required
-                  value={roomNumber}
-                  onChange={(e) => setRoomNumber(e.target.value)}
-                  placeholder="Select Room..."
-                  options={rooms.map((r) => ({
-                    value: r.number,
-                    label: `Room ${r.number} (Floor ${r.floor})`,
-                  }))}
+                <Controller
+                  name="roomNumber"
+                  control={createForm.control}
+                  render={({ field }) => (
+                    <CommonSelect
+                      label="Room Number"
+                      required
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      error={createForm.formState.errors.roomNumber?.message}
+                      placeholder="Select Room..."
+                      options={rooms.map((r) => ({
+                        value: r.number,
+                        label: `Room ${r.number} (Floor ${r.floor})`,
+                      }))}
+                    />
+                  )}
                 />
               ) : (
-                <CommonSelect
-                  label="Common Area"
-                  required
-                  value={commonArea}
-                  onChange={(e) => setCommonArea(e.target.value)}
-                  options={MAINTENANCE_AREAS.map((a) => ({ value: a, label: a }))}
+                <Controller
+                  name="commonArea"
+                  control={createForm.control}
+                  render={({ field }) => (
+                    <CommonSelect
+                      label="Common Area"
+                      required
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value)}
+                      error={createForm.formState.errors.commonArea?.message}
+                      options={MAINTENANCE_AREAS.map((a) => ({ value: a, label: a }))}
+                    />
+                  )}
                 />
               )}
 
-              <CommonSelect
-                label="Floor"
-                value={floor}
-                onChange={(e) => setFloor(e.target.value)}
-                options={[
-                  { value: '1', label: '1st Floor' },
-                  { value: '2', label: '2nd Floor' },
-                  { value: '3', label: '3rd Floor' },
-                  { value: '4', label: '4th Floor / Terrace' },
-                ]}
+              <Controller
+                name="floor"
+                control={createForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Floor"
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={createForm.formState.errors.floor?.message}
+                    options={[
+                      { value: '1', label: '1st Floor' },
+                      { value: '2', label: '2nd Floor' },
+                      { value: '3', label: '3rd Floor' },
+                      { value: '4', label: '4th Floor / Terrace' },
+                    ]}
+                  />
+                )}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <CommonSelect
-                label="Maintenance Category"
-                required
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                options={MAINTENANCE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              <Controller
+                name="category"
+                control={createForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Maintenance Category"
+                    required
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={createForm.formState.errors.category?.message}
+                    options={MAINTENANCE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                  />
+                )}
               />
 
-              <CommonSelect
-                label="Priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value)}
-                options={[
-                  { value: 'low', label: 'Low' },
-                  { value: 'medium', label: 'Medium' },
-                  { value: 'high', label: 'High' },
-                  { value: 'urgent', label: 'Urgent' },
-                ]}
+              <Controller
+                name="priority"
+                control={createForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Priority"
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={createForm.formState.errors.priority?.message}
+                    options={[
+                      { value: 'low', label: 'Low' },
+                      { value: 'medium', label: 'Medium' },
+                      { value: 'high', label: 'High' },
+                      { value: 'urgent', label: 'Urgent' },
+                    ]}
+                  />
+                )}
               />
             </div>
 
-            <CommonInput
-              label="Issue Summary Title"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. AC unit leaking water over desk"
+            <Controller
+              name="title"
+              control={createForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Issue Summary Title"
+                  required
+                  {...field}
+                  error={createForm.formState.errors.title?.message}
+                  placeholder="e.g. AC unit leaking water over desk"
+                />
+              )}
             />
 
-            <CommonInput
-              label="Issue Description & Details"
-              multiline
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe exact symptoms, sound, or inspection findings..."
+            <Controller
+              name="description"
+              control={createForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Issue Description & Details"
+                  multiline
+                  rows={2}
+                  {...field}
+                  error={createForm.formState.errors.description?.message}
+                  placeholder="Describe exact symptoms, sound, or inspection findings..."
+                />
+              )}
             />
 
             {targetType === 'room' && (
@@ -633,11 +704,17 @@ export default function MaintenancePage() {
                   <p className="text-[11px] text-text-secondary">If enabled, room is marked NOT_AVAILABLE until repair is verified.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={roomBlocked}
-                    onChange={(e) => setRoomBlocked(e.target.checked)}
-                    className="sr-only peer"
+                  <Controller
+                    name="roomBlocked"
+                    control={createForm.control}
+                    render={({ field }) => (
+                      <input
+                        type="checkbox"
+                        checked={field.value}
+                        onChange={(e) => field.onChange(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                    )}
                   />
                   <div className="w-9 h-5 bg-surface-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-600"></div>
                 </label>
@@ -800,22 +877,34 @@ export default function MaintenancePage() {
             </>
           }
         >
-          <form id="complete-maintenance-form" onSubmit={handleConfirmComplete} className="space-y-4">
-            <CommonInput
-              label="Work Done / Resolution Remarks"
-              required
-              multiline
-              rows={3}
-              value={workDoneRemarks}
-              onChange={(e) => setWorkDoneRemarks(e.target.value)}
-              placeholder="Describe the repair actions taken..."
+          <form id="complete-maintenance-form" onSubmit={completeForm.handleSubmit(handleConfirmComplete)} noValidate className="space-y-4">
+            <Controller
+              name="workDoneRemarks"
+              control={completeForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Work Done / Resolution Remarks"
+                  required
+                  multiline
+                  rows={3}
+                  {...field}
+                  error={completeForm.formState.errors.workDoneRemarks?.message}
+                  placeholder="Describe the repair actions taken..."
+                />
+              )}
             />
 
-            <CommonInput
-              label="Materials / Replacement Parts Used"
-              value={materialsUsed}
-              onChange={(e) => setMaterialsUsed(e.target.value)}
-              placeholder="e.g. 1x Washer, 2m PVC pipe, 1x 15A switch..."
+            <Controller
+              name="materialsUsed"
+              control={completeForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Materials / Replacement Parts Used"
+                  {...field}
+                  error={completeForm.formState.errors.materialsUsed?.message}
+                  placeholder="e.g. 1x Washer, 2m PVC pipe, 1x 15A switch..."
+                />
+              )}
             />
           </form>
         </CommonModal>
@@ -975,15 +1064,21 @@ export default function MaintenancePage() {
             </>
           }
         >
-          <form id="reopen-form" onSubmit={handleConfirmReopen} className="space-y-4">
-            <CommonInput
-              label="Mandatory Reopen Reason"
-              required
-              multiline
-              rows={3}
-              value={reopenReason}
-              onChange={(e) => setReopenReason(e.target.value)}
-              placeholder="Explain why the repair was not satisfactory..."
+          <form id="reopen-form" onSubmit={reopenForm.handleSubmit(handleConfirmReopen)} noValidate className="space-y-4">
+            <Controller
+              name="reopenReason"
+              control={reopenForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Mandatory Reopen Reason"
+                  required
+                  multiline
+                  rows={3}
+                  {...field}
+                  error={reopenForm.formState.errors.reopenReason?.message}
+                  placeholder="Explain why the repair was not satisfactory..."
+                />
+              )}
             />
           </form>
         </CommonModal>

@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import {
   BedDouble,
   Sparkles,
@@ -41,7 +44,6 @@ export default function RoomsPage() {
     markRoomOccupied,
     activityLogs = [],
     maintenanceRequests = [],
-    tasks = [],
   } = useData()
   const toast = useToast()
 
@@ -50,18 +52,42 @@ export default function RoomsPage() {
 
   // Modals state
   const [selectedRoomForAssign, setSelectedRoomForAssign] = useState(null)
-  const [assignedHk, setAssignedHk] = useState('')
-  const [selectedCleaningType, setSelectedCleaningType] = useState(CLEANING_TYPES.FULL_CLEANING)
-  const [reassignmentReason, setReassignmentReason] = useState('')
 
   // Room Details & History modal (APK: RoomDetailScreen & RoomHistoryScreen)
   const [selectedRoomForDetails, setSelectedRoomForDetails] = useState(null)
 
   // Cleaning submission modal
   const [selectedRoomForClean, setSelectedRoomForClean] = useState(null)
-  const [cleanRemarks, setCleanRemarks] = useState('')
-  const [photoUrl, setPhotoUrl] = useState('')
-  const [photoList, setPhotoList] = useState([])
+
+  const assignSchema = yup.object({
+    cleaningType: yup.string().required('Cleaning activity type is required'),
+    assignedHk: yup.string().required('Please select housekeeping staff'),
+    reassignmentReason: yup.string().trim().when('assignedHk', {
+      is: (val) => Boolean(selectedRoomForAssign?.assignedHkId && selectedRoomForAssign.assignedHkId !== val),
+      then: (s) => s.required('Reassignment reason is required'),
+      otherwise: (s) => s.notRequired(),
+    }),
+  })
+
+  const cleanSchema = yup.object({
+    remarks: yup.string().trim(),
+  })
+
+  const assignForm = useForm({
+    resolver: yupResolver(assignSchema),
+    defaultValues: {
+      cleaningType: CLEANING_TYPES.FULL_CLEANING,
+      assignedHk: '',
+      reassignmentReason: '',
+    },
+  })
+
+  const cleanForm = useForm({
+    resolver: yupResolver(cleanSchema),
+    defaultValues: { remarks: '' },
+  })
+
+  const watchedAssignedHk = assignForm.watch('assignedHk')
 
   // FO Verification modal
   const [selectedRoomForVerify, setSelectedRoomForVerify] = useState(null)
@@ -69,7 +95,6 @@ export default function RoomsPage() {
 
   const isSupervisorOrOwner = user.role === ROLES.SUPERVISOR || user.role === ROLES.OWNER
   const isFO = user.role === ROLES.FO || isSupervisorOrOwner
-  const isHK = user.role === ROLES.HK
 
   const hkStaffList = users.filter((u) => u.role === ROLES.HK)
 
@@ -114,52 +139,25 @@ export default function RoomsPage() {
     }
   }
 
-  const handleAssign = (e) => {
-    e.preventDefault()
-    if (!selectedRoomForAssign || !assignedHk) {
-      toast.error('Select Housekeeping staff')
-      return
-    }
-
-    const isReassignment = Boolean(selectedRoomForAssign.assignedHkId && selectedRoomForAssign.assignedHkId !== assignedHk)
-    if (isReassignment && !reassignmentReason.trim()) {
-      toast.error('Reassignment Reason Required', 'Please provide reason for reassigning to another housekeeper.')
-      return
-    }
-
-    assignRoomCleaning(selectedRoomForAssign.id, assignedHk, selectedCleaningType, reassignmentReason.trim())
+  const handleAssign = (data) => {
+    const isReassignment = Boolean(selectedRoomForAssign.assignedHkId && selectedRoomForAssign.assignedHkId !== data.assignedHk)
+    assignRoomCleaning(selectedRoomForAssign.id, data.assignedHk, data.cleaningType, (data.reassignmentReason || '').trim())
     toast.success(
       isReassignment ? `Room ${selectedRoomForAssign.number} Reassigned` : `Room ${selectedRoomForAssign.number} Assigned`,
-      `Cleaning type: ${CLEANING_TYPE_LABELS[selectedCleaningType]}`
+      `Cleaning type: ${CLEANING_TYPE_LABELS[data.cleaningType]}`
     )
     setSelectedRoomForAssign(null)
-    setAssignedHk('')
-    setReassignmentReason('')
+    assignForm.reset()
   }
 
-  const handleAddSamplePhoto = () => {
-    const samples = [
-      'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=500',
-      'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=500',
-      'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=500',
-    ]
-    setPhotoList([...photoList, samples[Math.floor(Math.random() * samples.length)]])
-  }
-
-  const handleSubmitCleaning = (e) => {
-    e.preventDefault()
-    if (photoList.length === 0) {
-      toast.error('Cleaning Proof Photo Required', 'Housekeeping must upload cleaning photos before submission.')
-      return
-    }
+  const handleSubmitCleaning = (data) => {
     submitRoomCleaning(selectedRoomForClean.id, {
-      photos: photoList,
-      remarks: cleanRemarks,
+      photos: [],
+      remarks: data.remarks || '',
     })
     toast.success(`Room ${selectedRoomForClean.number} Submitted`, 'Submitted for Front Office verification.')
     setSelectedRoomForClean(null)
-    setPhotoList([])
-    setCleanRemarks('')
+    cleanForm.reset()
   }
 
   const handleVerify = (isApproved) => {
@@ -326,7 +324,7 @@ export default function RoomsPage() {
                       fullWidth
                       onClick={() => {
                         setSelectedRoomForAssign(room)
-                        setSelectedCleaningType(room.cleaningType || CLEANING_TYPES.FULL_CLEANING)
+                        assignForm.setValue('cleaningType', room.cleaningType || CLEANING_TYPES.FULL_CLEANING)
                       }}
                     >
                       Assign HK Staff
@@ -356,8 +354,7 @@ export default function RoomsPage() {
                       icon={Upload}
                       onClick={() => {
                         setSelectedRoomForClean(room)
-                        setPhotoList([])
-                        setCleanRemarks('')
+                        cleanForm.reset({ remarks: '' })
                       }}
                     >
                       Submit Cleaning Proof
@@ -415,44 +412,65 @@ export default function RoomsPage() {
         title={`Assign Cleaning: Room ${selectedRoomForAssign?.number}`}
         description={`${selectedRoomForAssign?.type} • Floor ${selectedRoomForAssign?.floor}`}
       >
-        <form onSubmit={handleAssign} className="space-y-4">
-          <CommonSelect
-            label="Cleaning Activity Type"
-            required
-            value={selectedCleaningType}
-            onChange={(e) => setSelectedCleaningType(e.target.value)}
-            options={[
-              { value: CLEANING_TYPES.FULL_CLEANING, label: 'Full Cleaning (Complete bedding, towels, amenities & bathroom)' },
-              { value: CLEANING_TYPES.FLOOR_CLEANING, label: 'Floor Cleaning (Sweep, mop, dusting)' },
-              { value: CLEANING_TYPES.FULL_CHANGE, label: 'Full Change (Bedding & Linen change only)' },
-            ]}
+        <form onSubmit={assignForm.handleSubmit(handleAssign)} noValidate className="space-y-4">
+          <Controller
+            name="cleaningType"
+            control={assignForm.control}
+            render={({ field }) => (
+              <CommonSelect
+                label="Cleaning Activity Type"
+                required
+                value={field.value}
+                onChange={(e) => field.onChange(e.target.value)}
+                error={assignForm.formState.errors.cleaningType?.message}
+                options={[
+                  { value: CLEANING_TYPES.FULL_CLEANING, label: 'Full Cleaning (Complete bedding, towels, amenities & bathroom)' },
+                  { value: CLEANING_TYPES.FLOOR_CLEANING, label: 'Floor Cleaning (Sweep, mop, dusting)' },
+                  { value: CLEANING_TYPES.FULL_CHANGE, label: 'Full Change (Bedding & Linen change only)' },
+                ]}
+              />
+            )}
           />
 
-          <CommonSelect
-            label="Select Housekeeping Staff"
-            required
-            value={assignedHk}
-            onChange={(e) => setAssignedHk(e.target.value)}
-            placeholder="Choose Staff..."
-            options={hkStaffList.map((hk) => ({
-              value: hk.staffId,
-              label: `${hk.name} (${hk.employeeId}) ${hk.availability === 'on_leave' ? '— [ON LEAVE]' : hk.availability === 'unavailable' ? '— [UNAVAILABLE]' : ''}`,
-            }))}
+          <Controller
+            name="assignedHk"
+            control={assignForm.control}
+            render={({ field }) => (
+              <CommonSelect
+                label="Select Housekeeping Staff"
+                required
+                value={field.value}
+                onChange={(e) => field.onChange(e.target.value)}
+                error={assignForm.formState.errors.assignedHk?.message}
+                placeholder="Choose Staff..."
+                options={hkStaffList.map((hk) => ({
+                  value: hk.staffId,
+                  label: `${hk.name} (${hk.employeeId}) ${hk.availability === 'on_leave' ? '— [ON LEAVE]' : hk.availability === 'unavailable' ? '— [UNAVAILABLE]' : ''}`,
+                }))}
+              />
+            )}
           />
 
-          {Boolean(selectedRoomForAssign?.assignedHkId && selectedRoomForAssign.assignedHkId !== assignedHk) && (
+          {Boolean(selectedRoomForAssign?.assignedHkId && selectedRoomForAssign.assignedHkId !== watchedAssignedHk) && (
             <div className="space-y-1.5 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs">
               <label className="font-bold text-amber-800 dark:text-amber-400 block">
                 Mandatory Reassignment Reason (APK Policy)
               </label>
-              <textarea
-                required
-                rows={2}
-                value={reassignmentReason}
-                onChange={(e) => setReassignmentReason(e.target.value)}
-                placeholder="e.g. Current staff called in sick, priority VIP arrival on 2nd floor, shift turnover..."
-                className="w-full text-xs rounded border border-border bg-background p-2 focus:outline-none focus:ring-1 focus:ring-primary"
+              <Controller
+                name="reassignmentReason"
+                control={assignForm.control}
+                render={({ field }) => (
+                  <textarea
+                    rows={2}
+                    {...field}
+                    placeholder="e.g. Current staff called in sick, priority VIP arrival on 2nd floor, shift turnover..."
+                    className="w-full text-xs rounded border border-border bg-background p-2 focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                )}
               />
+              {assignForm.formState.errors.reassignmentReason && (
+                <p className="text-xs text-error font-medium">{assignForm.formState.errors.reassignmentReason.message}</p>
+              )}
             </div>
           )}
 
@@ -480,72 +498,37 @@ export default function RoomsPage() {
         title={`Complete Room ${selectedRoomForClean?.number} Cleaning`}
         description={`Type: ${CLEANING_TYPE_LABELS[selectedRoomForClean?.cleaningType]}`}
       >
-        <form onSubmit={handleSubmitCleaning} className="space-y-4">
+        <form onSubmit={cleanForm.handleSubmit(handleSubmitCleaning)} noValidate className="space-y-4">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-text-primary">
               Housekeeping Remarks
             </label>
-            <textarea
-              rows={2}
-              value={cleanRemarks}
-              onChange={(e) => setCleanRemarks(e.target.value)}
-              placeholder="Linens replaced, bathroom descaled, tea amenities refilled..."
-              className="field-control"
+            <Controller
+              name="remarks"
+              control={cleanForm.control}
+              render={({ field }) => (
+                <textarea
+                  rows={2}
+                  {...field}
+                  placeholder="Linens replaced, bathroom descaled, tea amenities refilled..."
+                  className="field-control"
+                />
+              )}
             />
           </div>
 
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-sm font-medium text-text-primary">
-                Cleaning Photos <span className="text-error">* (Mandatory for FO)</span>
-              </label>
-              <button
-                type="button"
-                onClick={handleAddSamplePhoto}
-                className="text-xs text-primary hover:underline font-medium"
-              >
-                + Add Sample Room Photo
-              </button>
+            <label className="text-sm font-medium text-text-primary block mb-1.5">
+              Cleaning Checklist Verified
+            </label>
+            <div className="grid grid-cols-2 gap-2 text-xs text-text">
+              {['Bed Linen Changed', 'Bathroom Sanitized', 'Towels Replaced', 'Amenities Restocked'].map((item) => (
+                <label key={item} className="flex items-center gap-2 rounded-lg border border-border bg-surface-muted/50 px-3 py-2 cursor-pointer">
+                  <input type="checkbox" defaultChecked className="rounded border-border text-primary focus:ring-primary" />
+                  <span>{item}</span>
+                </label>
+              ))}
             </div>
-
-            <div className="flex gap-2 mb-2">
-              <input
-                type="url"
-                value={photoUrl}
-                onChange={(e) => setPhotoUrl(e.target.value)}
-                placeholder="Paste image link..."
-                className="field-control flex-1"
-              />
-              <CommonButton
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  if (photoUrl.trim()) {
-                    setPhotoList([...photoList, photoUrl.trim()])
-                    setPhotoUrl('')
-                  }
-                }}
-              >
-                Add
-              </CommonButton>
-            </div>
-
-            {photoList.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto p-2 bg-surface-muted rounded-xl border border-border">
-                {photoList.map((url, i) => (
-                  <div key={i} className="relative shrink-0">
-                    <img src={url} alt="Proof" className="w-16 h-16 object-cover rounded-lg border border-border" />
-                    <button
-                      type="button"
-                      onClick={() => setPhotoList(photoList.filter((_, idx) => idx !== i))}
-                      className="absolute -top-1 -right-1 bg-error text-white rounded-full w-4 h-4 text-[10px] flex items-center justify-center"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">

@@ -8,7 +8,7 @@ const VARIANTS = {
   ghost: 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
   danger: 'bg-error text-white hover:bg-error/90 shadow-sm',
   success: 'bg-success text-white hover:bg-success/90 shadow-sm',
-  soft: 'bg-primary-soft text-primary hover:bg-primary/15',
+  soft: 'bg-primary-soft text-primary hover:bg-primary/15 dark:bg-blue-500/20 dark:text-blue-300 dark:hover:bg-blue-500/30',
 }
 
 const SIZES = {

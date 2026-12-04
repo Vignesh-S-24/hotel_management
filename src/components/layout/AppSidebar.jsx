@@ -184,18 +184,18 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
           <button
             type="button"
             onClick={onToggleCollapse}
-            className={`w-full flex items-center justify-center py-3 text-white hover:bg-[#122045] transition-colors ${
-              collapsed ? 'px-0' : 'px-4 justify-between'
+            className={`w-full flex items-center py-3 text-white/90 hover:text-white hover:bg-[#122045] transition-colors ${
+              collapsed ? 'justify-center px-0' : 'justify-start gap-2.5 px-4'
             }`}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
+            <ZohoCollapseIcon collapsed={collapsed} />
             {!collapsed && (
-              <span className="text-xs font-medium text-white">
+              <span className="text-xs font-medium tracking-wide">
                 Collapse Sidebar
               </span>
             )}
-            <ZohoCollapseIcon collapsed={collapsed} />
           </button>
         </div>
 

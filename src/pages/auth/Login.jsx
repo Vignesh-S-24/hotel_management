@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import { KeyRound, Mail, ArrowRight, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { DEMO_PASSWORD } from '../../data/users'
@@ -7,20 +10,32 @@ import { ROLE_LABELS } from '../../utils/constants'
 import { useToast } from '../../components/common/CommonToast'
 import thaiLogo from '../../assets/logo/ThaiLogo.svg'
 
+const loginSchema = yup.object({
+  identifier: yup.string().trim().required('Email or Employee ID is required'),
+  password: yup.string().required('Password is required').min(4, 'Password must be at least 4 characters'),
+})
+
 export default function Login() {
   const { login, users } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
-  const [identifier, setIdentifier] = useState('')
-  const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const handleSubmit = async (e) => {
-    e?.preventDefault()
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm({
+    resolver: yupResolver(loginSchema),
+    defaultValues: { identifier: '', password: '' },
+  })
+
+  const onSubmit = async (data) => {
     setError('')
     setLoading(true)
-    const res = await login(identifier, password)
+    const res = await login(data.identifier, data.password)
     setLoading(false)
     if (!res.ok) {
       setError(res.error)
@@ -31,8 +46,8 @@ export default function Login() {
   }
 
   const selectDemoAccount = (user) => {
-    setIdentifier(user.email)
-    setPassword(DEMO_PASSWORD)
+    setValue('identifier', user.email, { shouldValidate: true })
+    setValue('password', DEMO_PASSWORD, { shouldValidate: true })
     setError('')
   }
 
@@ -57,7 +72,7 @@ export default function Login() {
       </div>
 
       <div className="bg-surface rounded-2xl border border-border p-6 sm:p-8 shadow-xl mb-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           {error && (
             <div className="p-3 text-xs bg-rose-50 border border-rose-200 text-rose-700 rounded-lg">
               {error}
@@ -69,16 +84,23 @@ export default function Login() {
               Email or Employee ID
             </label>
             <div className="relative">
-              <input
-                type="text"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="e.g. owner@thairesidency.com or TR-001"
-                required
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-surface text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              <Controller
+                name="identifier"
+                control={control}
+                render={({ field }) => (
+                  <input
+                    type="text"
+                    {...field}
+                    placeholder="e.g. owner@thairesidency.com or TR-001"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-surface text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                  />
+                )}
               />
               <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-3.5" />
             </div>
+            {errors.identifier && (
+              <p className="mt-1 text-xs text-rose-500 font-medium">{errors.identifier.message}</p>
+            )}
           </div>
 
           <div>
@@ -86,16 +108,23 @@ export default function Login() {
               Password
             </label>
             <div className="relative">
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-surface text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              <Controller
+                name="password"
+                control={control}
+                render={({ field }) => (
+                  <input
+                    type="password"
+                    {...field}
+                    placeholder="••••••••"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-surface text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                  />
+                )}
               />
               <KeyRound className="w-4 h-4 text-text-muted absolute left-3.5 top-3.5" />
             </div>
+            {errors.password && (
+              <p className="mt-1 text-xs text-rose-500 font-medium">{errors.password.message}</p>
+            )}
           </div>
 
           <button

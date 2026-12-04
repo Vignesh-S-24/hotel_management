@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import {
   Timer,
   Play,
@@ -28,20 +31,12 @@ export default function CleaningTimerChecklist() {
   const {
     rooms,
     submitRoomCleaning,
-    housekeeperStock,
-    recordRoomMaterialConsumption,
-    recordWastage,
     addMaintenanceRequest,
   } = useData()
   const toast = useToast()
 
   // Maintenance reporting modal (Section 19.8 - HK report issue)
   const [showMaintModal, setShowMaintModal] = useState(false)
-  const [maintCategory, setMaintCategory] = useState('Plumbing')
-  const [maintTitle, setMaintTitle] = useState('')
-  const [maintDesc, setMaintDesc] = useState('')
-  const [maintPriority, setMaintPriority] = useState('high')
-  const [maintBlock, setMaintBlock] = useState(false)
 
   // Find room assigned to HK currently in progress or assigned
   const myAssignedRooms = (rooms || []).filter(
@@ -67,16 +62,43 @@ export default function CleaningTimerChecklist() {
   const [checkedItems, setCheckedItems] = useState({})
   const [photos, setPhotos] = useState([])
   const [remarks, setRemarks] = useState('')
-  const [consumedItems, setConsumedItems] = useState([])
 
-  // Daily facility times (Section 9.5)
-  const [facilityTimes, setFacilityTimes] = useState({
-    carParkingTime: '10:00 AM',
-    receptionAreaTime: '08:30 AM',
-    floorCleaningTime: '11:00 AM',
-    stepsCleaningTime: '02:00 PM',
-    kitchenWasteDone: true,
+
+  const maintSchema = yup.object({
+    category: yup.string().required('Defect category is required'),
+    priority: yup.string().required('Priority is required'),
+    title: yup.string().trim().required('Issue summary is required').min(3, 'Enter at least 3 characters'),
+    description: yup.string().trim(),
+    roomBlocked: yup.boolean(),
   })
+
+  const maintForm = useForm({
+    resolver: yupResolver(maintSchema),
+    defaultValues: {
+      category: MAINTENANCE_CATEGORIES[0] || 'Plumbing',
+      priority: 'medium',
+      title: '',
+      description: '',
+      roomBlocked: false,
+    },
+  })
+
+  const onSubmitMaint = (data) => {
+    addMaintenanceRequest({
+      roomNumber: activeRoom.number,
+      commonArea: '',
+      floor: activeRoom.floor,
+      category: data.category,
+      title: data.title,
+      description: data.description,
+      priority: data.priority,
+      roomBlocked: data.roomBlocked,
+      reportedBy: `${user?.name || 'HK Staff'} (HK)`,
+    })
+    toast.warning('Maintenance Reported', `Supervisor notified of ${data.category} issue in Room ${activeRoom.number}.`)
+    setShowMaintModal(false)
+    maintForm.reset()
+  }
 
   // Timer interval setup based on stored timestamp
   useEffect(() => {
@@ -450,67 +472,73 @@ export default function CleaningTimerChecklist() {
         >
           <form
             id="hk-maint-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!maintTitle.trim()) {
-                toast.error('Title Required', 'Please enter issue summary.')
-                return
-              }
-              addMaintenanceRequest({
-                roomNumber: activeRoom.number,
-                commonArea: '',
-                floor: activeRoom.floor,
-                category: maintCategory,
-                title: maintTitle,
-                description: maintDesc,
-                priority: maintPriority,
-                roomBlocked: maintBlock,
-                reportedBy: `${user?.name || 'HK Staff'} (HK)`,
-              })
-              toast.warning('Maintenance Reported', `Supervisor notified of ${maintCategory} issue in Room ${activeRoom.number}.`)
-              setShowMaintModal(false)
-              setMaintTitle('')
-              setMaintDesc('')
-            }}
+            onSubmit={maintForm.handleSubmit(onSubmitMaint)}
+            noValidate
             className="space-y-4"
           >
             <div className="grid grid-cols-2 gap-3">
-              <CommonSelect
-                label="Defect Category"
-                required
-                value={maintCategory}
-                onChange={(e) => setMaintCategory(e.target.value)}
-                options={MAINTENANCE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              <Controller
+                name="category"
+                control={maintForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Defect Category"
+                    required
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={maintForm.formState.errors.category?.message}
+                    options={MAINTENANCE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                  />
+                )}
               />
 
-              <CommonSelect
-                label="Priority"
-                value={maintPriority}
-                onChange={(e) => setMaintPriority(e.target.value)}
-                options={[
-                  { value: 'low', label: 'Low' },
-                  { value: 'medium', label: 'Medium' },
-                  { value: 'high', label: 'High' },
-                  { value: 'urgent', label: 'Urgent' },
-                ]}
+              <Controller
+                name="priority"
+                control={maintForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Priority"
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={maintForm.formState.errors.priority?.message}
+                    options={[
+                      { value: 'low', label: 'Low' },
+                      { value: 'medium', label: 'Medium' },
+                      { value: 'high', label: 'High' },
+                      { value: 'urgent', label: 'Urgent' },
+                    ]}
+                  />
+                )}
               />
             </div>
 
-            <CommonInput
-              label="Issue Summary"
-              required
-              value={maintTitle}
-              onChange={(e) => setMaintTitle(e.target.value)}
-              placeholder="e.g. Shower mixer broken / AC not cooling"
+            <Controller
+              name="title"
+              control={maintForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Issue Summary"
+                  required
+                  {...field}
+                  error={maintForm.formState.errors.title?.message}
+                  placeholder="e.g. Shower mixer broken / AC not cooling"
+                />
+              )}
             />
 
-            <CommonInput
-              label="Description & Notes"
-              multiline
-              rows={2}
-              value={maintDesc}
-              onChange={(e) => setMaintDesc(e.target.value)}
-              placeholder="Explain where the defect is located in the room..."
+            <Controller
+              name="description"
+              control={maintForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Description & Notes"
+                  multiline
+                  rows={2}
+                  {...field}
+                  error={maintForm.formState.errors.description?.message}
+                  placeholder="Explain where the defect is located in the room..."
+                />
+              )}
             />
 
             <div className="p-3 rounded-xl border border-rose-500/20 bg-rose-500/10 flex items-center justify-between">
@@ -519,11 +547,17 @@ export default function CleaningTimerChecklist() {
                 <p className="text-[11px] text-text-secondary">Mark room NOT AVAILABLE until technician fixes it.</p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={maintBlock}
-                  onChange={(e) => setMaintBlock(e.target.checked)}
-                  className="sr-only peer"
+                <Controller
+                  name="roomBlocked"
+                  control={maintForm.control}
+                  render={({ field }) => (
+                    <input
+                      type="checkbox"
+                      checked={field.value}
+                      onChange={(e) => field.onChange(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                  )}
                 />
                 <div className="w-9 h-5 bg-surface-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-600"></div>
               </label>

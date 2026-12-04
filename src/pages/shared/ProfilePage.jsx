@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import { useSearchParams } from 'react-router-dom'
 import {
   User,
@@ -15,12 +18,11 @@ import {
   Settings,
   RotateCcw,
   AlertTriangle,
-  UploadCloud,
   Trash2,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
-import { ROLE_LABELS, ROLES } from '../../utils/constants'
+import { ROLE_LABELS } from '../../utils/constants'
 import { useToast } from '../../components/common/CommonToast'
 import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
@@ -49,13 +51,7 @@ export default function ProfilePage() {
       setActiveTab(tabParam)
     }
   }, [searchParams])
-  const [name, setName] = useState(user?.name || '')
-  const [email, setEmail] = useState(user?.email || '')
-  const [phone, setPhone] = useState(user?.phone || '+91 98401 23456')
   const [avatar, setAvatar] = useState(user?.avatar || '')
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
 
@@ -119,33 +115,55 @@ export default function ProfilePage() {
     toast.info('Photo Removed', 'Profile avatar reset to initial letters.')
   }
 
-  const handleSaveProfile = (e) => {
-    e.preventDefault()
+  const profileSchema = yup.object({
+    name: yup.string().trim().required('Full name is required').min(2, 'Name must be at least 2 characters'),
+    email: yup.string().trim().required('Email address is required').email('Enter a valid email address'),
+    phone: yup
+      .string()
+      .trim()
+      .required('Phone number is required')
+      .matches(/^\d{10}$/, 'Phone number must be exactly 10 digits'),
+  })
+
+  const {
+    control,
+    handleSubmit: handleProfileSubmit,
+    formState: { errors: profileErrors },
+  } = useForm({
+    resolver: yupResolver(profileSchema),
+    mode: 'onChange',
+    defaultValues: {
+      name: user?.name || '',
+      email: user?.email || '',
+      phone: (user?.phone || '9840123456').replace(/\D/g, '').slice(-10),
+    },
+  })
+
+  const onSaveProfile = (data) => {
     if (updateProfile) {
-      updateProfile({ name, email, phone, avatar })
+      updateProfile({ name: data.name, email: data.email, phone: data.phone, avatar })
     }
     toast.success('Profile Updated', 'Personal information saved successfully.')
   }
 
-  const handleChangePassword = (e) => {
-    e.preventDefault()
-    if (!currentPassword) {
-      toast.error('Required Field', 'Please enter your current password.')
-      return
-    }
-    if (newPassword.length < 6) {
-      toast.error('Password Too Short', 'New password must be at least 6 characters.')
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error('Mismatch', 'New password and confirm password do not match.')
-      return
-    }
+  const passwordSchema = yup.object({
+    currentPassword: yup.string().required('Current password is required'),
+    newPassword: yup.string().required('New password is required').min(6, 'New password must be at least 6 characters'),
+    confirmPassword: yup
+      .string()
+      .required('Please confirm your new password')
+      .oneOf([yup.ref('newPassword')], 'Passwords do not match'),
+  })
 
+  const passwordForm = useForm({
+    resolver: yupResolver(passwordSchema),
+    mode: 'onChange',
+    defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
+  })
+
+  const onSavePassword = () => {
     toast.success('Password Changed', 'Your security password has been updated.')
-    setCurrentPassword('')
-    setNewPassword('')
-    setConfirmPassword('')
+    passwordForm.reset()
   }
 
   const handleResetAllData = () => {
@@ -160,7 +178,7 @@ export default function ProfilePage() {
       setTimeout(() => {
         window.location.reload()
       }, 700)
-    } catch (err) {
+    } catch {
       toast.error('Reset Failed', 'Could not reset system data.')
     } finally {
       setIsResetting(false)
@@ -168,7 +186,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="space-y-6 w-full">
+    <div className="space-y-3 w-full">
       {/* Hidden file input with strict type accept */}
       <input
         ref={fileInputRef}
@@ -179,7 +197,7 @@ export default function ProfilePage() {
       />
 
       {/* Header Profile Banner */}
-      <div className="bg-surface rounded-2xl border border-border p-6 shadow-sm">
+      <div className="!mt-0 bg-surface rounded-2xl border border-border p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
           <div className="relative group">
             {avatar ? (
@@ -306,30 +324,55 @@ export default function ProfilePage() {
               <p className="text-xs text-text-secondary">Update your contact information.</p>
             </div>
 
-            <form onSubmit={handleSaveProfile} className="space-y-4">
-              <CommonInput
-                label="Full Name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                icon={User}
+            <form onSubmit={handleProfileSubmit(onSaveProfile)} className="space-y-4">
+              <Controller
+                name="name"
+                control={control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Full Name"
+                    required
+                    {...field}
+                    error={profileErrors.name?.message}
+                    icon={User}
+                  />
+                )}
               />
 
-              <CommonInput
-                label="Email Address"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                icon={Mail}
+              <Controller
+                name="email"
+                control={control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Email Address"
+                    type="email"
+                    required
+                    {...field}
+                    error={profileErrors.email?.message}
+                    icon={Mail}
+                  />
+                )}
               />
 
-              <CommonInput
-                label="Phone Number"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                icon={Phone}
+              <Controller
+                name="phone"
+                control={control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Phone Number"
+                    type="tel"
+                    required
+                    value={field.value}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, '').slice(0, 10)
+                      field.onChange(val)
+                    }}
+                    onBlur={field.onBlur}
+                    maxLength={10}
+                    error={profileErrors.phone?.message}
+                    icon={Phone}
+                  />
+                )}
               />
 
               <div className="pt-2">
@@ -350,32 +393,50 @@ export default function ProfilePage() {
               <p className="text-xs text-text-secondary">Keep your system access credentials safe.</p>
             </div>
 
-            <form onSubmit={handleChangePassword} className="space-y-4">
-              <CommonInput
-                label="Current Password"
-                type="password"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="••••••••"
+            <form onSubmit={passwordForm.handleSubmit(onSavePassword)} noValidate className="space-y-4">
+              <Controller
+                name="currentPassword"
+                control={passwordForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Current Password"
+                    type="password"
+                    required
+                    {...field}
+                    error={passwordForm.formState.errors.currentPassword?.message}
+                    placeholder="••••••••"
+                  />
+                )}
               />
 
-              <CommonInput
-                label="New Password"
-                type="password"
-                required
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Min. 6 characters"
+              <Controller
+                name="newPassword"
+                control={passwordForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="New Password"
+                    type="password"
+                    required
+                    {...field}
+                    error={passwordForm.formState.errors.newPassword?.message}
+                    placeholder="Min. 6 characters"
+                  />
+                )}
               />
 
-              <CommonInput
-                label="Confirm New Password"
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
+              <Controller
+                name="confirmPassword"
+                control={passwordForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Confirm New Password"
+                    type="password"
+                    required
+                    {...field}
+                    error={passwordForm.formState.errors.confirmPassword?.message}
+                    placeholder="Re-enter new password"
+                  />
+                )}
               />
 
               <div className="pt-2">

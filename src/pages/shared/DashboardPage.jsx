@@ -374,27 +374,27 @@ export default function DashboardPage() {
   }, [overviewFilter])
 
   return (
-    <div className="space-y-5 pb-8">
+    <div className="space-y-3 pb-6">
       {/* Welcome Banner */}
-      <div className="relative rounded-2xl overflow-hidden shadow-md bg-primary text-white min-h-[132px] flex items-center">
-        <div className="absolute left-0 top-0 bottom-0 w-2.5 bg-gradient-to-b from-amber-400 via-amber-500 to-orange-500 rounded-r-full" />
+      <div className="relative rounded-2xl overflow-hidden shadow-md bg-primary text-white min-h-[88px] flex items-center">
+        <div className="absolute left-0 top-0 bottom-0 w-2 bg-gradient-to-b from-amber-400 via-amber-500 to-orange-500 rounded-r-full" />
 
-        <div className="relative z-10 px-6 sm:px-8 py-5 max-w-xl">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+        <div className="relative z-10 px-5 sm:px-6 py-3 max-w-xl">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight">
             Welcome back, {user?.name || 'Owner'}!
           </h1>
-          <p className="text-xs sm:text-sm text-blue-100/90 mt-1">
+          <p className="text-xs text-blue-100/90 mt-0.5">
             Here&apos;s your residency overview for today.
           </p>
-          <div className="flex items-center gap-2 text-xs text-blue-100/80 mt-3 font-medium">
-            <Calendar className="w-3.5 h-3.5 text-blue-200" />
+          <div className="flex items-center gap-1.5 text-[11px] text-blue-100/80 mt-1.5 font-medium">
+            <Calendar className="w-3 h-3 text-blue-200" />
             <span>{formattedDate}</span>
           </div>
         </div>
       </div>
 
       {/* 4 KPI Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
             label: 'Total Rooms',

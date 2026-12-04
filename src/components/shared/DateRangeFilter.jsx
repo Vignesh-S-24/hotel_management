@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import { CalendarDays, Check, ChevronDown } from 'lucide-react'
 import { DATE_PRESETS } from '../../hooks/useDateRange'
 import { toInputDate } from '../../utils/formatDate'
@@ -12,10 +15,21 @@ export default function DateRangeFilter({ value, onChange }) {
   const rootRef = useRef(null)
   const today = toInputDate()
 
+  const rangeSchema = yup.object({
+    from: yup.string().required('From date is required'),
+    to: yup.string().required('To date is required'),
+  })
+
+  const { control, handleSubmit, reset } = useForm({
+    resolver: yupResolver(rangeSchema),
+    defaultValues: { from: value.from, to: value.to },
+  })
+
   useEffect(() => {
     if (!open) return undefined
     setFrom(value.from)
     setTo(value.to)
+    reset({ from: value.from, to: value.to })
     const close = (e) => {
       if (e.type === 'keydown' ? e.key === 'Escape' : !rootRef.current?.contains(e.target)) setOpen(false)
     }
@@ -69,20 +83,51 @@ export default function DateRangeFilter({ value, onChange }) {
           </ul>
           <form
             className="space-y-3 border-t border-border p-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (validCustom) pick({ preset: 'custom', from, to })
-            }}
+            onSubmit={handleSubmit((data) => {
+              if (data.from <= data.to) pick({ preset: 'custom', from: data.from, to: data.to })
+            })}
+            noValidate
           >
             <p className="text-[11px] font-semibold uppercase tracking-wide text-text-secondary">Custom range</p>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs text-text-secondary">
                 From
-                <input type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} className="field-control mt-1 px-2 text-sm" />
+                <Controller
+                  name="from"
+                  control={control}
+                  render={({ field }) => (
+                    <input
+                      type="date"
+                      value={field.value}
+                      max={to || today}
+                      onChange={(e) => {
+                        field.onChange(e.target.value)
+                        setFrom(e.target.value)
+                      }}
+                      className="field-control mt-1 px-2 text-sm"
+                    />
+                  )}
+                />
               </label>
               <label className="text-xs text-text-secondary">
                 To
-                <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className="field-control mt-1 px-2 text-sm" />
+                <Controller
+                  name="to"
+                  control={control}
+                  render={({ field }) => (
+                    <input
+                      type="date"
+                      value={field.value}
+                      min={from}
+                      max={today}
+                      onChange={(e) => {
+                        field.onChange(e.target.value)
+                        setTo(e.target.value)
+                      }}
+                      className="field-control mt-1 px-2 text-sm"
+                    />
+                  )}
+                />
               </label>
             </div>
             <CommonButton type="submit" size="md" fullWidth disabled={!validCustom}>

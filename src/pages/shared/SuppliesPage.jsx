@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import {
   PackageOpen,
   Plus,
   Minus,
 } from 'lucide-react'
-import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import { useToast } from '../../components/common/CommonToast'
 import CommonButton from '../../components/common/CommonButton'
@@ -18,25 +20,34 @@ export default function SuppliesPage() {
 
   const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
   const [selectedSupplyForAdd, setSelectedSupplyForAdd] = useState(null)
-  const [quantity, setQuantity] = useState('')
 
-  const handleUse = (e) => {
-    e.preventDefault()
-    if (!selectedSupplyForUse || !quantity) return
-    recordSupplyUsage(selectedSupplyForUse.id, quantity)
-    toast.info('Supply Usage Recorded', `${quantity} ${selectedSupplyForUse.unit} consumed.`)
+  const qtySchema = yup.object({
+    quantity: yup
+      .number()
+      .typeError('Quantity must be a number')
+      .required('Quantity is required')
+      .min(1, 'Minimum quantity is 1'),
+  })
+
+  const useFormHook = useForm({
+    resolver: yupResolver(qtySchema),
+    defaultValues: { quantity: '' },
+  })
+
+  const addFormHook = useForm({
+    resolver: yupResolver(qtySchema),
+    defaultValues: { quantity: '' },
+  })
+
+  const handleUse = (data) => {
+    if (!selectedSupplyForUse) return
+    recordSupplyUsage(selectedSupplyForUse.id, data.quantity)
+    toast.info('Supply Usage Recorded', `${data.quantity} ${selectedSupplyForUse.unit} consumed.`)
     setSelectedSupplyForUse(null)
-    setQuantity('')
+    useFormHook.reset({ quantity: '' })
   }
 
-  const handleAdd = (e) => {
-    e.preventDefault()
-    if (!selectedSupplyForAdd || !quantity) return
-    addSupplyStock(selectedSupplyForAdd.id, quantity)
-    toast.success('Supply Stock Received', `${quantity} ${selectedSupplyForAdd.unit} added.`)
-    setSelectedSupplyForAdd(null)
-    setQuantity('')
-  }
+
 
   return (
     <div className="space-y-4">
@@ -114,7 +125,7 @@ export default function SuppliesPage() {
                   className="text-error border-error/20 hover:bg-error-soft/30"
                   onClick={() => {
                     setSelectedSupplyForUse(item)
-                    setQuantity('')
+                    useFormHook.reset({ quantity: '' })
                   }}
                 >
                   Log Usage
@@ -127,7 +138,7 @@ export default function SuppliesPage() {
                   icon={Plus}
                   onClick={() => {
                     setSelectedSupplyForAdd(item)
-                    setQuantity('')
+                    addFormHook.reset({ quantity: '' })
                   }}
                 >
                   Receive Stock
@@ -145,16 +156,22 @@ export default function SuppliesPage() {
         title="Record Supply Consumption"
         description={selectedSupplyForUse?.name}
       >
-        <form onSubmit={handleUse} className="space-y-4">
-          <CommonInput
-            label={`Quantity Consumed (${selectedSupplyForUse?.unit})`}
-            type="number"
-            min="1"
-            max={selectedSupplyForUse?.availableStock}
-            required
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            placeholder="e.g. 15"
+        <form onSubmit={useFormHook.handleSubmit(handleUse)} noValidate className="space-y-4">
+          <Controller
+            name="quantity"
+            control={useFormHook.control}
+            render={({ field }) => (
+              <CommonInput
+                label={`Quantity Consumed (${selectedSupplyForUse?.unit})`}
+                type="number"
+                min="1"
+                max={selectedSupplyForUse?.availableStock}
+                required
+                {...field}
+                error={useFormHook.formState.errors.quantity?.message}
+                placeholder="e.g. 15"
+              />
+            )}
           />
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
@@ -181,15 +198,31 @@ export default function SuppliesPage() {
         title="Receive Supplies"
         description={selectedSupplyForAdd?.name}
       >
-        <form onSubmit={handleAdd} className="space-y-4">
-          <CommonInput
-            label={`Received Quantity (${selectedSupplyForAdd?.unit})`}
-            type="number"
-            min="1"
-            required
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            placeholder="e.g. 50"
+        <form
+          onSubmit={addFormHook.handleSubmit((data) => {
+            if (!selectedSupplyForAdd) return
+            addSupplyStock(selectedSupplyForAdd.id, data.quantity)
+            toast.success('Stock Received', `${data.quantity} ${selectedSupplyForAdd.unit} added.`)
+            setSelectedSupplyForAdd(null)
+            addFormHook.reset({ quantity: '' })
+          })}
+          noValidate
+          className="space-y-4"
+        >
+          <Controller
+            name="quantity"
+            control={addFormHook.control}
+            render={({ field }) => (
+              <CommonInput
+                label={`Received Quantity (${selectedSupplyForAdd?.unit})`}
+                type="number"
+                min="1"
+                required
+                {...field}
+                error={addFormHook.formState.errors.quantity?.message}
+                placeholder="e.g. 50"
+              />
+            )}
           />
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">

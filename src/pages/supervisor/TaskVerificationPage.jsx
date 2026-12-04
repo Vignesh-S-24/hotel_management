@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
 import {
   ClipboardCheck,
   CheckCircle,
@@ -38,16 +41,45 @@ export default function TaskVerificationPage() {
   const [completeModalOpen, setCompleteModalOpen] = useState(false)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
-  const [rejectionReason, setRejectionReason] = useState('')
-  const [completionRemarks, setCompletionRemarks] = useState('')
 
-  // Task creation fields
-  const [title, setTitle] = useState('')
-  const [category, setCategory] = useState('Room Cleaning')
-  const [assignedToId, setAssignedToId] = useState('')
-  const [priority, setPriority] = useState('medium')
-  const [dueTime, setDueTime] = useState('14:00')
-  const [instructions, setInstructions] = useState('')
+  const createTaskSchema = yup.object({
+    title: yup.string().trim().required('Task title is required').min(3, 'Enter at least 3 characters'),
+    category: yup.string().required('Category is required'),
+    assignedToId: yup.string().required('Please assign an employee'),
+    priority: yup.string().required('Priority is required'),
+    dueTime: yup.string(),
+    instructions: yup.string().trim(),
+  })
+
+  const rejectTaskSchema = yup.object({
+    rejectionReason: yup.string().trim().required('Rejection reason is required').min(5, 'Enter at least 5 characters'),
+  })
+
+  const completeTaskSchema = yup.object({
+    completionRemarks: yup.string().trim(),
+  })
+
+  const createTaskForm = useForm({
+    resolver: yupResolver(createTaskSchema),
+    defaultValues: {
+      title: '',
+      category: 'Room Cleaning',
+      assignedToId: '',
+      priority: 'medium',
+      dueTime: '14:00',
+      instructions: '',
+    },
+  })
+
+  const rejectTaskForm = useForm({
+    resolver: yupResolver(rejectTaskSchema),
+    defaultValues: { rejectionReason: '' },
+  })
+
+  const completeTaskForm = useForm({
+    resolver: yupResolver(completeTaskSchema),
+    defaultValues: { completionRemarks: '' },
+  })
 
   const myTasks = (tasks || []).filter((t) => {
     if (isSupervisorOrOwner) return true
@@ -70,16 +102,15 @@ export default function TaskVerificationPage() {
 
   const handleOpenCompleteModal = (task) => {
     setSelectedTask(task)
-    setCompletionRemarks('')
+    completeTaskForm.reset({ completionRemarks: '' })
     setCompleteModalOpen(true)
   }
 
-  const handleConfirmComplete = (e) => {
-    e.preventDefault()
+  const handleConfirmComplete = (data) => {
     if (!selectedTask) return
     submitTaskCompletion(selectedTask.id, {
-      photos: ['https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=500'],
-      remarks: completionRemarks || 'Task work completed by staff',
+      photos: [],
+      remarks: data.completionRemarks || 'Task work completed by staff',
     })
     toast.success('Task Submitted', `"${selectedTask.title}" submitted for Supervisor Verification.`)
     setCompleteModalOpen(false)
@@ -88,41 +119,34 @@ export default function TaskVerificationPage() {
 
   const handleOpenReject = (task) => {
     setSelectedTask(task)
-    setRejectionReason('')
+    rejectTaskForm.reset({ rejectionReason: '' })
     setRejectModalOpen(true)
   }
 
-  const handleConfirmReject = (e) => {
-    e.preventDefault()
-    if (!selectedTask || !rejectionReason.trim()) {
-      toast.error('Rejection Reason Mandatory', 'Please provide clear rework notes for the staff.')
-      return
-    }
-
-    verifyTask(selectedTask.id, false, rejectionReason)
+  const handleConfirmReject = (data) => {
+    if (!selectedTask) return
+    verifyTask(selectedTask.id, false, data.rejectionReason)
     toast.warning('Rework Required', `Task "${selectedTask.title}" marked as REWORK_REQUIRED.`)
     setRejectModalOpen(false)
   }
 
-  const handleCreateTask = (e) => {
-    e.preventDefault()
-    const assignee = (users || []).find((u) => u.staffId === assignedToId || u.id === assignedToId)
+  const handleCreateTask = (data) => {
+    const assignee = (users || []).find((u) => u.staffId === data.assignedToId || u.id === data.assignedToId)
 
     createTask({
-      title,
-      category,
-      assignedToId: assignee?.staffId || assignedToId,
+      title: data.title,
+      category: data.category,
+      assignedToId: assignee?.staffId || data.assignedToId,
       assignedToName: assignee?.name || 'Assigned Staff',
       assignedRole: assignee?.role || 'hk',
-      priority,
-      dueTime,
-      instructions,
+      priority: data.priority,
+      dueTime: data.dueTime,
+      instructions: data.instructions,
     })
 
-    toast.success('Task Created', `Assigned "${title}" to ${assignee?.name || 'Staff'}.`)
+    toast.success('Task Created', `Assigned "${data.title}" to ${assignee?.name || 'Staff'}.`)
     setCreateModalOpen(false)
-    setTitle('')
-    setInstructions('')
+    createTaskForm.reset()
   }
 
   return (
@@ -341,77 +365,116 @@ export default function TaskVerificationPage() {
             </>
           }
         >
-          <form id="create-task-form" onSubmit={handleCreateTask} className="space-y-4">
-            <CommonInput
-              label="Task Title"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Deep Clean 3rd Floor Linen Cupboard"
+          <form id="create-task-form" onSubmit={createTaskForm.handleSubmit(handleCreateTask)} noValidate className="space-y-4">
+            <Controller
+              name="title"
+              control={createTaskForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Task Title"
+                  required
+                  {...field}
+                  error={createTaskForm.formState.errors.title?.message}
+                  placeholder="e.g. Deep Clean 3rd Floor Linen Cupboard"
+                />
+              )}
             />
 
             <div className="grid grid-cols-2 gap-3">
-              <CommonSelect
-                label="Category"
-                required
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                options={[
-                  { value: 'Room Cleaning', label: 'Room Cleaning' },
-                  { value: 'Floor Cleaning', label: 'Floor Cleaning' },
-                  { value: 'Bathroom Cleaning', label: 'Bathroom Cleaning' },
-                  { value: 'Laundry', label: 'Laundry' },
-                  { value: 'Floor Inspection', label: 'Floor Inspection' },
-                  { value: 'Daily Supplies', label: 'Daily Supplies' },
-                  { value: 'Stock Management', label: 'Stock Management' },
-                  { value: 'Maintenance Supplies', label: 'Maintenance Supplies' },
-                  { value: 'General Hotel Operations', label: 'General Hotel Operations' },
-                ]}
+              <Controller
+                name="category"
+                control={createTaskForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Category"
+                    required
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={createTaskForm.formState.errors.category?.message}
+                    options={[
+                      { value: 'Room Cleaning', label: 'Room Cleaning' },
+                      { value: 'Floor Cleaning', label: 'Floor Cleaning' },
+                      { value: 'Bathroom Cleaning', label: 'Bathroom Cleaning' },
+                      { value: 'Laundry', label: 'Laundry' },
+                      { value: 'Floor Inspection', label: 'Floor Inspection' },
+                      { value: 'Daily Supplies', label: 'Daily Supplies' },
+                      { value: 'Stock Management', label: 'Stock Management' },
+                      { value: 'Maintenance Supplies', label: 'Maintenance Supplies' },
+                      { value: 'General Hotel Operations', label: 'General Hotel Operations' },
+                    ]}
+                  />
+                )}
               />
 
-              <CommonSelect
-                label="Assign Employee"
-                required
-                value={assignedToId}
-                onChange={(e) => setAssignedToId(e.target.value)}
-                placeholder="Select Employee..."
-                options={(users || [])
-                  .filter((u) => u.role === 'hk' || u.role === 'fo')
-                  .map((u) => ({
-                    value: u.staffId || u.id,
-                    label: `${u.name} (${u.role.toUpperCase()} - ${u.employeeId})`,
-                  }))}
+              <Controller
+                name="assignedToId"
+                control={createTaskForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Assign Employee"
+                    required
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={createTaskForm.formState.errors.assignedToId?.message}
+                    placeholder="Select Employee..."
+                    options={(users || [])
+                      .filter((u) => u.role === 'hk' || u.role === 'fo')
+                      .map((u) => ({
+                        value: u.staffId || u.id,
+                        label: `${u.name} (${u.role.toUpperCase()} - ${u.employeeId})`,
+                      }))}
+                  />
+                )}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <CommonSelect
-                label="Priority"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value)}
-                options={[
-                  { value: 'low', label: 'Low' },
-                  { value: 'medium', label: 'Medium' },
-                  { value: 'high', label: 'High' },
-                  { value: 'urgent', label: 'Urgent' },
-                ]}
+              <Controller
+                name="priority"
+                control={createTaskForm.control}
+                render={({ field }) => (
+                  <CommonSelect
+                    label="Priority"
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    error={createTaskForm.formState.errors.priority?.message}
+                    options={[
+                      { value: 'low', label: 'Low' },
+                      { value: 'medium', label: 'Medium' },
+                      { value: 'high', label: 'High' },
+                      { value: 'urgent', label: 'Urgent' },
+                    ]}
+                  />
+                )}
               />
 
-              <CommonInput
-                label="Due Time"
-                type="time"
-                value={dueTime}
-                onChange={(e) => setDueTime(e.target.value)}
+              <Controller
+                name="dueTime"
+                control={createTaskForm.control}
+                render={({ field }) => (
+                  <CommonInput
+                    label="Due Time"
+                    type="time"
+                    {...field}
+                    error={createTaskForm.formState.errors.dueTime?.message}
+                  />
+                )}
               />
             </div>
 
-            <CommonInput
-              label="Instructions"
-              multiline
-              rows={3}
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-              placeholder="Specific instructions, chemical dilution, photo requirements..."
+            <Controller
+              name="instructions"
+              control={createTaskForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Instructions"
+                  multiline
+                  rows={3}
+                  {...field}
+                  error={createTaskForm.formState.errors.instructions?.message}
+                  placeholder="Specific instructions, chemical dilution, checklist requirements..."
+                />
+              )}
             />
           </form>
         </CommonModal>
@@ -443,20 +506,26 @@ export default function TaskVerificationPage() {
             </>
           }
         >
-          <form id="reject-task-form" onSubmit={handleConfirmReject} className="space-y-4">
+          <form id="reject-task-form" onSubmit={rejectTaskForm.handleSubmit(handleConfirmReject)} noValidate className="space-y-4">
             <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-700 dark:text-rose-400">
               <p className="font-bold">Supervisor Rework Policy (Section 4 & 19):</p>
               <p>Rejection reason is mandatory. Task will transition to <strong>REWORK_REQUIRED</strong> and the assignee will be notified immediately.</p>
             </div>
 
-            <CommonInput
-              label="Mandatory Rejection / Rework Instructions"
-              required
-              multiline
-              rows={3}
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="e.g. Corners not dusted properly, floor still damp..."
+            <Controller
+              name="rejectionReason"
+              control={rejectTaskForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Mandatory Rejection / Rework Instructions"
+                  required
+                  multiline
+                  rows={3}
+                  {...field}
+                  error={rejectTaskForm.formState.errors.rejectionReason?.message}
+                  placeholder="e.g. Corners not dusted properly, floor still damp..."
+                />
+              )}
             />
           </form>
         </CommonModal>
@@ -488,19 +557,25 @@ export default function TaskVerificationPage() {
             </>
           }
         >
-          <form id="complete-task-form" onSubmit={handleConfirmComplete} className="space-y-4">
+          <form id="complete-task-form" onSubmit={completeTaskForm.handleSubmit(handleConfirmComplete)} noValidate className="space-y-4">
             <div className="p-3 rounded-lg bg-primary/10 border border-primary/20 text-xs text-text-primary">
               <p className="font-bold">Staff Proof Submission:</p>
               <p>Submit your task completion note. Task status will transition to <strong>VERIFICATION_PENDING</strong> for supervisor inspection.</p>
             </div>
 
-            <CommonInput
-              label="Completion Remarks / Work Done"
-              multiline
-              rows={3}
-              value={completionRemarks}
-              onChange={(e) => setCompletionRemarks(e.target.value)}
-              placeholder="e.g. Floor thoroughly mopped and sanitized, waste bin emptied..."
+            <Controller
+              name="completionRemarks"
+              control={completeTaskForm.control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Completion Remarks / Work Done"
+                  multiline
+                  rows={3}
+                  {...field}
+                  error={completeTaskForm.formState.errors.completionRemarks?.message}
+                  placeholder="e.g. Floor thoroughly mopped and sanitized, waste bin emptied..."
+                />
+              )}
             />
           </form>
         </CommonModal>
