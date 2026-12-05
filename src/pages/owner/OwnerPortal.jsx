@@ -45,8 +45,7 @@ const [activeTab, setActiveTab] = useState('standard_consumption')
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight flex items-center gap-2">
-            <Building className="w-6 h-6 text-primary" />
-            Owner & Super Admin Control Center
+            Owner controls
           </h1>
         </div>
       </div>
@@ -55,43 +54,38 @@ const [activeTab, setActiveTab] = useState('standard_consumption')
       <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
         <CommonButton
           variant={activeTab === 'standard_consumption' ? 'primary' : 'secondary'}
-          size="sm"
+          size="md"
+          className="text-xs"
           icon={Sliders}
           onClick={() => setActiveTab('standard_consumption')}
         >
-          Standard vs Actual Benchmarks
+          Standard consumption
         </CommonButton>
 
         <CommonButton
           variant={activeTab === 'wastage_audits' ? 'primary' : 'secondary'}
-          size="sm"
+          size="md"
+          className="text-xs"
           icon={TrendingDown}
           onClick={() => setActiveTab('wastage_audits')}
         >
-          Material Wastage Audits ({(wastageRecords || []).length})
+          Wastage ({(wastageRecords || []).length})
         </CommonButton>
 
         <CommonButton
           variant={activeTab === 'audit_logs' ? 'primary' : 'secondary'}
-          size="sm"
+          size="md"
+          className="text-xs"
           icon={ShieldAlert}
           onClick={() => setActiveTab('audit_logs')}
         >
-          Complete Security Audit Trail ({(activityLogs || []).length})
+          Audit log ({(activityLogs || []).length})
         </CommonButton>
       </div>
 
       {/* Tab 1: Standard vs Actual Consumption Benchmarks (Section 18) */}
       {activeTab === 'standard_consumption' && (
         <div className="space-y-4">
-          <div className="bg-primary-soft/40 border border-primary/20 rounded-xl p-4 text-xs text-text-secondary flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="font-bold text-text-primary text-sm">Configurable Room Consumption Limits</p>
-              <p>Configure standard per-room consumption allowances. Real-time deviations will be flagged in operational reports.</p>
-            </div>
-            <CommonBadge tone="primary" dot>Formula: Variance = Actual - Standard</CommonBadge>
-          </div>
-
           <div className="space-y-3">
             <CommonTable
               columns={[
@@ -204,10 +198,6 @@ const [activeTab, setActiveTab] = useState('standard_consumption')
       {/* Tab 3: Complete Security Audit Trail (Section 23 & 28) */}
       {activeTab === 'audit_logs' && (
         <div className="space-y-3">
-          <div className="p-3.5 border-b border-border bg-surface-muted/50 flex items-center justify-between">
-            <span className="text-xs font-semibold text-text-secondary">Immutable System Operational Logs</span>
-            <CommonBadge tone="neutral">Read-only audit record</CommonBadge>
-          </div>
           <CommonTable
             columns={[
               {

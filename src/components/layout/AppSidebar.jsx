@@ -96,7 +96,7 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
         )}
 
         {/* Navigation list */}
-        <nav className={`flex-1 overflow-y-auto py-3 scrollbar-thin ${collapsed ? 'px-1 space-y-1' : 'px-3 space-y-4'}`}>
+        <nav className={`flex-1 overflow-y-auto py-3 no-scrollbar ${collapsed ? 'px-1 space-y-1' : 'px-3 space-y-4'}`}>
           {collapsed ? (
             /* Collapsed View */
             <div className="space-y-1">

@@ -1,7 +1,4 @@
 import { useState, useEffect } from 'react'
-import { useForm, Controller } from 'react-hook-form'
-import { yupResolver } from '@hookform/resolvers/yup'
-import * as yup from 'yup'
 import {
   Timer,
   Play,
@@ -18,13 +15,12 @@ import {
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
-import { DIGITAL_CHECKLIST_SECTIONS, ROOM_STATUS, MAINTENANCE_CATEGORIES } from '../../utils/constants'
+import { DIGITAL_CHECKLIST_SECTIONS, ROOM_STATUS } from '../../utils/constants'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
-import CommonModal from '../../components/common/CommonModal'
 import { toast } from 'react-toastify'
+import ReportMaintenanceModal from './modals/ReportMaintenanceModal'
 export default function CleaningTimerChecklist() {
   const { user } = useAuth()
   const {
@@ -61,25 +57,6 @@ export default function CleaningTimerChecklist() {
   const [remarks, setRemarks] = useState('')
 
 
-  const maintSchema = yup.object({
-    category: yup.string().required('Defect category is required'),
-    priority: yup.string().required('Priority is required'),
-    title: yup.string().trim().required('Issue summary is required').min(3, 'Enter at least 3 characters'),
-    description: yup.string().trim(),
-    roomBlocked: yup.boolean(),
-  })
-
-  const maintForm = useForm({
-    resolver: yupResolver(maintSchema),
-    defaultValues: {
-      category: MAINTENANCE_CATEGORIES[0] || 'Plumbing',
-      priority: 'medium',
-      title: '',
-      description: '',
-      roomBlocked: false,
-    },
-  })
-
   const onSubmitMaint = (data) => {
     addMaintenanceRequest({
       roomNumber: activeRoom.number,
@@ -93,8 +70,6 @@ export default function CleaningTimerChecklist() {
       reportedBy: `${user?.name || 'HK Staff'} (HK)`,
     })
     toast.warning('Maintenance Reported')
-    setShowMaintModal(false)
-    maintForm.reset()
   }
 
   // Timer interval setup based on stored timestamp
@@ -195,7 +170,6 @@ export default function CleaningTimerChecklist() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight flex items-center gap-2">
-            <Sparkles className="w-6 h-6 text-primary" />
             Digital Cleaning Checklist & Cleaning Timer
           </h1>
         </div>
@@ -438,127 +412,12 @@ export default function CleaningTimerChecklist() {
         </div>
       </div>
 
-      {/* HK Maintenance Reporting Modal (Section 19.8) */}
-      {showMaintModal && activeRoom && (
-        <CommonModal
-          open={showMaintModal}
-          onClose={() => setShowMaintModal(false)}
-          title={`Report Maintenance Issue: Room ${activeRoom.number}`}
-          footer={
-            <>
-              <CommonButton
-                variant="secondary"
-                size="md"
-                onClick={() => setShowMaintModal(false)}
-              >
-                Cancel
-              </CommonButton>
-              <CommonButton
-                type="submit"
-                form="hk-maint-form"
-                variant="danger"
-                size="md"
-              >
-                Report Issue
-              </CommonButton>
-            </>
-          }
-        >
-          <form
-            id="hk-maint-form"
-            onSubmit={maintForm.handleSubmit(onSubmitMaint)}
-            noValidate
-            className="space-y-4"
-          >
-            <div className="grid grid-cols-2 gap-3">
-              <Controller
-                name="category"
-                control={maintForm.control}
-                render={({ field }) => (
-                  <CommonSelect
-                    label="Defect Category"
-                    required
-                    value={field.value}
-                    onChange={(e) => field.onChange(e.target.value)}
-                    error={maintForm.formState.errors.category?.message}
-                    options={MAINTENANCE_CATEGORIES.map((c) => ({ value: c, label: c }))}
-                  />
-                )}
-              />
-
-              <Controller
-                name="priority"
-                control={maintForm.control}
-                render={({ field }) => (
-                  <CommonSelect
-                    label="Priority"
-                    value={field.value}
-                    onChange={(e) => field.onChange(e.target.value)}
-                    error={maintForm.formState.errors.priority?.message}
-                    options={[
-                      { value: 'low', label: 'Low' },
-                      { value: 'medium', label: 'Medium' },
-                      { value: 'high', label: 'High' },
-                      { value: 'urgent', label: 'Urgent' },
-                    ]}
-                  />
-                )}
-              />
-            </div>
-
-            <Controller
-              name="title"
-              control={maintForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Issue Summary"
-                  required
-                  {...field}
-                  error={maintForm.formState.errors.title?.message}
-                  placeholder="e.g. Shower mixer broken / AC not cooling"
-                />
-              )}
-            />
-
-            <Controller
-              name="description"
-              control={maintForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Description & Notes"
-                  multiline
-                  rows={2}
-                  {...field}
-                  error={maintForm.formState.errors.description?.message}
-                  placeholder="Explain where the defect is located in the room..."
-                />
-              )}
-            />
-
-            <div className="p-3 rounded-xl border border-rose-500/20 bg-rose-500/10 flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold text-rose-700 dark:text-rose-400">Block Room from Booking?</span>
-                <p className="text-[11px] text-text-secondary">Mark room NOT AVAILABLE until technician fixes it.</p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <Controller
-                  name="roomBlocked"
-                  control={maintForm.control}
-                  render={({ field }) => (
-                    <input
-                      type="checkbox"
-                      checked={field.value}
-                      onChange={(e) => field.onChange(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                  )}
-                />
-                <div className="w-9 h-5 bg-surface-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-600"></div>
-              </label>
-            </div>
-          </form>
-        </CommonModal>
-      )}
+      <ReportMaintenanceModal
+        open={showMaintModal}
+        room={activeRoom}
+        onClose={() => setShowMaintModal(false)}
+        onSubmitMaint={onSubmitMaint}
+      />
     </div>
   )
 }

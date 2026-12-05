@@ -1,7 +1,4 @@
 import { useState } from 'react'
-import { useForm, Controller } from 'react-hook-form'
-import { yupResolver } from '@hookform/resolvers/yup'
-import * as yup from 'yup'
 import {
   Package,
   PlusCircle,
@@ -16,11 +13,10 @@ import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonModal from '../../components/common/CommonModal'
 import CommonTable from '../../components/common/CommonTable'
-import CommonInput from '../../components/common/CommonInput'
-import CommonSelect from '../../components/common/CommonSelect'
 import { toast } from 'react-toastify'
+import RequestStockModal from './modals/RequestStockModal'
+import ReportWastageModal from './modals/ReportWastageModal'
 export default function MyStockRequests() {
   const { user } = useAuth()
   const {
@@ -44,27 +40,6 @@ export default function MyStockRequests() {
   // Wastage Modal
   const [showWastageModal, setShowWastageModal] = useState(false)
   const [wastageItem, setWastageItem] = useState(null)
-
-  const requestSchema = yup.object({
-    qty: yup.number().typeError('Must be a number').required('Quantity is required').min(1, 'Minimum is 1'),
-    reason: yup.string().trim().required('Request reason is required').min(3, 'Enter at least 3 characters'),
-  })
-
-  const wastageSchema = yup.object({
-    qty: yup.number().typeError('Must be a number').required('Quantity is required').positive('Must be greater than 0'),
-    reason: yup.string().required('Wastage reason is required'),
-    notes: yup.string().trim(),
-  })
-
-  const requestForm = useForm({
-    resolver: yupResolver(requestSchema),
-    defaultValues: { qty: 1, reason: '' },
-  })
-
-  const wastageForm = useForm({
-    resolver: yupResolver(wastageSchema),
-    defaultValues: { qty: 0.5, reason: 'Spillage', notes: '' },
-  })
 
   const handleOpenRequest = (item) => {
     // Critical Section 15 Business Rule Check:
@@ -91,8 +66,6 @@ export default function MyStockRequests() {
     }
 
     toast.success('Stock Request Submitted')
-    setShowRequestModal(false)
-    requestForm.reset()
   }
 
   const handleSubmitWastage = (data) => {
@@ -107,8 +80,6 @@ export default function MyStockRequests() {
     })
 
     toast.warning('Wastage Recorded')
-    setShowWastageModal(false)
-    wastageForm.reset()
   }
 
   return (
@@ -117,7 +88,6 @@ export default function MyStockRequests() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight flex items-center gap-2">
-            <Package className="w-6 h-6 text-primary" />
             Housekeeper Personal Stock & Replenishment
           </h1>
         </div>
@@ -258,151 +228,19 @@ export default function MyStockRequests() {
         />
       </div>
 
-      {/* Request Replenishment Modal */}
-      {showRequestModal && selectedStockItem && (
-        <CommonModal
-          open={showRequestModal}
-          onClose={() => setShowRequestModal(false)}
-          title={`Request Stock: ${selectedStockItem.itemName}`}
-          footer={
-            <>
-              <CommonButton
-                variant="secondary"
-                size="md"
-                onClick={() => setShowRequestModal(false)}
-              >
-                Cancel
-              </CommonButton>
-              <CommonButton
-                type="submit"
-                form="request-stock-form"
-                size="md"
-              >
-                Submit Replenishment Request
-              </CommonButton>
-            </>
-          }
-        >
-          <form id="request-stock-form" onSubmit={requestForm.handleSubmit(handleSubmitRequest)} noValidate className="space-y-4">
-            <div className="p-3 rounded-lg bg-surface-muted border border-border text-xs">
-              <p className="font-semibold text-text-primary">Verified Current Balance: 0 {selectedStockItem.unit}</p>
-              <p className="text-text-secondary mt-0.5">Zero-balance condition met. Submit request for Supervisor approval.</p>
-            </div>
+      <RequestStockModal
+        open={showRequestModal}
+        item={selectedStockItem}
+        onClose={() => setShowRequestModal(false)}
+        onSubmitRequest={handleSubmitRequest}
+      />
 
-            <Controller
-              name="qty"
-              control={requestForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label={`Requested Quantity (${selectedStockItem.unit})`}
-                  type="number"
-                  min="1"
-                  required
-                  {...field}
-                  error={requestForm.formState.errors.qty?.message}
-                />
-              )}
-            />
-
-            <Controller
-              name="reason"
-              control={requestForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Request Reason / Operational Need"
-                  required
-                  multiline
-                  rows={3}
-                  {...field}
-                  error={requestForm.formState.errors.reason?.message}
-                  placeholder="e.g. Preparing 8 checkout suites on 2nd floor..."
-                />
-              )}
-            />
-          </form>
-        </CommonModal>
-      )}
-
-      {/* Report Wastage Modal */}
-      {showWastageModal && wastageItem && (
-        <CommonModal
-          open={showWastageModal}
-          onClose={() => setShowWastageModal(false)}
-          title={`Report Wastage: ${wastageItem.itemName}`}
-          footer={
-            <>
-              <CommonButton
-                variant="secondary"
-                size="md"
-                onClick={() => setShowWastageModal(false)}
-              >
-                Cancel
-              </CommonButton>
-              <CommonButton
-                type="submit"
-                form="wastage-form"
-                variant="danger"
-                size="md"
-              >
-                Record Material Wastage
-              </CommonButton>
-            </>
-          }
-        >
-          <form id="wastage-form" onSubmit={wastageForm.handleSubmit(handleSubmitWastage)} noValidate className="space-y-4">
-            <Controller
-              name="qty"
-              control={wastageForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label={`Wasted Quantity (${wastageItem.unit})`}
-                  type="number"
-                  step="0.1"
-                  required
-                  {...field}
-                  error={wastageForm.formState.errors.qty?.message}
-                />
-              )}
-            />
-
-            <Controller
-              name="reason"
-              control={wastageForm.control}
-              render={({ field }) => (
-                <CommonSelect
-                  label="Wastage Reason (Section 17)"
-                  required
-                  value={field.value}
-                  onChange={(e) => field.onChange(e.target.value)}
-                  error={wastageForm.formState.errors.reason?.message}
-                  options={[
-                    { value: 'Spillage', label: 'Spillage' },
-                    { value: 'Damaged Bottle', label: 'Damaged Bottle' },
-                    { value: 'Wrong Dilution', label: 'Wrong Dilution' },
-                    { value: 'Expired', label: 'Expired' },
-                    { value: 'Other', label: 'Other' },
-                  ]}
-                />
-              )}
-            />
-
-            <Controller
-              name="notes"
-              control={wastageForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Incident Description & Room"
-                  multiline
-                  rows={2}
-                  {...field}
-                  error={wastageForm.formState.errors.notes?.message}
-                  placeholder="e.g. Slipped in corridor outside Room 102..."
-                />
-              )}
-            />
-          </form>
-        </CommonModal>
-      )}
+      <ReportWastageModal
+        open={showWastageModal}
+        item={wastageItem}
+        onClose={() => setShowWastageModal(false)}
+        onSubmitWastage={handleSubmitWastage}
+      />
     </div>
   )
 }

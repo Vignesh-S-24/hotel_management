@@ -1,20 +1,7 @@
-import { useState } from 'react'
-import { useForm, Controller } from 'react-hook-form'
-import { yupResolver } from '@hookform/resolvers/yup'
-import * as yup from 'yup'
+import { useMemo, useState } from 'react'
 import {
-  BedDouble,
-  Sparkles,
-  Upload,
-  UserCheck,
-  CheckCircle2,
-  XCircle,
-  History,
-  Info,
   Clock,
   Wrench,
-  AlertTriangle,
-  User,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
@@ -28,9 +15,15 @@ import {
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonModal from '../../components/common/CommonModal'
 import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonSelect from '../../components/common/CommonSelect'
+import CommonTable from '../../components/common/CommonTable'
+import AddRoomModal from './rooms/AddRoomModal'
+import AddRoomTypeModal from './rooms/AddRoomTypeModal'
+import AssignRoomModal from './rooms/AssignRoomModal'
+import RenamePropertyModal from './rooms/RenamePropertyModal'
+import SubmitRoomCleaningModal from './rooms/SubmitRoomCleaningModal'
+import VerifyRoomModal from './rooms/VerifyRoomModal'
 
 export default function RoomsPage() {
   const { user, users } = useAuth()
@@ -46,6 +39,7 @@ export default function RoomsPage() {
     maintenanceRequests = [],
   } = useData()
 const [filterFloor, setFilterFloor] = useState('all')
+  const [filterType, setFilterType] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all')
 
   // Modals state
@@ -57,50 +51,114 @@ const [filterFloor, setFilterFloor] = useState('all')
   // Cleaning submission modal
   const [selectedRoomForClean, setSelectedRoomForClean] = useState(null)
 
-  const assignSchema = yup.object({
-    cleaningType: yup.string().required('Cleaning activity type is required'),
-    assignedHk: yup.string().required('Please select housekeeping staff'),
-    reassignmentReason: yup.string().trim().when('assignedHk', {
-      is: (val) => Boolean(selectedRoomForAssign?.assignedHkId && selectedRoomForAssign.assignedHkId !== val),
-      then: (s) => s.required('Reassignment reason is required'),
-      otherwise: (s) => s.notRequired(),
-    }),
-  })
-
-  const cleanSchema = yup.object({
-    remarks: yup.string().trim(),
-  })
-
-  const assignForm = useForm({
-    resolver: yupResolver(assignSchema),
-    defaultValues: {
-      cleaningType: CLEANING_TYPES.FULL_CLEANING,
-      assignedHk: '',
-      reassignmentReason: '',
-    },
-  })
-
-  const cleanForm = useForm({
-    resolver: yupResolver(cleanSchema),
-    defaultValues: { remarks: '' },
-  })
-
-  const watchedAssignedHk = assignForm.watch('assignedHk')
+  // Add Room / Add Room Type / Rename Property modals
+  const [addRoomOpen, setAddRoomOpen] = useState(false)
+  const [addRoomTypeOpen, setAddRoomTypeOpen] = useState(false)
+  const [renamePropertyOpen, setRenamePropertyOpen] = useState(false)
+  const [customRooms, setCustomRooms] = useState([])
+  const [customRoomTypes, setCustomRoomTypes] = useState([])
+  const [propertyNames, setPropertyNames] = useState({})
 
   // FO Verification modal
   const [selectedRoomForVerify, setSelectedRoomForVerify] = useState(null)
-  const [verifyRemarks, setVerifyRemarks] = useState('')
 
   const isSupervisorOrOwner = user?.role === ROLES.SUPERVISOR || user?.role === ROLES.OWNER
   const isFO = user?.role === ROLES.FO || isSupervisorOrOwner
 
   const hkStaffList = users.filter((u) => u.role === ROLES.HK)
 
-  const filteredRooms = rooms.filter((r) => {
+  const allRooms = useMemo(() => [...rooms, ...customRooms], [rooms, customRooms])
+
+  const roomTypes = useMemo(() => {
+    const set = new Set([...allRooms.map((r) => r.type).filter(Boolean), ...customRoomTypes])
+    return Array.from(set).sort()
+  }, [allRooms, customRoomTypes])
+
+  const getFloorLabel = (floor) => propertyNames[String(floor)] || `Floor ${floor}`
+
+  const availabilityRows = useMemo(() => {
+    const map = new Map()
+    allRooms.forEach((r) => {
+      const floorLabel = getFloorLabel(r.floor)
+      const typeLabel = r.type || 'Standard'
+      const key = `${r.floor}::${typeLabel}`
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          floor: r.floor,
+          floorLabel,
+          type: typeLabel,
+          total: 0,
+          availableNow: 0,
+        })
+      }
+      const row = map.get(key)
+      row.total += 1
+      if (r.status === ROOM_STATUS.AVAILABLE || r.status === ROOM_STATUS.READY) {
+        row.availableNow += 1
+      }
+    })
+    return Array.from(map.values()).sort((a, b) => a.floor - b.floor || a.type.localeCompare(b.type))
+  }, [allRooms, propertyNames])
+
+  const filteredRooms = allRooms.filter((r) => {
     if (filterFloor !== 'all' && r.floor !== Number(filterFloor)) return false
+    if (filterType !== 'all' && r.type !== filterType) return false
     if (filterStatus !== 'all' && r.status !== filterStatus) return false
     return true
   })
+
+  const handleAddRoom = (data) => {
+    const newRoom = {
+      id: `r-custom-${Date.now()}`,
+      number: data.number.trim(),
+      floor: Number(data.floor),
+      type: data.type,
+      status: data.status,
+      cleaningType: CLEANING_TYPES.FULL_CLEANING,
+      assignedHkId: null,
+      cleaningPhotos: [],
+      verificationRemarks: null,
+      updatedAt: new Date().toISOString(),
+    }
+    setCustomRooms((prev) => [...prev, newRoom])
+    toast.success(`Room ${newRoom.number} added`)
+  }
+
+  const handleAddRoomType = (data) => {
+    const typeName = data.name.trim()
+    if (!roomTypes.includes(typeName)) {
+      setCustomRoomTypes((prev) => [...prev, typeName])
+    }
+    toast.success(`Room type "${typeName}" added`)
+  }
+
+  const handleRenameProperty = (data) => {
+    const nextName = data.propertyName.trim()
+    setPropertyNames((prev) => ({ ...prev, [data.targetFloor]: nextName }))
+    toast.success(`Updated to "${nextName}"`)
+  }
+
+  const getTopBorderClass = (status) => {
+    switch (status) {
+      case ROOM_STATUS.AVAILABLE:
+      case ROOM_STATUS.READY:
+        return 'border-t-emerald-600'
+      case ROOM_STATUS.CLEANING_ASSIGNED:
+      case ROOM_STATUS.CLEANING_IN_PROGRESS:
+      case ROOM_STATUS.CLEANING_COMPLETED:
+      case ROOM_STATUS.VERIFICATION_PENDING:
+      case ROOM_STATUS.INSPECTION_PENDING:
+        return 'border-t-amber-500'
+      case ROOM_STATUS.CLEANING_PENDING:
+      case ROOM_STATUS.CLEANING_REQUIRED:
+      case ROOM_STATUS.RECLEAN_REQUIRED:
+      case ROOM_STATUS.RE_CLEANING_REQUIRED:
+        return 'border-t-red-600'
+      default:
+        return 'border-t-slate-400'
+    }
+  }
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -137,471 +195,258 @@ const [filterFloor, setFilterFloor] = useState('all')
     }
   }
 
-  const handleAssign = (data) => {
-    const isReassignment = Boolean(selectedRoomForAssign.assignedHkId && selectedRoomForAssign.assignedHkId !== data.assignedHk)
-    assignRoomCleaning(selectedRoomForAssign.id, data.assignedHk, data.cleaningType, (data.reassignmentReason || '').trim())
+  const handleAssign = (room, data) => {
+    const isReassignment = Boolean(room.assignedHkId && room.assignedHkId !== data.assignedHk)
+    assignRoomCleaning(room.id, data.assignedHk, data.cleaningType, (data.reassignmentReason || '').trim())
     toast.success(
-      isReassignment ? `Room ${selectedRoomForAssign.number} Reassigned` : `Room ${selectedRoomForAssign.number} Assigned`,
+      isReassignment ? `Room ${room.number} Reassigned` : `Room ${room.number} Assigned`,
       `Cleaning type: ${CLEANING_TYPE_LABELS[data.cleaningType]}`
     )
-    setSelectedRoomForAssign(null)
-    assignForm.reset()
   }
 
-  const handleSubmitCleaning = (data) => {
-    submitRoomCleaning(selectedRoomForClean.id, {
+  const handleSubmitCleaning = (room, data) => {
+    submitRoomCleaning(room.id, {
       photos: [],
       remarks: data.remarks || '',
     })
-    toast.success(`Room ${selectedRoomForClean.number} Submitted`)
-    setSelectedRoomForClean(null)
-    cleanForm.reset()
+    toast.success(`Room ${room.number} Submitted`)
   }
 
-  const handleVerify = (isApproved) => {
-    verifyRoomCleaning(selectedRoomForVerify.id, isApproved, verifyRemarks)
-    toast.info(isApproved ? `Room ${selectedRoomForVerify.number} marked READY` : `Room ${selectedRoomForVerify.number} sent for recleaning`)
-    setSelectedRoomForVerify(null)
-    setVerifyRemarks('')
+  const handleVerify = (room, isApproved, remarks) => {
+    verifyRoomCleaning(room.id, isApproved, remarks)
+    toast.info(isApproved ? `Room ${room.number} marked READY` : `Room ${room.number} sent for recleaning`)
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-text tracking-tight flex items-center gap-2.5">
-            <BedDouble className="w-7 h-7 text-primary" />
-            Room & Housekeeping Management
+          <h1 className="text-2xl font-black text-text-primary tracking-tight">
+            Rooms & availability
           </h1>
         </div>
 
-        {/* Cleaning types indicator */}
-        <div className="hidden lg:flex items-center gap-2 bg-surface-muted p-2 rounded-xl border border-border text-xs">
-          <span className="font-semibold text-text-primary">Cleaning Types:</span>
-          <CommonBadge tone="info">Full Cleaning</CommonBadge>
-          <CommonBadge tone="warning">Floor Cleaning</CommonBadge>
-          <CommonBadge tone="violet">Full Change</CommonBadge>
+        <div className="flex flex-wrap items-center gap-2">
+          <CommonButton variant="primary" onClick={() => setAddRoomOpen(true)}>
+            Add room
+          </CommonButton>
+          <CommonButton variant="secondary" onClick={() => setAddRoomTypeOpen(true)}>
+            Add room type
+          </CommonButton>
+          <CommonButton variant="secondary" onClick={() => setRenamePropertyOpen(true)}>
+            Rename property
+          </CommonButton>
         </div>
       </div>
 
-      {/* Filter Toolbar with CommonSelect */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+      {/* Availability by room type */}
+      <section className="space-y-2.5">
         <div className="flex items-center gap-2">
+          <span className="h-4 w-1 rounded-full bg-gold" aria-hidden />
+          <h2 className="text-sm font-bold text-text-primary">Availability by room type</h2>
+        </div>
+
+        <CommonTable
+          rowKey="key"
+          rows={availabilityRows}
+          columns={[
+            { key: 'floorLabel', header: 'Floor', primary: true },
+            { key: 'type', header: 'Type' },
+            { key: 'total', header: 'Total', className: 'tabular-nums' },
+            { key: 'availableNow', header: 'Available now', className: 'tabular-nums' },
+          ]}
+        />
+      </section>
+
+      {/* Room board */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="h-4 w-1 rounded-full bg-gold" aria-hidden />
+          <h2 className="text-sm font-bold text-text-primary">
+            Room board ({filteredRooms.length})
+          </h2>
+        </div>
+
+        {/* Filter Toolbar */}
+        <div className="flex flex-wrap items-center gap-2.5">
           <CommonSelect
             value={filterFloor}
             onChange={(e) => setFilterFloor(e.target.value)}
             options={[
-              { value: 'all', label: 'All Floors' },
-              { value: '1', label: '1st Floor' },
-              { value: '2', label: '2nd Floor' },
-              { value: '3', label: '3rd Floor' },
-              { value: '4', label: '4th Floor' },
+              { value: 'all', label: 'All floors' },
+              { value: '1', label: getFloorLabel(1) },
+              { value: '2', label: getFloorLabel(2) },
+              { value: '3', label: getFloorLabel(3) },
+              { value: '4', label: getFloorLabel(4) },
             ]}
-            className="w-32"
-            selectClassName="py-1.5 text-xs"
+            className="w-40"
+          />
+
+          <CommonSelect
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
+            options={[
+              { value: 'all', label: 'All room types' },
+              ...roomTypes.map((type) => ({ value: type, label: type })),
+            ]}
+            className="w-44"
           />
 
           <CommonSelect
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             options={[
-              { value: 'all', label: 'All Room Statuses' },
-              ...Object.entries(ROOM_STATUS).map(([k, val]) => ({
+              { value: 'all', label: 'All statuses' },
+              ...Object.entries(ROOM_STATUS).map(([, val]) => ({
                 value: val,
                 label: ROOM_STATUS_LABELS[val],
               })),
             ]}
             className="w-48"
-            selectClassName="py-1.5 text-xs"
           />
         </div>
 
-        <div className="text-xs text-text-secondary">
-          Showing <strong className="text-text-primary">{filteredRooms.length}</strong> rooms
-        </div>
-      </div>
+        {/* Rooms Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+          {filteredRooms.map((room) => {
+            const isAssignedToMe = Boolean(user?.staffId && room.assignedHkId === user?.staffId)
+            const assignedStaff = users.find((u) => u.staffId === room.assignedHkId)
+            const isOccupied = room.status === ROOM_STATUS.OCCUPIED || room.status === ROOM_STATUS.NOT_AVAILABLE
+            const isNeedsCleaning =
+              room.status === ROOM_STATUS.CLEANING_PENDING ||
+              room.status === ROOM_STATUS.CLEANING_REQUIRED ||
+              room.status === ROOM_STATUS.CHECKOUT_PENDING
+            const isAssignableCleaning =
+              room.status === ROOM_STATUS.CLEANING_PENDING ||
+              room.status === ROOM_STATUS.CLEANING_REQUIRED ||
+              room.status === ROOM_STATUS.CLEANING_ASSIGNED ||
+              room.status === ROOM_STATUS.RECLEAN_REQUIRED ||
+              room.status === ROOM_STATUS.RE_CLEANING_REQUIRED
+            const isVerifyPending =
+              room.status === ROOM_STATUS.VERIFICATION_PENDING ||
+              room.status === ROOM_STATUS.INSPECTION_PENDING ||
+              room.status === ROOM_STATUS.CLEANING_COMPLETED
+            const isReadyOrAvailable =
+              room.status === ROOM_STATUS.READY || room.status === ROOM_STATUS.AVAILABLE
 
-      {/* Rooms Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {filteredRooms.map((room) => {
-          const isAssignedToMe = Boolean(user?.staffId && room.assignedHkId === user?.staffId)
-          const assignedStaff = users.find((u) => u.staffId === room.assignedHkId)
-
-          return (
-            <div
-              key={room.id}
-              className="bg-surface rounded-2xl border border-border p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg font-black text-text-primary">
-                      Room {room.number}
-                    </span>
-                    <span className="text-[10px] text-text-secondary bg-surface-muted px-2 py-0.5 rounded border border-border">
-                      Fl {room.floor}
-                    </span>
+            return (
+              <div
+                key={room.id}
+                className={`bg-surface rounded-xl border border-border border-t-4 ${getTopBorderClass(room.status)} p-3.5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-3`}
+              >
+                <div className="space-y-1.5">
+                  <div className="text-sm font-bold text-text-primary leading-tight">
+                    {room.number}
                   </div>
-                  {getStatusBadge(room.status)}
-                </div>
-
-                <div className="text-xs text-text-secondary mb-3 font-medium">
-                  {room.type} • {CLEANING_TYPE_LABELS[room.cleaningType] || 'Full Cleaning'}
-                </div>
-
-                {/* Workflow Status Box */}
-                <div className="bg-surface-muted p-3 rounded-xl border border-border space-y-1.5 text-xs text-text-secondary mb-3">
-                  <div className="flex items-center justify-between">
-                    <span>Housekeeper:</span>
-                    <strong className="text-text-primary">
-                      {assignedStaff ? assignedStaff.name : 'Unassigned'}
-                    </strong>
+                  <div className="text-xs text-text-secondary truncate">
+                    {getFloorLabel(room.floor)} · {room.type}
                   </div>
-
-                  {room.cleaningRemarks && (
-                    <div className="pt-1 text-[11px] italic">
-                      <span className="font-semibold text-text-primary not-italic">HK Note: </span>
-                      "{room.cleaningRemarks}"
-                    </div>
-                  )}
-
-                  {room.verificationRemarks && (
-                    <div className="pt-1 text-[11px] text-violet dark:text-violet-soft">
-                      <span className="font-semibold not-italic">FO Note: </span>
-                      "{room.verificationRemarks}"
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    {getStatusBadge(room.status)}
+                  </div>
+                  {assignedStaff && (
+                    <div className="text-xs text-text-secondary truncate pt-0.5">
+                      {assignedStaff.name}
                     </div>
                   )}
                 </div>
 
-                {/* Photos thumbnail preview */}
-                {room.cleaningPhotos && room.cleaningPhotos.length > 0 && (
-                  <div className="mb-3">
-                    <div className="text-[10px] font-bold text-text-secondary uppercase mb-1">
-                      Submitted Photos ({room.cleaningPhotos.length})
-                    </div>
-                    <div className="flex gap-2 overflow-x-auto pb-1">
-                      {room.cleaningPhotos.map((url, i) => (
-                        <img
-                          key={i}
-                          src={url}
-                          alt="Cleaning proof"
-                          className="w-12 h-12 rounded-lg object-cover border border-border shrink-0 cursor-pointer hover:opacity-90"
-                          onClick={() => window.open(url, '_blank')}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Action Buttons based on Role & Room Status */}
-              <div className="pt-3 border-t border-border flex flex-col gap-2">
-                {/* 1. Checkout (FO / Supervisor) */}
-                {isFO && room.status === ROOM_STATUS.OCCUPIED && (
-                  <CommonButton
-                    variant="secondary"
-                    size="sm"
-                    fullWidth
-                    className="text-amber-800 bg-amber-50 hover:bg-amber-100"
-                    onClick={() => guestCheckout(room.id)}
-                  >
-                    Guest Checkout → Clean
-                  </CommonButton>
-                )}
-
-                {/* 2. Assign Cleaning (Supervisor/Owner) */}
-                {isSupervisorOrOwner &&
-                  (room.status === ROOM_STATUS.CLEANING_PENDING || room.status === ROOM_STATUS.CHECKOUT_PENDING) && (
+                {/* Action Buttons */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {isFO && isOccupied && (
                     <CommonButton
-                      variant="primary"
+                      variant="secondary"
                       size="sm"
-                      fullWidth
-                      onClick={() => {
-                        setSelectedRoomForAssign(room)
-                        assignForm.setValue('cleaningType', room.cleaningType || CLEANING_TYPES.FULL_CLEANING)
-                      }}
+                      onClick={() => guestCheckout(room.id)}
                     >
-                      Assign HK Staff
+                      Check out
                     </CommonButton>
                   )}
 
-                {/* 3. HK Start Cleaning */}
-                {(isAssignedToMe || isSupervisorOrOwner) &&
-                  (room.status === ROOM_STATUS.CLEANING_PENDING || room.status === ROOM_STATUS.RECLEAN_REQUIRED) && (
+                  {isSupervisorOrOwner && isNeedsCleaning && (
                     <CommonButton
-                      variant="primary"
+                      variant="secondary"
                       size="sm"
-                      fullWidth
+                      onClick={() => setSelectedRoomForAssign(room)}
+                    >
+                      Assign HK
+                    </CommonButton>
+                  )}
+
+                  {(isAssignedToMe || isSupervisorOrOwner) && isAssignableCleaning && (
+                    <CommonButton
+                      variant="secondary"
+                      size="sm"
                       onClick={() => updateRoomCleaningStatus(room.id, ROOM_STATUS.CLEANING_IN_PROGRESS)}
                     >
-                      Start Cleaning
+                      Start cleaning
                     </CommonButton>
                   )}
 
-                {/* 4. HK Submit Cleaning with Photos */}
-                {(isAssignedToMe || isSupervisorOrOwner) &&
-                  room.status === ROOM_STATUS.CLEANING_IN_PROGRESS && (
+                  {(isAssignedToMe || isSupervisorOrOwner) &&
+                    room.status === ROOM_STATUS.CLEANING_IN_PROGRESS && (
+                      <CommonButton
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setSelectedRoomForClean(room)}
+                      >
+                        Submit proof
+                      </CommonButton>
+                    )}
+
+                  {isFO && isVerifyPending && (
                     <CommonButton
-                      variant="success"
+                      variant="secondary"
                       size="sm"
-                      fullWidth
-                      icon={Upload}
-                      onClick={() => {
-                        setSelectedRoomForClean(room)
-                        cleanForm.reset({ remarks: '' })
-                      }}
+                      onClick={() => setSelectedRoomForVerify(room)}
                     >
-                      Submit Cleaning Proof
+                      Verify
                     </CommonButton>
                   )}
 
-                {/* 5. FO Verification (Approve / Reject) */}
-                {isFO && room.status === ROOM_STATUS.VERIFICATION_PENDING && (
-                  <CommonButton
-                    variant="soft"
-                    size="sm"
-                    fullWidth
-                    icon={UserCheck}
-                    className="bg-violet-soft text-violet hover:bg-violet/15 font-semibold"
-                    onClick={() => {
-                      setSelectedRoomForVerify(room)
-                      setVerifyRemarks('')
-                    }}
-                  >
-                    Verify Room
-                  </CommonButton>
-                )}
+                  {isFO && isReadyOrAvailable && (
+                    <CommonButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => markRoomOccupied(room.id)}
+                    >
+                      Check in
+                    </CommonButton>
+                  )}
 
-                {/* 6. Mark Ready room as Occupied (FO) */}
-                {isFO && room.status === ROOM_STATUS.READY && (
                   <CommonButton
                     variant="secondary"
                     size="sm"
-                    fullWidth
-                    onClick={() => markRoomOccupied(room.id)}
+                    onClick={() => setSelectedRoomForDetails(room)}
                   >
-                    Check In Guest (Occupied)
+                    Details
                   </CommonButton>
-                )}
-
-                {/* 7. Room Details & History Trigger (APK Feature) */}
-                <button
-                  type="button"
-                  onClick={() => setSelectedRoomForDetails(room)}
-                  className="flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-semibold text-primary hover:text-primary-hover hover:underline transition-colors mt-0.5"
-                >
-                  <History className="w-3.5 h-3.5" />
-                  View Details & History
-                </button>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Modal: Assign Housekeeper with CommonModal */}
-      <CommonModal
-        open={Boolean(selectedRoomForAssign)}
-        onClose={() => setSelectedRoomForAssign(null)}
-        title={`Assign Cleaning: Room ${selectedRoomForAssign?.number}`}
-        description={`${selectedRoomForAssign?.type} • Floor ${selectedRoomForAssign?.floor}`}
-      >
-        <form onSubmit={assignForm.handleSubmit(handleAssign)} noValidate className="space-y-4">
-          <Controller
-            name="cleaningType"
-            control={assignForm.control}
-            render={({ field }) => (
-              <CommonSelect
-                label="Cleaning Activity Type"
-                required
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
-                error={assignForm.formState.errors.cleaningType?.message}
-                options={[
-                  { value: CLEANING_TYPES.FULL_CLEANING, label: 'Full Cleaning (Complete bedding, towels, amenities & bathroom)' },
-                  { value: CLEANING_TYPES.FLOOR_CLEANING, label: 'Floor Cleaning (Sweep, mop, dusting)' },
-                  { value: CLEANING_TYPES.FULL_CHANGE, label: 'Full Change (Bedding & Linen change only)' },
-                ]}
-              />
-            )}
-          />
-
-          <Controller
-            name="assignedHk"
-            control={assignForm.control}
-            render={({ field }) => (
-              <CommonSelect
-                label="Select Housekeeping Staff"
-                required
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
-                error={assignForm.formState.errors.assignedHk?.message}
-                placeholder="Choose Staff..."
-                options={hkStaffList.map((hk) => ({
-                  value: hk.staffId,
-                  label: `${hk.name} (${hk.employeeId}) ${hk.availability === 'on_leave' ? '— [ON LEAVE]' : hk.availability === 'unavailable' ? '— [UNAVAILABLE]' : ''}`,
-                }))}
-              />
-            )}
-          />
-
-          {Boolean(selectedRoomForAssign?.assignedHkId && selectedRoomForAssign.assignedHkId !== watchedAssignedHk) && (
-            <div className="space-y-1.5 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs">
-              <label className="font-bold text-amber-800 dark:text-amber-400 block">
-                Mandatory Reassignment Reason (APK Policy)
-              </label>
-              <Controller
-                name="reassignmentReason"
-                control={assignForm.control}
-                render={({ field }) => (
-                  <textarea
-                    rows={2}
-                    {...field}
-                    placeholder="e.g. Current staff called in sick, priority VIP arrival on 2nd floor, shift turnover..."
-                    className="w-full text-xs rounded border border-border bg-background p-2 focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                )}
-              />
-              {assignForm.formState.errors.reassignmentReason && (
-                <p className="text-xs text-error font-medium">{assignForm.formState.errors.reassignmentReason.message}</p>
-              )}
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <CommonButton
-              variant="secondary"
-              onClick={() => setSelectedRoomForAssign(null)}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              type="submit"
-              variant="primary"
-            >
-              Confirm Assignment
-            </CommonButton>
-          </div>
-        </form>
-      </CommonModal>
-
-      {/* Modal: HK Submit Cleaning with CommonModal */}
-      <CommonModal
-        open={Boolean(selectedRoomForClean)}
-        onClose={() => setSelectedRoomForClean(null)}
-        title={`Complete Room ${selectedRoomForClean?.number} Cleaning`}
-        description={`Type: ${CLEANING_TYPE_LABELS[selectedRoomForClean?.cleaningType]}`}
-      >
-        <form onSubmit={cleanForm.handleSubmit(handleSubmitCleaning)} noValidate className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-text-primary">
-              Housekeeping Remarks
-            </label>
-            <Controller
-              name="remarks"
-              control={cleanForm.control}
-              render={({ field }) => (
-                <textarea
-                  rows={2}
-                  {...field}
-                  placeholder="Linens replaced, bathroom descaled, tea amenities refilled..."
-                  className="field-control"
-                />
-              )}
-            />
-          </div>
-
-          <div>
-            <label className="text-sm font-medium text-text-primary block mb-1.5">
-              Cleaning Checklist Verified
-            </label>
-            <div className="grid grid-cols-2 gap-2 text-xs text-text">
-              {['Bed Linen Changed', 'Bathroom Sanitized', 'Towels Replaced', 'Amenities Restocked'].map((item) => (
-                <label key={item} className="flex items-center gap-2 rounded-lg border border-border bg-surface-muted/50 px-3 py-2 cursor-pointer">
-                  <input type="checkbox" defaultChecked className="rounded border-border text-primary focus:ring-primary" />
-                  <span>{item}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <CommonButton
-              variant="secondary"
-              onClick={() => setSelectedRoomForClean(null)}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              type="submit"
-              variant="success"
-            >
-              Submit for FO Verification
-            </CommonButton>
-          </div>
-        </form>
-      </CommonModal>
-
-      {/* Modal: FO Verification with CommonModal */}
-      <CommonModal
-        open={Boolean(selectedRoomForVerify)}
-        onClose={() => setSelectedRoomForVerify(null)}
-        title={`Verify Room ${selectedRoomForVerify?.number}`}
-        description="Front Office Quality & Cleanliness Inspection"
-      >
-        <div className="space-y-4">
-          <div className="bg-surface-muted p-3.5 rounded-xl border border-border text-xs space-y-2">
-            <div><span className="font-semibold text-text-primary">Cleaning Remarks:</span> {selectedRoomForVerify?.cleaningRemarks || 'None'}</div>
-            {selectedRoomForVerify?.cleaningPhotos?.length > 0 && (
-              <div>
-                <span className="font-semibold block mb-1.5 text-text-primary">Attached Cleaning Photos:</span>
-                <div className="flex gap-2 overflow-x-auto">
-                  {selectedRoomForVerify.cleaningPhotos.map((p, idx) => (
-                    <img key={idx} src={p} alt="Inspection" className="w-16 h-16 object-cover rounded-lg border border-border cursor-pointer" onClick={() => window.open(p, '_blank')} />
-                  ))}
                 </div>
               </div>
-            )}
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-text-primary">
-              FO Verification Remarks
-            </label>
-            <textarea
-              rows={2}
-              value={verifyRemarks}
-              onChange={(e) => setVerifyRemarks(e.target.value)}
-              placeholder="Passed inspection, amenities complete, room fresh..."
-              className="field-control"
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-border">
-            <CommonButton
-              variant="secondary"
-              onClick={() => setSelectedRoomForVerify(null)}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              variant="danger"
-              icon={XCircle}
-              onClick={() => handleVerify(false)}
-            >
-              Reclean Required
-            </CommonButton>
-            <CommonButton
-              variant="success"
-              icon={CheckCircle2}
-              onClick={() => handleVerify(true)}
-            >
-              Approve & Mark READY
-            </CommonButton>
-          </div>
+            )
+          })}
         </div>
-      </CommonModal>
+      </section>
+
+      <AssignRoomModal
+        room={selectedRoomForAssign}
+        onClose={() => setSelectedRoomForAssign(null)}
+        onAssign={handleAssign}
+        hkStaffList={hkStaffList}
+      />
+
+      <SubmitRoomCleaningModal
+        room={selectedRoomForClean}
+        onClose={() => setSelectedRoomForClean(null)}
+        onSubmitCleaning={handleSubmitCleaning}
+      />
+
+      <VerifyRoomModal
+        room={selectedRoomForVerify}
+        onClose={() => setSelectedRoomForVerify(null)}
+        onVerify={handleVerify}
+      />
 
       {/* Drawer: Room Details & Historical Timeline (APK: RoomDetailScreen & RoomHistoryScreen) */}
       {selectedRoomForDetails && (
@@ -733,6 +578,27 @@ const [filterFloor, setFilterFloor] = useState('all')
           </div>
         </CommonDrawer>
       )}
+
+      <AddRoomModal
+        open={addRoomOpen}
+        onClose={() => setAddRoomOpen(false)}
+        onSubmitRoom={handleAddRoom}
+        roomTypes={roomTypes}
+        getFloorLabel={getFloorLabel}
+      />
+
+      <AddRoomTypeModal
+        open={addRoomTypeOpen}
+        onClose={() => setAddRoomTypeOpen(false)}
+        onSubmitRoomType={handleAddRoomType}
+      />
+
+      <RenamePropertyModal
+        open={renamePropertyOpen}
+        onClose={() => setRenamePropertyOpen(false)}
+        onSubmitRename={handleRenameProperty}
+        getFloorLabel={getFloorLabel}
+      />
     </div>
   )
 }

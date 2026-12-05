@@ -165,7 +165,6 @@ const [dateFilter, setDateFilter] = useState(() => ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black text-text tracking-tight flex items-center gap-2.5">
-            <ShieldCheck className="w-7 h-7 text-primary" />
             Audit Log
           </h1>
         </div>

@@ -21,14 +21,14 @@ export default function CommonToast() {
         <button
           type="button"
           onClick={closeToast}
-          className="rounded p-0.5 text-text-secondary hover:text-text-primary self-start"
+          className="ml-auto shrink-0 self-center rounded p-0.5 text-text-secondary hover:text-text-primary"
           aria-label="Dismiss notification"
         >
           <X className="h-4 w-4" />
         </button>
       )}
-      toastClassName="!rounded-xl !border !border-border !bg-surface !p-3.5 !shadow-overlay !text-text-primary !text-sm !font-medium !min-h-0"
-      bodyClassName="!p-0 !m-0 flex items-center gap-2.5"
+      toastClassName="!flex !items-center !justify-between !gap-3 !rounded-xl !border !border-border !bg-surface !p-3.5 !shadow-overlay !text-text-primary !text-sm !font-medium !min-h-0"
+      bodyClassName="!p-0 !m-0 flex-1 flex items-center gap-2.5"
     />
   )
 }

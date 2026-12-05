@@ -1,23 +1,18 @@
 import { useState } from 'react'
-import { useForm, Controller } from 'react-hook-form'
-import { yupResolver } from '@hookform/resolvers/yup'
-import * as yup from 'yup'
 import {
-  Shirt,
   Send,
   RotateCcw,
   Plus,
-  ArrowRight,
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { LAUNDRY_CATEGORIES } from '../../utils/constants'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonModal from '../../components/common/CommonModal'
-import CommonInput from '../../components/common/CommonInput'
-import CommonSelect from '../../components/common/CommonSelect'
 import CommonTable from '../../components/common/CommonTable'
+import CollectLaundryModal from './laundry/CollectLaundryModal'
+import DispatchLaundryModal from './laundry/DispatchLaundryModal'
+import ReturnLaundryModal from './laundry/ReturnLaundryModal'
 
 export default function LaundryPage() {
   const {
@@ -33,40 +28,7 @@ const [activeCategory, setActiveCategory] = useState('All')
   const [showCollectModal, setShowCollectModal] = useState(false)
   const [showDispatchModal, setShowDispatchModal] = useState(false)
   const [showReturnModal, setShowReturnModal] = useState(false)
-
-  const collectSchema = yup.object({
-    itemId: yup.string().required('Laundry item is required'),
-    qty: yup.number().typeError('Must be a number').required('Quantity is required').min(1, 'Minimum is 1'),
-  })
-
-  const dispatchSchema = yup.object({
-    itemId: yup.string().required('Laundry item is required'),
-    qty: yup.number().typeError('Must be a number').required('Quantity is required').min(1, 'Minimum is 1'),
-    vendorName: yup.string().trim().required('Vendor name is required'),
-  })
-
-  const returnSchema = yup.object({
-    itemId: yup.string().required('Laundry item is required'),
-    returnedQty: yup.number().typeError('Must be a number').required('Returned quantity is required').min(1, 'Minimum is 1'),
-    damagedQty: yup.number().typeError('Must be a number').min(0, 'Cannot be negative'),
-    missingQty: yup.number().typeError('Must be a number').min(0, 'Cannot be negative'),
-    notes: yup.string().trim(),
-  })
-
-  const collectForm = useForm({
-    resolver: yupResolver(collectSchema),
-    defaultValues: { itemId: laundryItems[0]?.id || '', qty: '' },
-  })
-
-  const dispatchForm = useForm({
-    resolver: yupResolver(dispatchSchema),
-    defaultValues: { itemId: laundryItems[0]?.id || '', qty: '', vendorName: 'Royal Cleaners & Laundry Ltd.' },
-  })
-
-  const returnForm = useForm({
-    resolver: yupResolver(returnSchema),
-    defaultValues: { itemId: laundryItems[0]?.id || '', returnedQty: '', damagedQty: 0, missingQty: 0, notes: '' },
-  })
+  const [selectedItemId, setSelectedItemId] = useState('')
 
   const filteredItems = laundryItems.filter(
     (i) => activeCategory === 'All' || i.category === activeCategory
@@ -75,15 +37,11 @@ const [activeCategory, setActiveCategory] = useState('All')
   const handleCollect = (data) => {
     collectDirtyLaundry(data.itemId, data.qty)
     toast.success('Dirty Laundry Collected')
-    setShowCollectModal(false)
-    collectForm.reset({ itemId: laundryItems[0]?.id || '', qty: '' })
   }
 
   const handleDispatch = (data) => {
     dispatchLaundry(data.itemId, data.qty, data.vendorName)
     toast.info('Laundry Dispatched')
-    setShowDispatchModal(false)
-    dispatchForm.reset({ itemId: laundryItems[0]?.id || '', qty: '', vendorName: 'Royal Cleaners & Laundry Ltd.' })
   }
 
   const handleReturn = (data) => {
@@ -94,8 +52,6 @@ const [activeCategory, setActiveCategory] = useState('All')
       notes: data.notes,
     })
     toast.success('Laundry Returned & Fresh Stock Updated')
-    setShowReturnModal(false)
-    returnForm.reset({ itemId: laundryItems[0]?.id || '', returnedQty: '', damagedQty: 0, missingQty: 0, notes: '' })
   }
 
   return (
@@ -104,7 +60,6 @@ const [activeCategory, setActiveCategory] = useState('All')
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-text tracking-tight flex items-center gap-2.5">
-            <Shirt className="w-7 h-7 text-primary" />
             Laundry Management
           </h1>
         </div>
@@ -115,10 +70,7 @@ const [activeCategory, setActiveCategory] = useState('All')
             variant="secondary"
             icon={Plus}
             className="text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200"
-            onClick={() => {
-              collectForm.setValue('itemId', laundryItems[0]?.id || '')
-              setShowCollectModal(true)
-            }}
+            onClick={() => setShowCollectModal(true)}
           >
             Collect Dirty
           </CommonButton>
@@ -126,7 +78,7 @@ const [activeCategory, setActiveCategory] = useState('All')
             variant="primary"
             icon={Send}
             onClick={() => {
-              dispatchForm.setValue('itemId', laundryItems[0]?.id || '')
+              setSelectedItemId(laundryItems[0]?.id || '')
               setShowDispatchModal(true)
             }}
           >
@@ -136,7 +88,7 @@ const [activeCategory, setActiveCategory] = useState('All')
             variant="success"
             icon={RotateCcw}
             onClick={() => {
-              returnForm.setValue('itemId', laundryItems[0]?.id || '')
+              setSelectedItemId(laundryItems[0]?.id || '')
               setShowReturnModal(true)
             }}
           >
@@ -165,7 +117,10 @@ const [activeCategory, setActiveCategory] = useState('All')
       {/* Live Laundry Items Table */}
       <div className="space-y-3">
         <div className="p-4 border-b border-border flex items-center justify-between">
-          <h2 className="text-sm font-bold text-text">Current Laundry Stock Status</h2>
+          <div className="flex items-center gap-2">
+            <span className="h-4 w-1 rounded-full bg-gold" aria-hidden />
+            <h2 className="text-sm font-bold text-text-primary">Laundry stock</h2>
+          </div>
         </div>
 
         <CommonTable
@@ -229,7 +184,7 @@ const [activeCategory, setActiveCategory] = useState('All')
                 <div className="text-right">
                   <button
                     onClick={() => {
-                      dispatchForm.setValue('itemId', item.id)
+                      setSelectedItemId(item.id)
                       setShowDispatchModal(true)
                     }}
                     className="text-primary hover:underline font-semibold mr-3"
@@ -238,7 +193,7 @@ const [activeCategory, setActiveCategory] = useState('All')
                   </button>
                   <button
                     onClick={() => {
-                      returnForm.setValue('itemId', item.id)
+                      setSelectedItemId(item.id)
                       setShowReturnModal(true)
                     }}
                     className="text-success hover:underline font-semibold"
@@ -256,7 +211,10 @@ const [activeCategory, setActiveCategory] = useState('All')
 
       {/* Laundry Audit & Return Transactions */}
       <div className="bg-surface rounded-lg border border-border p-5 shadow-sm">
-        <h2 className="text-sm font-bold text-text mb-3">Recent Laundry Transactions & Reconciliation</h2>
+        <div className="flex items-center gap-2 mb-3">
+          <span className="h-4 w-1 rounded-full bg-gold" aria-hidden />
+          <h2 className="text-sm font-bold text-text-primary">Recent laundry activity</h2>
+        </div>
         <div className="space-y-3">
           {laundryTransactions.map((tx) => (
             <div
@@ -306,238 +264,28 @@ const [activeCategory, setActiveCategory] = useState('All')
         </div>
       </div>
 
-      {/* Collect Dirty Modal with CommonModal */}
-      <CommonModal
+      <CollectLaundryModal
         open={showCollectModal}
         onClose={() => setShowCollectModal(false)}
-        title="Collect Dirty Laundry"
-        description="Record dirty items gathered from hotel rooms."
-      >
-        <form onSubmit={collectForm.handleSubmit(handleCollect)} noValidate className="space-y-4">
-          <Controller
-            name="itemId"
-            control={collectForm.control}
-            render={({ field }) => (
-              <CommonSelect
-                label="Laundry Item"
-                required
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
-                error={collectForm.formState.errors.itemId?.message}
-                options={laundryItems.map((i) => ({
-                  value: i.id,
-                  label: `${i.name} (${i.category})`,
-                }))}
-              />
-            )}
-          />
+        laundryItems={laundryItems}
+        onCollect={handleCollect}
+      />
 
-          <Controller
-            name="qty"
-            control={collectForm.control}
-            render={({ field }) => (
-              <CommonInput
-                label="Collected Quantity (pcs)"
-                type="number"
-                min="1"
-                required
-                {...field}
-                error={collectForm.formState.errors.qty?.message}
-                placeholder="e.g. 25"
-              />
-            )}
-          />
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <CommonButton
-              variant="secondary"
-              onClick={() => setShowCollectModal(false)}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              type="submit"
-              variant="primary"
-            >
-              Confirm Dirty Collection
-            </CommonButton>
-          </div>
-        </form>
-      </CommonModal>
-
-      {/* Send for Laundry Modal with CommonModal */}
-      <CommonModal
+      <DispatchLaundryModal
         open={showDispatchModal}
         onClose={() => setShowDispatchModal(false)}
-        title="Dispatch Laundry for Washing"
-        description="Hand over dirty laundry to external laundry vendor."
-      >
-        <form onSubmit={dispatchForm.handleSubmit(handleDispatch)} noValidate className="space-y-4">
-          <Controller
-            name="itemId"
-            control={dispatchForm.control}
-            render={({ field }) => (
-              <CommonSelect
-                label="Laundry Item"
-                required
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
-                error={dispatchForm.formState.errors.itemId?.message}
-                options={laundryItems.map((i) => ({
-                  value: i.id,
-                  label: `${i.name} (Dirty Available: ${i.dirtyQty} pcs)`,
-                }))}
-              />
-            )}
-          />
+        laundryItems={laundryItems}
+        defaultItemId={selectedItemId}
+        onDispatch={handleDispatch}
+      />
 
-          <Controller
-            name="qty"
-            control={dispatchForm.control}
-            render={({ field }) => (
-              <CommonInput
-                label="Dispatch Quantity (pcs)"
-                type="number"
-                min="1"
-                required
-                {...field}
-                error={dispatchForm.formState.errors.qty?.message}
-                placeholder="e.g. 40"
-              />
-            )}
-          />
-
-          <Controller
-            name="vendorName"
-            control={dispatchForm.control}
-            render={({ field }) => (
-              <CommonInput
-                label="Laundry Vendor Name"
-                required
-                {...field}
-                error={dispatchForm.formState.errors.vendorName?.message}
-              />
-            )}
-          />
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <CommonButton
-              variant="secondary"
-              onClick={() => setShowDispatchModal(false)}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              type="submit"
-              variant="primary"
-            >
-              Send for Laundry
-            </CommonButton>
-          </div>
-        </form>
-      </CommonModal>
-
-      {/* Laundry Return Modal with CommonModal */}
-      <CommonModal
+      <ReturnLaundryModal
         open={showReturnModal}
         onClose={() => setShowReturnModal(false)}
-        title="Receive Laundry Return"
-        description="Returned fresh items are added automatically to fresh inventory stock."
-      >
-        <form onSubmit={returnForm.handleSubmit(handleReturn)} noValidate className="space-y-4">
-          <Controller
-            name="itemId"
-            control={returnForm.control}
-            render={({ field }) => (
-              <CommonSelect
-                label="Laundry Item"
-                required
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
-                error={returnForm.formState.errors.itemId?.message}
-                options={laundryItems.map((i) => ({
-                  value: i.id,
-                  label: `${i.name} (With vendor: ${i.sentQty} pcs)`,
-                }))}
-              />
-            )}
-          />
-
-          <Controller
-            name="returnedQty"
-            control={returnForm.control}
-            render={({ field }) => (
-              <CommonInput
-                label="Accepted Fresh Quantity (pcs)"
-                type="number"
-                min="0"
-                required
-                {...field}
-                error={returnForm.formState.errors.returnedQty?.message}
-                placeholder="e.g. 38"
-              />
-            )}
-          />
-
-          <div className="grid grid-cols-2 gap-3">
-            <Controller
-              name="damagedQty"
-              control={returnForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Damaged Items (pcs)"
-                  type="number"
-                  min="0"
-                  {...field}
-                  error={returnForm.formState.errors.damagedQty?.message}
-                />
-              )}
-            />
-
-            <Controller
-              name="missingQty"
-              control={returnForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Missing Items (pcs)"
-                  type="number"
-                  min="0"
-                  {...field}
-                  error={returnForm.formState.errors.missingQty?.message}
-                />
-              )}
-            />
-          </div>
-
-          <Controller
-            name="notes"
-            control={returnForm.control}
-            render={({ field }) => (
-              <CommonInput
-                label="Reconciliation Notes"
-                {...field}
-                error={returnForm.formState.errors.notes?.message}
-                placeholder="e.g. 2 torn pillow covers billed to vendor"
-              />
-            )}
-          />
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <CommonButton
-              variant="secondary"
-              onClick={() => setShowReturnModal(false)}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              type="submit"
-              variant="success"
-            >
-              Accept & Update Fresh Stock
-            </CommonButton>
-          </div>
-        </form>
-      </CommonModal>
+        laundryItems={laundryItems}
+        defaultItemId={selectedItemId}
+        onReturn={handleReturn}
+      />
     </div>
   )
 }

@@ -1,9 +1,5 @@
 import { useState } from 'react'
-import { useForm, Controller } from 'react-hook-form'
-import { yupResolver } from '@hookform/resolvers/yup'
-import * as yup from 'yup'
 import {
-  PackageOpen,
   Plus,
   Minus,
 } from 'lucide-react'
@@ -11,38 +7,21 @@ import { useData } from '../../context/DataContext'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonModal from '../../components/common/CommonModal'
-import CommonInput from '../../components/common/CommonInput'
+import SupplyQuantityModal from './supplies/SupplyQuantityModal'
 
 export default function SuppliesPage() {
   const { supplies, recordSupplyUsage, addSupplyStock } = useData()
-const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
+  const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
   const [selectedSupplyForAdd, setSelectedSupplyForAdd] = useState(null)
 
-  const qtySchema = yup.object({
-    quantity: yup
-      .number()
-      .typeError('Quantity must be a number')
-      .required('Quantity is required')
-      .min(1, 'Minimum quantity is 1'),
-  })
-
-  const useFormHook = useForm({
-    resolver: yupResolver(qtySchema),
-    defaultValues: { quantity: '' },
-  })
-
-  const addFormHook = useForm({
-    resolver: yupResolver(qtySchema),
-    defaultValues: { quantity: '' },
-  })
-
-  const handleUse = (data) => {
-    if (!selectedSupplyForUse) return
-    recordSupplyUsage(selectedSupplyForUse.id, data.quantity)
+  const handleUse = (supply, quantity) => {
+    recordSupplyUsage(supply.id, quantity)
     toast.info('Supply Usage Recorded')
-    setSelectedSupplyForUse(null)
-    useFormHook.reset({ quantity: '' })
+  }
+
+  const handleAdd = (supply, quantity) => {
+    addSupplyStock(supply.id, quantity)
+    toast.success('Stock Received')
   }
 
 
@@ -53,7 +32,6 @@ const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-text tracking-tight flex items-center gap-2.5">
-            <PackageOpen className="w-7 h-7 text-primary" />
             Daily Hotel Supplies
           </h1>
         </div>
@@ -118,10 +96,7 @@ const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
                   fullWidth
                   icon={Minus}
                   className="text-error border-error/20 hover:bg-error-soft/30"
-                  onClick={() => {
-                    setSelectedSupplyForUse(item)
-                    useFormHook.reset({ quantity: '' })
-                  }}
+                  onClick={() => setSelectedSupplyForUse(item)}
                 >
                   Log Usage
                 </CommonButton>
@@ -131,10 +106,7 @@ const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
                   size="sm"
                   fullWidth
                   icon={Plus}
-                  onClick={() => {
-                    setSelectedSupplyForAdd(item)
-                    addFormHook.reset({ quantity: '' })
-                  }}
+                  onClick={() => setSelectedSupplyForAdd(item)}
                 >
                   Receive Stock
                 </CommonButton>
@@ -144,98 +116,19 @@ const [selectedSupplyForUse, setSelectedSupplyForUse] = useState(null)
         })}
       </div>
 
-      {/* Modal: Log Usage with CommonModal */}
-      <CommonModal
-        open={Boolean(selectedSupplyForUse)}
+      <SupplyQuantityModal
+        supply={selectedSupplyForUse}
+        mode="use"
         onClose={() => setSelectedSupplyForUse(null)}
-        title="Record Supply Consumption"
-        description={selectedSupplyForUse?.name}
-      >
-        <form onSubmit={useFormHook.handleSubmit(handleUse)} noValidate className="space-y-4">
-          <Controller
-            name="quantity"
-            control={useFormHook.control}
-            render={({ field }) => (
-              <CommonInput
-                label={`Quantity Consumed (${selectedSupplyForUse?.unit})`}
-                type="number"
-                min="1"
-                max={selectedSupplyForUse?.availableStock}
-                required
-                {...field}
-                error={useFormHook.formState.errors.quantity?.message}
-                placeholder="e.g. 15"
-              />
-            )}
-          />
+        onConfirm={handleUse}
+      />
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <CommonButton
-              variant="secondary"
-              onClick={() => setSelectedSupplyForUse(null)}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              type="submit"
-              variant="danger"
-            >
-              Record Consumption
-            </CommonButton>
-          </div>
-        </form>
-      </CommonModal>
-
-      {/* Modal: Receive Stock with CommonModal */}
-      <CommonModal
-        open={Boolean(selectedSupplyForAdd)}
+      <SupplyQuantityModal
+        supply={selectedSupplyForAdd}
+        mode="add"
         onClose={() => setSelectedSupplyForAdd(null)}
-        title="Receive Supplies"
-        description={selectedSupplyForAdd?.name}
-      >
-        <form
-          onSubmit={addFormHook.handleSubmit((data) => {
-            if (!selectedSupplyForAdd) return
-            addSupplyStock(selectedSupplyForAdd.id, data.quantity)
-            toast.success('Stock Received')
-            setSelectedSupplyForAdd(null)
-            addFormHook.reset({ quantity: '' })
-          })}
-          noValidate
-          className="space-y-4"
-        >
-          <Controller
-            name="quantity"
-            control={addFormHook.control}
-            render={({ field }) => (
-              <CommonInput
-                label={`Received Quantity (${selectedSupplyForAdd?.unit})`}
-                type="number"
-                min="1"
-                required
-                {...field}
-                error={addFormHook.formState.errors.quantity?.message}
-                placeholder="e.g. 50"
-              />
-            )}
-          />
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-            <CommonButton
-              variant="secondary"
-              onClick={() => setSelectedSupplyForAdd(null)}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              type="submit"
-              variant="primary"
-            >
-              Confirm Received Stock
-            </CommonButton>
-          </div>
-        </form>
-      </CommonModal>
+        onConfirm={handleAdd}
+      />
     </div>
   )
 }

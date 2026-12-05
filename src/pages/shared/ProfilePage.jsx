@@ -23,10 +23,9 @@ import { ROLE_LABELS, ROLES } from '../../utils/constants'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
-import CommonSelect from '../../components/common/CommonSelect'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonModal from '../../components/common/CommonModal'
 import CommonTable from '../../components/common/CommonTable'
+import AddUserModal from './profile/AddUserModal'
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg']
 const MAX_IMAGE_SIZE_MB = 2
@@ -36,7 +35,6 @@ export default function ProfilePage() {
 const [searchParams] = useSearchParams()
   const fileInputRef = useRef(null)
   const [showAddUserModal, setShowAddUserModal] = useState(false)
-  const [isCreatingUser, setIsCreatingUser] = useState(false)
 
   const [activeTab, setActiveTab] = useState(() => {
     const tabParam = searchParams.get('tab')
@@ -154,38 +152,7 @@ const [searchParams] = useSearchParams()
     passwordForm.reset()
   }
 
-  const addUserSchema = yup.object({
-    employeeId: yup.string().trim().required('Employee ID is required'),
-    name: yup.string().trim().required('Full name is required').min(2, 'Enter at least 2 characters'),
-    email: yup
-      .string()
-      .trim()
-      .required('Email address is required')
-      .matches(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Enter a valid email address'),
-    password: yup.string().required('Password is required').min(6, 'Minimum 6 characters'),
-    role: yup.string().required('Role is required'),
-    phone: yup
-      .string()
-      .trim()
-      .required('Phone number is required')
-      .matches(/^\d{10}$/, 'Phone number must be exactly 10 digits'),
-  })
-
-  const addUserForm = useForm({
-    resolver: yupResolver(addUserSchema),
-    mode: 'onChange',
-    defaultValues: {
-      employeeId: '',
-      name: '',
-      email: '',
-      password: '',
-      role: ROLES.OWNER,
-      phone: '',
-    },
-  })
-
   const onSaveAddUser = async (data) => {
-    setIsCreatingUser(true)
     try {
       await addUser({
         employeeId: data.employeeId.trim(),
@@ -196,12 +163,10 @@ const [searchParams] = useSearchParams()
         phone: data.phone.trim(),
         title: ROLE_LABELS[data.role] || data.role,
       })
-      setShowAddUserModal(false)
-      addUserForm.reset()
+      return true
     } catch {
       /* error toast handled globally by axiosInstance */
-    } finally {
-      setIsCreatingUser(false)
+      return false
     }
   }
 
@@ -558,130 +523,11 @@ const [searchParams] = useSearchParams()
         </div>
       ) : null}
 
-      {/* Add User Modal */}
-      <CommonModal
+      <AddUserModal
         open={showAddUserModal}
-        onClose={() => { setShowAddUserModal(false); addUserForm.reset() }}
-        title="Add New User"
-      >
-        <form onSubmit={addUserForm.handleSubmit(onSaveAddUser)} noValidate className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <Controller
-              name="employeeId"
-              control={addUserForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Employee ID"
-                  placeholder="Enter ID"
-                  {...field}
-                  error={addUserForm.formState.errors.employeeId?.message}
-                  required
-                />
-              )}
-            />
-            <Controller
-              name="name"
-              control={addUserForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Full Name"
-                  placeholder="Enter full name"
-                  {...field}
-                  error={addUserForm.formState.errors.name?.message}
-                  required
-                />
-              )}
-            />
-          </div>
-
-          <Controller
-            name="email"
-            control={addUserForm.control}
-            render={({ field }) => (
-              <CommonInput
-                label="Email Address"
-                type="email"
-                placeholder="name@thairesidency.com"
-                {...field}
-                error={addUserForm.formState.errors.email?.message}
-                required
-              />
-            )}
-          />
-
-          <Controller
-            name="password"
-            control={addUserForm.control}
-            render={({ field }) => (
-              <CommonInput
-                label="Password"
-                type="password"
-                placeholder="Min. 6 characters"
-                {...field}
-                error={addUserForm.formState.errors.password?.message}
-                required
-              />
-            )}
-          />
-
-          <div className="grid grid-cols-2 gap-3">
-            <Controller
-              name="role"
-              control={addUserForm.control}
-              render={({ field }) => (
-                <CommonSelect
-                  label="Role"
-                  required
-                  value={field.value}
-                  onChange={(e) => field.onChange(e.target.value)}
-                  error={addUserForm.formState.errors.role?.message}
-                  options={[
-                    { value: ROLES.OWNER, label: 'Owner (Admin)' },
-                    { value: ROLES.SUPERVISOR, label: 'Supervisor' },
-                    { value: ROLES.FO, label: 'Front Office (FO)' },
-                    { value: ROLES.HK, label: 'Housekeeping (HK)' },
-                  ]}
-                />
-              )}
-            />
-            <Controller
-              name="phone"
-              control={addUserForm.control}
-              render={({ field }) => (
-                <CommonInput
-                  label="Phone Number"
-                  placeholder="10-digit number"
-                  value={field.value}
-                  onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  onBlur={field.onBlur}
-                  maxLength={10}
-                  error={addUserForm.formState.errors.phone?.message}
-                  required
-                />
-              )}
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <CommonButton
-              type="button"
-              variant="secondary"
-              disabled={isCreatingUser}
-              onClick={() => { setShowAddUserModal(false); addUserForm.reset() }}
-            >
-              Cancel
-            </CommonButton>
-            <CommonButton
-              type="submit"
-              variant="primary"
-              icon={UserPlus}
-              loading={isCreatingUser}
-            >
-              {isCreatingUser ? 'Creating...' : 'Create User'}
-            </CommonButton>
-          </div>
-        </form>
-      </CommonModal>
+        onClose={() => setShowAddUserModal(false)}
+        onSaveUser={onSaveAddUser}
+      />
     </div>
   )
 }

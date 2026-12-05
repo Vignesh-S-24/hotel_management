@@ -1,79 +1,39 @@
 import { Outlet } from 'react-router-dom'
-import { ClipboardCheck, Sparkles, Shirt } from 'lucide-react'
-import { HOTEL_NAME } from '../utils/constants'
 import thaiLogo from '../assets/logo/ThaiLogo.svg'
-
-const points = [
-  {
-    icon: Sparkles,
-    title: 'Daily Floor Walk Inspections',
-    desc: 'Morning and evening inspections with photo records.',
-  },
-  {
-    icon: ClipboardCheck,
-    title: 'Supervisor & FO Verification',
-    desc: 'Strict accountability before marking rooms Ready to Use.',
-  },
-  {
-    icon: Shirt,
-    title: 'End-to-End Laundry Tracking',
-    desc: 'Track dirty, dispatched, and returned fresh stock.',
-  },
-]
 
 export default function AuthLayout() {
   return (
-    <div className="min-h-screen bg-background flex flex-col md:flex-row">
-      {/* Brand Sidebar on Desktop */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-slate-900 via-primary-dark to-slate-900 text-white p-12 flex-col justify-between relative overflow-hidden">
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-8">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-primary lg:bg-surface">
+      {/* Brand Header (Mobile) / Left Brand Panel (Desktop) */}
+      <div className="lg:w-[46%] bg-primary text-white px-6 pt-10 pb-14 lg:p-16 flex flex-col items-center text-center lg:items-start lg:text-left lg:justify-between">
+        <div>
+          <div className="inline-flex items-center justify-center rounded-2xl bg-white p-3.5 shadow-sm">
             <img
               src={thaiLogo}
               alt="Thai Residency Logo"
-              className="h-12 w-auto object-contain rounded-md"
+              className="h-16 w-16 object-contain"
             />
-            <div>
-              <h2 className="text-xl font-black tracking-tight">{HOTEL_NAME}</h2>
-              <span className="text-xs text-white/70 uppercase tracking-wider font-semibold">
-                Central Task Management
-              </span>
-            </div>
           </div>
+        </div>
 
-          <h3 className="text-3xl font-black leading-tight max-w-md mb-6">
-            Complete Operations & Housekeeping Excellence.
-          </h3>
-          <p className="text-sm text-white/80 max-w-md mb-12">
-            Connecting Owner, Supervisors, Front Office and Housekeeping into a unified operational workflow.
+        <div className="mt-5 lg:mt-0">
+          <div className="hidden lg:block h-0.5 w-10 bg-gold mb-4" aria-hidden />
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">
+            THAI RESIDENCY
+          </h1>
+          <p className="mt-2 lg:mt-3 text-xs sm:text-sm lg:text-base text-white/80 max-w-xs leading-relaxed">
+            Central Task Management &amp; Hotel Operations
           </p>
-
-          <div className="space-y-6 max-w-md">
-            {points.map((p, i) => {
-              const Icon = p.icon
-              return (
-                <div key={i} className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0 border border-white/10">
-                    <Icon className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-white">{p.title}</h4>
-                    <p className="text-xs text-white/70 mt-0.5">{p.desc}</p>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
         </div>
 
-        <div className="text-xs text-white/50 relative z-10 pt-8 border-t border-white/10">
-          &copy; {new Date().getFullYear()} {HOTEL_NAME}. All rights reserved.
-        </div>
+        <div className="hidden lg:block" />
       </div>
 
-      {/* Main Form Content */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
-        <Outlet />
+      {/* Form Sheet (Mobile rounded-t-3xl) / Right Panel (Desktop) */}
+      <div className="flex-1 bg-surface rounded-t-3xl lg:rounded-none -mt-6 lg:mt-0 px-6 pt-8 pb-10 sm:p-12 flex items-start lg:items-center justify-center">
+        <div className="w-full max-w-sm">
+          <Outlet />
+        </div>
       </div>
     </div>
   )
