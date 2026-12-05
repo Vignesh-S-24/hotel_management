@@ -2,6 +2,9 @@
   command = "npm run build"
   publish = "dist"
 
+[build.environment]
+  VITE_API_BASE_URL = "https://thai-residency.onrender.com/api/v1"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
