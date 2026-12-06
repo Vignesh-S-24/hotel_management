@@ -66,6 +66,23 @@
 .animate-slide-in { animation: hm-slide-in 220ms ease-out }
 .animate-slide-in-left { animation: hm-slide-in-left 220ms ease-out }
 
+/* Splash loader */
+@keyframes hm-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.7) } 50% { opacity: 0.95; transform: scale(1) } }
+@keyframes hm-spin { to { transform: rotate(360deg) } }
+@keyframes hm-splash-pop { from { opacity: 0; transform: scale(0.82) } to { opacity: 1; transform: none } }
+@keyframes hm-splash-rise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+@keyframes hm-bar-shimmer { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+.hm-twinkle { animation: hm-twinkle 3.2s ease-in-out infinite }
+.hm-orbit { animation: hm-spin 9s linear infinite }
+.hm-orbit-reverse { animation: hm-spin 14s linear infinite reverse }
+.hm-splash-pop { animation: hm-splash-pop 600ms cubic-bezier(0.22, 1, 0.36, 1) both }
+.hm-splash-rise { animation: hm-splash-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) both }
+.hm-bar-shimmer { animation: hm-bar-shimmer 1.4s ease-in-out infinite }
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-twinkle, .hm-orbit, .hm-orbit-reverse, .hm-splash-pop, .hm-splash-rise, .hm-bar-shimmer { animation: none }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in, .animate-pop-in, .animate-slide-in, .animate-slide-in-left { animation: none }
 }

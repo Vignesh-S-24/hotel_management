@@ -2,156 +2,163 @@
 import { useState, useEffect } from 'react'
 import thaiLogo from '../../assets/logo/ThaiLogo.svg'
 
-const LOADING_STEPS = [
-  'Verifying Security Tokens & Session...',
-  'Syncing Rooms & Housekeeping Live Status...',
-  'Calibrating Daily Staff Schedules...',
-  'Preparing Real-time Operations Console...'
+// Fixed positions so the gold dust never jumps between renders.
+const PARTICLES = [
+  { x: 8, y: 6, s: 6, d: 0 }, { x: 82, y: 4, s: 5, d: 1.2 }, { x: 42, y: 13, s: 4, d: 2.1 },
+  { x: 95, y: 14, s: 4, d: 0.6 }, { x: 5, y: 27, s: 4, d: 1.8 }, { x: 66, y: 20, s: 3, d: 2.6 },
+  { x: 92, y: 33, s: 5, d: 0.3 }, { x: 15, y: 43, s: 3, d: 1.4 }, { x: 88, y: 54, s: 6, d: 2.3 },
+  { x: 4, y: 58, s: 4, d: 0.9 }, { x: 30, y: 63, s: 3, d: 1.7 }, { x: 78, y: 66, s: 5, d: 0.2 },
+  { x: 12, y: 77, s: 6, d: 2.8 }, { x: 69, y: 78, s: 6, d: 1.1 }, { x: 50, y: 70, s: 3, d: 2.4 },
+  { x: 96, y: 84, s: 4, d: 0.7 }, { x: 22, y: 90, s: 3, d: 1.9 }, { x: 74, y: 92, s: 5, d: 0.4 },
+  { x: 58, y: 9, s: 3, d: 3.0 }, { x: 36, y: 34, s: 3, d: 1.5 }, { x: 60, y: 46, s: 2, d: 2.0 },
+  { x: 84, y: 97, s: 4, d: 1.3 },
 ]
 
 export default function CommonLoader({
-  label = 'Initializing Thai Residency Operations…',
+  label = 'Loading Thai Residency…',
   fullPage = false,
   className = ''
 }) {
-  const [progress, setProgress] = useState(18)
-  const [stepIndex, setStepIndex] = useState(0)
+  const [progress, setProgress] = useState(12)
 
   useEffect(() => {
-    const progressTimer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 98) {
-          clearInterval(progressTimer)
-          return 98
-        }
-
-        const jump = Math.floor(Math.random() * 12) + 8
-        return Math.min(prev + jump, 98)
-      })
-    }, 110)
-
-    const stepTimer = setInterval(() => {
-      setStepIndex((prev) => (prev + 1) % LOADING_STEPS.length)
-    }, 420)
-
-    return () => {
-      clearInterval(progressTimer)
-      clearInterval(stepTimer)
-    }
-  }, [])
+    if (!fullPage) return undefined
+    const timer = setInterval(() => {
+      setProgress((prev) => (prev >= 96 ? 96 : Math.min(prev + Math.random() * 10 + 6, 96)))
+    }, 120)
+    return () => clearInterval(timer)
+  }, [fullPage])
 
   if (fullPage) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className="fixed inset-0 z-[9999] flex flex-col items-center justify-between bg-[#070D1E] text-white selection:bg-[#E0AE55]/30 overflow-hidden font-sans select-none"
+        aria-label={label}
+        className="fixed inset-0 z-[9999] overflow-hidden select-none text-white"
+        style={{
+          background:
+            'radial-gradient(ellipse 90% 70% at 50% 38%, #2A4687 0%, #1D3470 32%, #142857 62%, #0C1838 100%)'
+        }}
       >
-        {/* Luxury Background Tech Mesh Pattern */}
-        <div
-          className="absolute inset-0 opacity-[0.035] pointer-events-none"
-          style={{
-            backgroundImage: `radial-gradient(#E0AE55 1px, transparent 1px), radial-gradient(#1E3A8A 1px, transparent 1px)`,
-            backgroundSize: '28px 28px',
-            backgroundPosition: '0 0, 14px 14px'
-          }}
-        />
-
-        {/* Ambient Radial Lighting Glows */}
-        <div className="absolute top-1/4 -left-32 w-80 h-80 rounded-full bg-[#1D3557]/40 blur-[100px] pointer-events-none animate-pulse" />
-        <div className="absolute bottom-1/4 -right-32 w-96 h-96 rounded-full bg-[#E0AE55]/15 blur-[120px] pointer-events-none" />
-
-        {/* Centerpiece: Compact Orbital Rings & Logo */}
-        <main className="relative z-10 flex flex-col items-center max-w-md w-full px-6 text-center my-auto">
-
-          {/* Reduced Circle Animation & Logo */}
-          <div className="relative mb-5 flex items-center justify-center">
-
-            {/* Outer Slow Golden Dashed Orbit */}
+        {/* Concentric halo rings centred on the logo */}
+        <div className="pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2">
+          {[340, 520, 720, 940, 1180].map((size) => (
             <div
-              className="absolute w-28 h-28 sm:w-32 sm:h-32 rounded-full border border-dashed border-[#E0AE55]/40 animate-spin"
-              style={{ animationDuration: '24s' }}
+              key={size}
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/[0.06]"
+              style={{ width: size, height: size }}
             />
+          ))}
+        </div>
 
-            {/* Middle Reverse Sapphire Glowing Ring */}
+        {/* Tall arches rising from the bottom */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
+          {[
+            { w: 'min(78vw, 560px)', h: '62vh' },
+            { w: 'min(92vw, 720px)', h: '72vh' },
+            { w: 'min(106vw, 880px)', h: '82vh' },
+          ].map((a, i) => (
             <div
-              className="absolute w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-transparent border-t-[#38BDF8]/60 border-r-[#E0AE55]/50 animate-spin"
+              key={i}
+              className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-t-full border border-b-0 border-white/[0.05]"
+              style={{ width: a.w, height: a.h }}
+            />
+          ))}
+        </div>
+
+        {/* Twinkling gold dust */}
+        <div className="pointer-events-none absolute inset-0">
+          {PARTICLES.map((p, i) => (
+            <span
+              key={i}
+              className="hm-twinkle absolute rounded-full bg-[#F3D27A]"
               style={{
-                animationDuration: '8s',
-                animationDirection: 'reverse'
+                left: `${p.x}%`,
+                top: `${p.y}%`,
+                width: p.s,
+                height: p.s,
+                animationDelay: `${p.d}s`,
+                boxShadow: `0 0 ${p.s * 3}px ${p.s / 2}px rgba(243, 210, 122, 0.45)`,
               }}
             />
+          ))}
+        </div>
 
-            {/* Inner Core Pulse Glow */}
-            <div className="absolute w-16 h-16 rounded-full bg-gradient-to-tr from-[#E0AE55]/20 via-[#1D3060]/40 to-transparent blur-md animate-pulse" />
+        {/* Centre content */}
+        <div className="relative z-10 flex h-full flex-col items-center">
+          <div className="flex flex-1 flex-col items-center justify-center px-6 pb-16">
+            {/* Logo tile with gold orbit */}
+            <div className="relative flex h-44 w-44 items-center justify-center sm:h-48 sm:w-48">
+              <svg
+                className="hm-orbit absolute inset-0 h-full w-full"
+                viewBox="0 0 200 200"
+                aria-hidden
+              >
+                <defs>
+                  <linearGradient id="hm-gold-ring" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#F6DD9A" />
+                    <stop offset="50%" stopColor="#D4A953" />
+                    <stop offset="100%" stopColor="#9C7430" stopOpacity="0.6" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx="100" cy="100" r="92" fill="none"
+                  stroke="url(#hm-gold-ring)" strokeWidth="1.6" strokeLinecap="round"
+                  strokeDasharray="470 108"
+                />
+              </svg>
+              <svg
+                className="hm-orbit-reverse absolute inset-0 h-full w-full"
+                viewBox="0 0 200 200"
+                aria-hidden
+              >
+                <circle
+                  cx="100" cy="100" r="86" fill="none"
+                  stroke="#D4A953" strokeOpacity="0.45" strokeWidth="1" strokeLinecap="round"
+                  strokeDasharray="300 240"
+                />
+              </svg>
 
-            {/* Compact Main Brand Seal Card */}
-            <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#0D1836] border border-[#E0AE55]/35 shadow-[0_0_20px_rgba(224,174,85,0.22)] flex items-center justify-center p-2 backdrop-blur-xl">
-              <img
-                src={thaiLogo}
-                alt="Thai Residency"
-                className="w-full h-full object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] filter brightness-105"
-              />
+              <div className="hm-splash-pop relative flex h-20 w-20 items-center justify-center rounded-[1.25rem] bg-white p-2 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.55)] sm:h-24 sm:w-24">
+                <img src={thaiLogo} alt="Thai Residency" className="h-full w-full object-contain" />
+              </div>
             </div>
-          </div>
 
-          {/* Typography */}
-          <div className="space-y-1 mb-8">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-[0.25em] text-white uppercase drop-shadow-md">
-              THAI RESIDENCY
+            {/* Title */}
+            <h1
+              className="hm-splash-rise mt-8 text-center text-[1.75rem] font-bold uppercase tracking-[0.14em] sm:text-4xl"
+              style={{ animationDelay: '150ms' }}
+            >
+              Thai Residency
             </h1>
 
-            <p className="text-[11px] sm:text-xs font-semibold tracking-[0.2em] text-[#E0AE55]/90 uppercase">
-              Luxury Stays & Operations Management
+            {/* Gold divider */}
+            <div
+              className="hm-splash-rise mt-5 h-px w-60 bg-gradient-to-r from-transparent via-[#D4A953] to-transparent sm:w-72"
+              style={{ animationDelay: '250ms' }}
+            />
+
+            {/* Tagline */}
+            <p
+              className="hm-splash-rise mt-5 text-center text-[11px] font-medium uppercase tracking-[0.3em] text-[#D9B468] sm:text-xs"
+              style={{ animationDelay: '350ms' }}
+            >
+              Hotel Operations
             </p>
           </div>
 
-          {/* Modern Progress Hub Card */}
-          <div className="w-full bg-[#0D1836]/80 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/5 shadow-2xl">
-
-            {/* Glowing Segmented Progress Bar */}
-            <div className="w-full bg-[#060B18] rounded-full h-2 p-0.5 overflow-hidden border border-white/10 relative mb-3">
-              <div
-                className="h-full bg-gradient-to-r from-[#C2903C] via-[#E0AE55] to-[#FCE7B8] rounded-full transition-all duration-200 ease-out shadow-[0_0_14px_rgba(224,174,85,0.85)] relative"
-                style={{ width: `${progress}%` }}
-              >
-                {/* Shimmer Light Sweep */}
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-[shimmer_1.5s_infinite]" />
-              </div>
-            </div>
-
-            {/* Bottom Status & Percentage Row */}
-            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-              <div className="h-5 flex items-center overflow-hidden text-left pr-2">
-                <p
-                  key={stepIndex}
-                  className="text-[11px] sm:text-[12px] text-slate-300 font-normal tracking-wide transition-all duration-300 animate-fade-in truncate"
-                >
-                  {LOADING_STEPS[stepIndex]}
-                </p>
-              </div>
-
-              <span className="font-mono font-bold text-[#E0AE55] text-sm tabular-nums shrink-0">
-                {progress}%
-              </span>
+          {/* Bottom gold progress bar */}
+          <div className="mb-20 h-[3px] w-56 overflow-hidden rounded-full bg-white/10 sm:w-64">
+            <div
+              className="relative h-full rounded-full bg-gradient-to-r from-[#B8893A] via-[#E3BE6A] to-[#F6DD9A] shadow-[0_0_10px_rgba(227,190,106,0.8)] transition-[width] duration-300 ease-out"
+              style={{ width: `${progress}%` }}
+            >
+              <div className="hm-bar-shimmer absolute inset-0 bg-gradient-to-r from-transparent via-white/60 to-transparent" />
             </div>
           </div>
-        </main>
-
-        {/* Footer Meta */}
-        <footer className="relative z-10 pb-8 sm:pb-10 flex flex-col items-center gap-1.5 text-center">
-          <div className="flex items-center gap-3 text-[10px] tracking-widest text-slate-500 uppercase font-semibold">
-            <span>Room Verification</span>
-            <span className="text-[#E0AE55]/40">•</span>
-            <span>Task Matrix</span>
-            <span className="text-[#E0AE55]/40">•</span>
-            <span>Housekeeping</span>
-          </div>
-
-          <p className="text-[9px] text-slate-600 tracking-wider">
-            Secured Enterprise System
-          </p>
-        </footer>
+          <span className="sr-only">{label}</span>
+        </div>
       </div>
     )
   }
