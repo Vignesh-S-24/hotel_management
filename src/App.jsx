@@ -7,15 +7,19 @@ import CommonLoader from './components/common/CommonLoader'
 import CommonToast from './components/common/CommonToast'
 import AppRoutes from './routes/AppRoutes'
 
+const AUTH_PATHS = ['/login', '/signup', '/forgot-password']
+
 export default function App() {
-  const [initialLoading, setInitialLoading] = useState(true)
+  const isAuthPage = AUTH_PATHS.includes(window.location.pathname)
+  const [initialLoading, setInitialLoading] = useState(isAuthPage)
 
   useEffect(() => {
+    if (!isAuthPage) return
     const timer = setTimeout(() => {
       setInitialLoading(false)
     }, 1100)
     return () => clearTimeout(timer)
-  }, [])
+  }, [isAuthPage])
 
   if (initialLoading) {
     return <CommonLoader fullPage label="Loading Thai Residency Environment…" />

@@ -6,9 +6,9 @@ import AuthLayout from '../layouts/AuthLayout'
 import ProtectedRoute, { GuestRoute, RoleRedirect } from './ProtectedRoute'
 import { ROLES } from '../utils/constants'
 
-const Login = lazy(() => import('../pages/auth/Login'))
-const Signup = lazy(() => import('../pages/auth/Signup'))
-const ForgotPassword = lazy(() => import('../pages/auth/ForgotPassword'))
+import Login from '../pages/auth/Login'
+import Signup from '../pages/auth/Signup'
+import ForgotPassword from '../pages/auth/ForgotPassword'
 const ResetPassword = lazy(() => import('../pages/auth/ResetPassword'))
 const NotFound = lazy(() => import('../pages/NotFound'))
 const Unauthorized = lazy(() => import('../pages/Unauthorized'))

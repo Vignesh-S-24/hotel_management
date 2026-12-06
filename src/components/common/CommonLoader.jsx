@@ -149,7 +149,7 @@ export default function CommonLoader({
           </div>
 
           {/* Bottom gold progress bar */}
-          <div className="mb-20 h-[3px] w-56 overflow-hidden rounded-full bg-white/10 sm:w-64">
+          <div className="mb-32 h-[3px] w-56 overflow-hidden rounded-full bg-white/10 sm:w-64">
             <div
               className="relative h-full rounded-full bg-gradient-to-r from-[#B8893A] via-[#E3BE6A] to-[#F6DD9A] shadow-[0_0_10px_rgba(227,190,106,0.8)] transition-[width] duration-300 ease-out"
               style={{ width: `${progress}%` }}
