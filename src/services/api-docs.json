@@ -1,0 +1,2539 @@
+[
+  {
+    "tag": "System",
+    "method": "GET",
+    "path": "/health",
+    "summary": "Service health check"
+  },
+  {
+    "tag": "Auth",
+    "method": "POST",
+    "path": "/auth/login",
+    "summary": "Login with Employee ID or email",
+    "payload": {
+      "identifier": "OWN001",
+      "password": "ThaiResidency@2026!"
+    }
+  },
+  {
+    "tag": "Auth",
+    "method": "POST",
+    "path": "/auth/refresh",
+    "summary": "Rotate refresh token and issue new token pair",
+    "payload": {
+      "refreshToken": "string"
+    }
+  },
+  {
+    "tag": "Auth",
+    "method": "POST",
+    "path": "/auth/logout",
+    "summary": "Logout and revoke active tokens",
+    "payload": {
+      "refreshToken": "string"
+    }
+  },
+  {
+    "tag": "Auth",
+    "method": "POST",
+    "path": "/auth/forgot-password",
+    "summary": "Request password reset email/token",
+    "payload": {
+      "identifier": "owner@thairesidency.local"
+    }
+  },
+  {
+    "tag": "Auth",
+    "method": "POST",
+    "path": "/auth/reset-password",
+    "summary": "Reset password using reset token",
+    "payload": {
+      "token": "string",
+      "newPassword": "string"
+    }
+  },
+  {
+    "tag": "Auth",
+    "method": "POST",
+    "path": "/auth/change-password",
+    "summary": "Change authenticated user password",
+    "payload": {
+      "currentPassword": "string",
+      "newPassword": "string"
+    }
+  },
+  {
+    "tag": "Auth",
+    "method": "GET",
+    "path": "/auth/me",
+    "summary": "Get current authenticated user profile"
+  },
+  {
+    "tag": "Auth",
+    "method": "PATCH",
+    "path": "/auth/me",
+    "summary": "Update own profile",
+    "payload": {
+      "name": "string",
+      "phone": "string"
+    }
+  },
+  {
+    "tag": "Auth",
+    "method": "POST",
+    "path": "/auth/dev/switch-role",
+    "summary": "Switch active role in JWT (development only)",
+    "payload": {
+      "role": "owner"
+    }
+  },
+  {
+    "tag": "Users",
+    "method": "POST",
+    "path": "/users",
+    "summary": "Create employee",
+    "payload": {
+      "employeeId": "HK003",
+      "name": "Niran Chai",
+      "email": "hk3@thairesidency.local",
+      "password": "string",
+      "role": "owner",
+      "phone": "string",
+      "availabilityStatus": "available",
+      "isActive": true
+    }
+  },
+  {
+    "tag": "Users",
+    "method": "GET",
+    "path": "/users",
+    "summary": "List employees",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "sortBy",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "sortOrder",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "role",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "isActive",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "availabilityStatus",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Users",
+    "method": "GET",
+    "path": "/users/{id}",
+    "summary": "Get employee by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Users",
+    "method": "PATCH",
+    "path": "/users/{id}",
+    "summary": "Update employee details",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "name": "string",
+      "email": "user@example.com",
+      "phone": "string",
+      "isActive": true,
+      "availabilityStatus": "available"
+    }
+  },
+  {
+    "tag": "Users",
+    "method": "DELETE",
+    "path": "/users/{id}",
+    "summary": "Deactivate (soft delete) employee",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Users",
+    "method": "PATCH",
+    "path": "/users/{id}/role",
+    "summary": "Assign employee role",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "role": "owner"
+    }
+  },
+  {
+    "tag": "Users",
+    "method": "PATCH",
+    "path": "/users/{id}/availability",
+    "summary": "Update employee availability status",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "availabilityStatus": "available"
+    }
+  },
+  {
+    "tag": "Rooms",
+    "method": "POST",
+    "path": "/rooms",
+    "summary": "Create room",
+    "payload": {
+      "roomNumber": "302",
+      "floor": 3,
+      "roomType": "standard",
+      "status": "available",
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Rooms",
+    "method": "GET",
+    "path": "/rooms",
+    "summary": "List rooms",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "sortBy",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "sortOrder",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "floor",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "roomType",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "assignedHousekeeper",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Rooms",
+    "method": "GET",
+    "path": "/rooms/{id}",
+    "summary": "Get room by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Rooms",
+    "method": "PATCH",
+    "path": "/rooms/{id}",
+    "summary": "Update room metadata",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "roomNumber": "string",
+      "floor": 0,
+      "roomType": "standard",
+      "notes": "string",
+      "isActive": true
+    }
+  },
+  {
+    "tag": "Rooms",
+    "method": "DELETE",
+    "path": "/rooms/{id}",
+    "summary": "Deactivate (soft delete) room",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Rooms",
+    "method": "GET",
+    "path": "/rooms/{id}/history",
+    "summary": "Get room cleaning and verification history",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Rooms",
+    "method": "PATCH",
+    "path": "/rooms/{id}/status",
+    "summary": "Transition room status via state machine",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "status": "available",
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Rooms",
+    "method": "POST",
+    "path": "/rooms/{id}/assign-housekeeping",
+    "summary": "Assign housekeeping employee to room",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "housekeeperId": "6752a1b2c3d4e5f60718293a",
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Cleaning",
+    "method": "POST",
+    "path": "/cleaning/start",
+    "summary": "Start cleaning timer and generate checklist",
+    "payload": {
+      "roomId": "6752a1b2c3d4e5f60718293a",
+      "cleaningType": "checkout_cleaning",
+      "notes": "string",
+      "checklistItems": [
+        {
+          "code": "string",
+          "label": "string"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "Cleaning",
+    "method": "POST",
+    "path": "/cleaning/{id}/pause",
+    "summary": "Pause active cleaning session",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Cleaning",
+    "method": "POST",
+    "path": "/cleaning/{id}/resume",
+    "summary": "Resume paused cleaning session",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Cleaning",
+    "method": "PATCH",
+    "path": "/cleaning/{id}/checklist",
+    "summary": "Update cleaning checklist item completion",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "items": [
+        {
+          "code": "string",
+          "completed": true,
+          "notes": "string"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "Cleaning",
+    "method": "POST",
+    "path": "/cleaning/{id}/complete",
+    "summary": "Complete cleaning session and submit room for inspection",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "notes": "string",
+      "checklistItems": [
+        {
+          "code": "string",
+          "completed": true,
+          "notes": "string"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "Cleaning",
+    "method": "GET",
+    "path": "/cleaning/history",
+    "summary": "Get cleaning session history",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "roomId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "housekeeperId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "cleaningType",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Cleaning",
+    "method": "GET",
+    "path": "/cleaning/{id}",
+    "summary": "Get cleaning session by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Room Verification",
+    "method": "GET",
+    "path": "/room-verification",
+    "summary": "List room verification records",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "roomId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "inspectorId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "result",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Room Verification",
+    "method": "POST",
+    "path": "/room-verification/{roomId}/verify",
+    "summary": "Verify room readiness (approve or reject)",
+    "parameters": [
+      {
+        "name": "roomId",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "result": "approved",
+      "checklist": [
+        {
+          "item": "string",
+          "passed": true,
+          "remarks": "string"
+        }
+      ],
+      "comments": "string"
+    }
+  },
+  {
+    "tag": "Floor Walk",
+    "method": "POST",
+    "path": "/floor-walk",
+    "summary": "Create floor walk inspection",
+    "payload": {
+      "inspectionType": "routine",
+      "floor": 2,
+      "location": "2nd Floor Lobby",
+      "roomId": "6752a1b2c3d4e5f60718293a",
+      "checklist": [
+        {
+          "item": "string",
+          "passed": true,
+          "notes": "string"
+        }
+      ],
+      "observations": "string",
+      "issuesFound": [
+        "string"
+      ],
+      "attachments": [
+        {
+          "url": "/uploads/maintenance/1733470000000-uuid.jpg",
+          "filename": "ac-leak.jpg",
+          "mimeType": "image/jpeg"
+        }
+      ],
+      "overallStatus": "passed"
+    }
+  },
+  {
+    "tag": "Floor Walk",
+    "method": "GET",
+    "path": "/floor-walk",
+    "summary": "List floor walk inspections",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "floor",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "inspectionType",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "overallStatus",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "roomId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Floor Walk",
+    "method": "GET",
+    "path": "/floor-walk/{id}",
+    "summary": "Get floor walk inspection by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Tasks",
+    "method": "POST",
+    "path": "/tasks",
+    "summary": "Create task",
+    "payload": {
+      "title": "string",
+      "description": "string",
+      "category": "string",
+      "priority": "low",
+      "roomId": "6752a1b2c3d4e5f60718293a",
+      "assignedTo": "6752a1b2c3d4e5f60718293a",
+      "dueDate": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "tag": "Tasks",
+    "method": "GET",
+    "path": "/tasks",
+    "summary": "List tasks",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "sortBy",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "sortOrder",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "priority",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "assignedTo",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "roomId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Tasks",
+    "method": "GET",
+    "path": "/tasks/{id}",
+    "summary": "Get task by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Tasks",
+    "method": "PATCH",
+    "path": "/tasks/{id}",
+    "summary": "Update task",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "title": "string",
+      "description": "string",
+      "category": "string",
+      "priority": "low",
+      "roomId": "6752a1b2c3d4e5f60718293a",
+      "dueDate": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "tag": "Tasks",
+    "method": "DELETE",
+    "path": "/tasks/{id}",
+    "summary": "Delete task",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Tasks",
+    "method": "POST",
+    "path": "/tasks/{id}/assign",
+    "summary": "Assign or reassign task",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "assignedTo": "6752a1b2c3d4e5f60718293a",
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Tasks",
+    "method": "POST",
+    "path": "/tasks/{id}/start",
+    "summary": "Start assigned task",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Tasks",
+    "method": "PATCH",
+    "path": "/tasks/{id}/progress",
+    "summary": "Update task progress percentage",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "progressPercent": 0,
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Tasks",
+    "method": "POST",
+    "path": "/tasks/{id}/complete",
+    "summary": "Complete task",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "submitForVerification": true,
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Tasks",
+    "method": "POST",
+    "path": "/tasks/{id}/submit-verification",
+    "summary": "Submit completed task for verification",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Tasks",
+    "method": "POST",
+    "path": "/tasks/{id}/verify",
+    "summary": "Verify, reject, or request rework on task",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "decision": "approve",
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Tasks",
+    "method": "POST",
+    "path": "/tasks/{id}/comments",
+    "summary": "Add comment to task",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "message": "string"
+    }
+  },
+  {
+    "tag": "Maintenance",
+    "method": "POST",
+    "path": "/maintenance",
+    "summary": "Report maintenance ticket",
+    "payload": {
+      "title": "string",
+      "description": "string",
+      "category": "electrical",
+      "priority": "low",
+      "roomId": "6752a1b2c3d4e5f60718293a",
+      "location": "string",
+      "attachments": [
+        {
+          "url": "/uploads/maintenance/1733470000000-uuid.jpg",
+          "filename": "ac-leak.jpg",
+          "mimeType": "image/jpeg"
+        }
+      ]
+    }
+  },
+  {
+    "tag": "Maintenance",
+    "method": "GET",
+    "path": "/maintenance",
+    "summary": "List maintenance tickets",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "sortBy",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "sortOrder",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "priority",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "category",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "roomId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Maintenance",
+    "method": "GET",
+    "path": "/maintenance/{id}",
+    "summary": "Get maintenance ticket by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Maintenance",
+    "method": "PATCH",
+    "path": "/maintenance/{id}",
+    "summary": "Update maintenance ticket",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "title": "string",
+      "description": "string",
+      "category": "electrical",
+      "priority": "low",
+      "location": "string"
+    }
+  },
+  {
+    "tag": "Maintenance",
+    "method": "POST",
+    "path": "/maintenance/{id}/assign",
+    "summary": "Assign maintenance ticket",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "assignedTo": "6752a1b2c3d4e5f60718293a",
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Maintenance",
+    "method": "POST",
+    "path": "/maintenance/{id}/start",
+    "summary": "Start work on maintenance ticket",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Maintenance",
+    "method": "POST",
+    "path": "/maintenance/{id}/complete",
+    "summary": "Mark maintenance ticket completed",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Maintenance",
+    "method": "POST",
+    "path": "/maintenance/{id}/verify",
+    "summary": "Verify or reopen completed maintenance ticket",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "decision": "verify",
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Maintenance",
+    "method": "POST",
+    "path": "/maintenance/{id}/comments",
+    "summary": "Add comment to maintenance ticket",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "message": "string"
+    }
+  },
+  {
+    "tag": "Dining",
+    "method": "GET",
+    "path": "/dining/summary/daily",
+    "summary": "Get daily meal count summary",
+    "parameters": [
+      {
+        "name": "date",
+        "in": "query",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Dining",
+    "method": "GET",
+    "path": "/dining/summary/monthly",
+    "summary": "Get monthly meal aggregation summary",
+    "parameters": [
+      {
+        "name": "year",
+        "in": "query",
+        "required": true,
+        "type": "integer"
+      },
+      {
+        "name": "month",
+        "in": "query",
+        "required": true,
+        "type": "integer"
+      }
+    ]
+  },
+  {
+    "tag": "Dining",
+    "method": "POST",
+    "path": "/dining",
+    "summary": "Record meal guest count",
+    "payload": {
+      "serviceDate": "2026-12-06",
+      "mealType": "breakfast",
+      "guestCount": 45,
+      "roomGuestsCount": 35,
+      "walkInCount": 10,
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Dining",
+    "method": "GET",
+    "path": "/dining",
+    "summary": "List dining records",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "mealType",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "date",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Dining",
+    "method": "GET",
+    "path": "/dining/{id}",
+    "summary": "Get dining record by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Dining",
+    "method": "PATCH",
+    "path": "/dining/{id}",
+    "summary": "Update dining record",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "guestCount": 0,
+      "roomGuestsCount": 0,
+      "walkInCount": 0,
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Dining",
+    "method": "DELETE",
+    "path": "/dining/{id}",
+    "summary": "Delete dining record",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Laundry",
+    "method": "POST",
+    "path": "/laundry",
+    "summary": "Create laundry batch",
+    "payload": {
+      "itemType": "bedsheet",
+      "totalQuantity": 50,
+      "roomId": "6752a1b2c3d4e5f60718293a",
+      "assignedTo": "6752a1b2c3d4e5f60718293a",
+      "vendorName": "string",
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Laundry",
+    "method": "GET",
+    "path": "/laundry",
+    "summary": "List laundry batches",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "itemType",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "assignedTo",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "roomId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Laundry",
+    "method": "GET",
+    "path": "/laundry/{id}",
+    "summary": "Get laundry batch by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Laundry",
+    "method": "PATCH",
+    "path": "/laundry/{id}",
+    "summary": "Update laundry batch assignment/vendor/notes",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "assignedTo": "6752a1b2c3d4e5f60718293a",
+      "vendorName": "string",
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Laundry",
+    "method": "DELETE",
+    "path": "/laundry/{id}",
+    "summary": "Delete laundry batch",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Laundry",
+    "method": "POST",
+    "path": "/laundry/{id}/send",
+    "summary": "Mark laundry batch sent to vendor/wash",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "sentQuantity": 0,
+      "vendorName": "string",
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Laundry",
+    "method": "POST",
+    "path": "/laundry/{id}/return",
+    "summary": "Record full or partial laundry return",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "returnedQuantity": 0,
+      "damagedQuantity": 0,
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Laundry",
+    "method": "POST",
+    "path": "/laundry/{id}/mark-fresh",
+    "summary": "Mark returned laundry batch as fresh",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "note": "string"
+    }
+  },
+  {
+    "tag": "Supplies",
+    "method": "POST",
+    "path": "/supplies/usage",
+    "summary": "Log daily supply usage",
+    "payload": {
+      "supplyItemId": "6752a1b2c3d4e5f60718293a",
+      "quantityUsed": 5,
+      "usageDate": "2026-01-01T00:00:00.000Z",
+      "roomId": "6752a1b2c3d4e5f60718293a",
+      "usedBy": "6752a1b2c3d4e5f60718293a",
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Supplies",
+    "method": "GET",
+    "path": "/supplies/usage",
+    "summary": "List supply usage logs",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "supplyItemId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "usedBy",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "roomId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "date",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Supplies",
+    "method": "GET",
+    "path": "/supplies/usage/report",
+    "summary": "Get aggregated supply consumption report",
+    "parameters": [
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Supplies",
+    "method": "POST",
+    "path": "/supplies",
+    "summary": "Create daily supply item",
+    "payload": {
+      "name": "string",
+      "sku": "string",
+      "category": "string",
+      "unit": "pcs",
+      "currentStock": 0,
+      "minimumLevel": 0
+    }
+  },
+  {
+    "tag": "Supplies",
+    "method": "GET",
+    "path": "/supplies",
+    "summary": "List daily supply items",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "category",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "lowStock",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Supplies",
+    "method": "GET",
+    "path": "/supplies/{id}",
+    "summary": "Get supply item by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Supplies",
+    "method": "PATCH",
+    "path": "/supplies/{id}",
+    "summary": "Update supply item",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "name": "string",
+      "category": "string",
+      "unit": "pcs",
+      "currentStock": 0,
+      "minimumLevel": 0,
+      "isActive": true
+    }
+  },
+  {
+    "tag": "Supplies",
+    "method": "DELETE",
+    "path": "/supplies/{id}",
+    "summary": "Delete supply item",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Central Stock",
+    "method": "GET",
+    "path": "/stock/alerts",
+    "summary": "Get low-stock alerts"
+  },
+  {
+    "tag": "Central Stock",
+    "method": "GET",
+    "path": "/stock/transactions",
+    "summary": "List central stock movement ledger",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "stockItemId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "transactionType",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Central Stock",
+    "method": "POST",
+    "path": "/stock",
+    "summary": "Create central stock item",
+    "payload": {
+      "name": "string",
+      "sku": "string",
+      "category": "string",
+      "unit": "pcs",
+      "availableQuantity": 0,
+      "minimumStockLevel": 0
+    }
+  },
+  {
+    "tag": "Central Stock",
+    "method": "GET",
+    "path": "/stock",
+    "summary": "List central stock items",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "search",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "category",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "lowStock",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Central Stock",
+    "method": "GET",
+    "path": "/stock/{id}",
+    "summary": "Get central stock item by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Central Stock",
+    "method": "PATCH",
+    "path": "/stock/{id}",
+    "summary": "Update central stock item metadata",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "name": "string",
+      "category": "string",
+      "unit": "pcs",
+      "minimumStockLevel": 0,
+      "isActive": true
+    }
+  },
+  {
+    "tag": "Central Stock",
+    "method": "POST",
+    "path": "/stock/{id}/receipt",
+    "summary": "Record incoming stock receipt",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "quantity": 0,
+      "reason": "string"
+    }
+  },
+  {
+    "tag": "Central Stock",
+    "method": "POST",
+    "path": "/stock/{id}/adjust",
+    "summary": "Adjust central stock balance",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "adjustmentType": "adjustment_in",
+      "quantity": 0,
+      "reason": "string"
+    }
+  },
+  {
+    "tag": "Stock Requests",
+    "method": "GET",
+    "path": "/stock/my-stock",
+    "summary": "View employee personal issued stock",
+    "parameters": [
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Stock Requests",
+    "method": "POST",
+    "path": "/stock/requests",
+    "summary": "Submit stock request",
+    "payload": {
+      "items": [
+        {
+          "stockItemId": "6752a1b2c3d4e5f60718293a",
+          "requestedQuantity": 0
+        }
+      ],
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Stock Requests",
+    "method": "GET",
+    "path": "/stock/requests",
+    "summary": "List stock requests",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "requestedBy",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Stock Requests",
+    "method": "GET",
+    "path": "/stock/requests/{id}",
+    "summary": "Get stock request by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Stock Requests",
+    "method": "POST",
+    "path": "/stock/requests/{id}/approve",
+    "summary": "Approve stock request",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "reviewNotes": "string",
+      "approvedItems": [
+        {
+          "stockItemId": "6752a1b2c3d4e5f60718293a",
+          "approvedQuantity": 0
+        }
+      ]
+    }
+  },
+  {
+    "tag": "Stock Requests",
+    "method": "POST",
+    "path": "/stock/requests/{id}/reject",
+    "summary": "Reject stock request",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "reviewNotes": "string"
+    }
+  },
+  {
+    "tag": "Stock Requests",
+    "method": "POST",
+    "path": "/stock/requests/{id}/issue",
+    "summary": "Atomically issue approved stock to employee",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ],
+    "payload": {
+      "items": [
+        {
+          "stockItemId": "6752a1b2c3d4e5f60718293a",
+          "issueQuantity": 0
+        }
+      ],
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Dashboard",
+    "method": "GET",
+    "path": "/dashboard",
+    "summary": "Role-aware dashboard for authenticated user"
+  },
+  {
+    "tag": "Dashboard",
+    "method": "GET",
+    "path": "/dashboard/owner",
+    "summary": "Owner dashboard metrics"
+  },
+  {
+    "tag": "Dashboard",
+    "method": "GET",
+    "path": "/dashboard/supervisor",
+    "summary": "Supervisor dashboard metrics"
+  },
+  {
+    "tag": "Dashboard",
+    "method": "GET",
+    "path": "/dashboard/fo",
+    "summary": "Front Office dashboard metrics"
+  },
+  {
+    "tag": "Dashboard",
+    "method": "GET",
+    "path": "/dashboard/hk",
+    "summary": "Housekeeping dashboard metrics"
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/rooms",
+    "summary": "Room status operational report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/cleaning",
+    "summary": "Cleaning performance report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/tasks",
+    "summary": "Task performance report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/maintenance",
+    "summary": "Maintenance tickets report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/laundry",
+    "summary": "Laundry batch report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/supplies",
+    "summary": "Daily supplies usage report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/stock",
+    "summary": "Central stock inventory report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/stock-issuance",
+    "summary": "Stock issuance report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Reports",
+    "method": "GET",
+    "path": "/reports/dining",
+    "summary": "Dining and meals report",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "employeeId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Audit Logs",
+    "method": "GET",
+    "path": "/audit-logs",
+    "summary": "List immutable audit logs",
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "type": "integer"
+      },
+      {
+        "name": "module",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "action",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "actorId",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "fromDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      },
+      {
+        "name": "toDate",
+        "in": "query",
+        "required": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "tag": "Audit Logs",
+    "method": "GET",
+    "path": "/audit-logs/{id}",
+    "summary": "Get audit log entry by ID",
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "type": "string"
+      }
+    ]
+  }
+]
