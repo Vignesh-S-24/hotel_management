@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import CommonEmptyState from './CommonEmptyState'
+import CommonPagination from './CommonPagination'
 import { Skeleton } from './CommonLoader'
 
 export default function CommonTable({
@@ -12,6 +13,7 @@ export default function CommonTable({
   loading = false,
   emptyState,
   caption,
+  pagination,
 }) {
   const cell = (col, row) => (col.render ? col.render(row) : row[col.key] ?? '—')
 
@@ -156,6 +158,7 @@ export default function CommonTable({
           </li>
         ))}
       </ul>
+      {pagination && <CommonPagination {...pagination} />}
     </div>
   )
 }

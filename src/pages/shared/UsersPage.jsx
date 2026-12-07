@@ -7,14 +7,11 @@ import {
   Phone,
   Trash2,
   Eye,
-  BedDouble,
-  CheckSquare,
   LayoutGrid,
   Table as TableIcon,
   Pencil,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { useData } from '../../context/DataContext'
 import {
   useUsers,
   useCreateUser,
@@ -35,6 +32,7 @@ import CommonTable from '../../components/common/CommonTable'
 import CommonPagination from '../../components/common/CommonPagination'
 import { Skeleton } from '../../components/common/CommonLoader'
 import AddEmployeeModal from './users/AddEmployeeModal'
+import UserDetails from './users/UserDetails'
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth()
@@ -43,6 +41,7 @@ export default function UsersPage() {
   const [pageSize, setPageSize] = useState(10)
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingUser, setEditingUser] = useState(null)
+  const [deletingUser, setDeletingUser] = useState(null)
   const [selectedStaffForDetail, setSelectedStaffForDetail] = useState(null)
   const [filterRole, setFilterRole] = useState('all')
 
@@ -64,8 +63,6 @@ export default function UsersPage() {
   const assignRoleMutation = useAssignUserRole()
   const updateAvailabilityMutation = useUpdateUserAvailability()
   const deleteUserMutation = useDeleteUser()
-
-  const { rooms = [], tasks = [] } = useData()
 
   const roleBadgeVariant = {
     [ROLES.OWNER]: 'default',
@@ -117,17 +114,21 @@ export default function UsersPage() {
     }
   }
 
-  const handleDelete = async (id, userName) => {
+  const handleDelete = (id, userName) => {
     if (id === (currentUser?._id || currentUser?.id)) {
       toast.error('You cannot delete your own account.')
       return
     }
-    if (window.confirm(`Are you sure you want to remove ${userName}?`)) {
-      try {
-        await deleteUserMutation.mutateAsync(id)
-      } catch {
-        /* error toast handled globally by axiosInstance */
-      }
+    setDeletingUser({ id, name: userName })
+  }
+
+  const confirmDelete = async () => {
+    if (!deletingUser) return
+    try {
+      await deleteUserMutation.mutateAsync(deletingUser.id)
+      setDeletingUser(null)
+    } catch {
+      /* error toast handled globally by axiosInstance */
     }
   }
 
@@ -218,7 +219,7 @@ export default function UsersPage() {
 
       {/* User Table or Grid View */}
       {viewMode === 'table' ? (
-        <div className="rounded-xl border border-border bg-card overflow-hidden">
+        <div className="rounded-xl border border-border bg-card overflow-hidden flex flex-col">
           <CommonTable
             loading={isLoading}
             rows={filteredUsers}
@@ -348,6 +349,16 @@ export default function UsersPage() {
                 ),
               },
             ]}
+            pagination={{
+              page,
+              pageSize,
+              total: totalUsers,
+              onPageChange: setPage,
+              onPageSizeChange: (size) => {
+                setPageSize(size)
+                setPage(1)
+              },
+            }}
           />
         </div>
       ) : isLoading ? (
@@ -492,22 +503,49 @@ export default function UsersPage() {
         </div>
       )}
 
-      <CommonPagination
-        page={page}
-        pageSize={pageSize}
-        total={totalUsers}
-        onPageChange={setPage}
-        onPageSizeChange={(size) => {
-          setPageSize(size)
-          setPage(1)
-        }}
-      />
+      {viewMode === 'grid' && (
+        <CommonPagination
+          page={page}
+          pageSize={pageSize}
+          total={totalUsers}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size)
+            setPage(1)
+          }}
+        />
+      )}
 
       <AddEmployeeModal
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
         onAddUser={handleAddUser}
       />
+
+      <CommonModal
+        open={Boolean(deletingUser)}
+        onClose={() => setDeletingUser(null)}
+        title="Delete Employee"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-text-secondary">
+            Are you sure you want to remove <strong className="text-foreground">{deletingUser?.name}</strong>? This action cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <CommonButton type="button" variant="secondary" onClick={() => setDeletingUser(null)}>
+              Cancel
+            </CommonButton>
+            <CommonButton
+              type="button"
+              variant="danger"
+              loading={deleteUserMutation.isPending}
+              onClick={confirmDelete}
+            >
+              Delete
+            </CommonButton>
+          </div>
+        </div>
+      </CommonModal>
 
       <CommonModal
         open={Boolean(editingUser)}
@@ -546,142 +584,10 @@ export default function UsersPage() {
         )}
       </CommonModal>
 
-      {/* Staff Detail & Work History Drawer (APK: StaffDetailScreen) */}
-      {selectedStaffForDetail && (
-        <CommonDrawer
-          open={Boolean(selectedStaffForDetail)}
-          onClose={() => setSelectedStaffForDetail(null)}
-          title={`Staff Profile: ${selectedStaffForDetail.name}`}
-          description={`${selectedStaffForDetail.employeeId} · ${ROLE_LABELS[selectedStaffForDetail.role] || selectedStaffForDetail.role}`}
-          width="sm:max-w-lg"
-          footer={
-            <CommonButton
-              variant="secondary"
-              onClick={() => setSelectedStaffForDetail(null)}
-            >
-              Close
-            </CommonButton>
-          }
-        >
-          <div className="space-y-4 text-xs">
-            {/* Header Identity Card */}
-            <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-surface-muted">
-              <img
-                src={selectedStaffForDetail.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
-                alt={selectedStaffForDetail.name}
-                className="w-12 h-12 rounded-full object-cover border border-border"
-              />
-              <div className="space-y-0.5">
-                <h3 className="font-bold text-sm text-text-primary">{selectedStaffForDetail.name}</h3>
-                <span className="text-[11px] text-text-secondary block">
-                  {selectedStaffForDetail.email} · {selectedStaffForDetail.phone || 'No phone'}
-                </span>
-                <span className="text-[10px] font-semibold text-primary uppercase">
-                  {selectedStaffForDetail.department || 'Operations'} · Shift: {selectedStaffForDetail.shift || 'Morning'}
-                </span>
-              </div>
-            </div>
-
-            {/* Performance Summary Metrics */}
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
-                <span className="text-[10px] text-text-secondary block">Assigned Rooms</span>
-                <span className="text-base font-black text-text-primary mt-0.5 block">
-                  {rooms.filter((r) => r.assignedHkId === selectedStaffForDetail.staffId || r.assignedHkId === selectedStaffForDetail.id).length}
-                </span>
-              </div>
-              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
-                <span className="text-[10px] text-text-secondary block">Completed Daily Tasks</span>
-                <span className="text-base font-black text-emerald-600 mt-0.5 block">
-                  {tasks.filter((t) => (t.assignedToId === selectedStaffForDetail.staffId || t.assignedToId === selectedStaffForDetail.id) && t.status === 'VERIFIED').length}
-                </span>
-              </div>
-              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
-                <span className="text-[10px] text-text-secondary block">Pending Work Tasks</span>
-                <span className="text-base font-black text-amber-600 mt-0.5 block">
-                  {tasks.filter((t) => (t.assignedToId === selectedStaffForDetail.staffId || t.assignedToId === selectedStaffForDetail.id) && t.status !== 'VERIFIED').length}
-                </span>
-              </div>
-            </div>
-
-            {/* Assigned Rooms List & Cleaning History */}
-            <div>
-              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <BedDouble className="w-3.5 h-3.5 text-primary" />
-                Assigned Rooms
-              </h4>
-              {(() => {
-                const staffRooms = rooms.filter(
-                  (r) => r.assignedHkId === selectedStaffForDetail.staffId || r.assignedHkId === selectedStaffForDetail.id
-                )
-                if (staffRooms.length === 0) {
-                  return (
-                    <div className="p-3 rounded-lg border border-border bg-surface-muted text-xs text-text-secondary">
-                      No rooms currently allocated to this staff member.
-                    </div>
-                  )
-                }
-                return (
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                    {staffRooms.map((r) => (
-                      <div
-                        key={r.id}
-                        className="p-2 rounded-lg border border-border bg-surface flex items-center justify-between text-xs"
-                      >
-                        <div>
-                          <strong className="text-text-primary">Room {r.number}</strong>
-                          <span className="text-[11px] text-text-secondary block">{r.type} · Floor {r.floor}</span>
-                        </div>
-                        <CommonBadge tone={r.status === 'READY' ? 'success' : 'warning'}>
-                          {r.status}
-                        </CommonBadge>
-                      </div>
-                    ))}
-                  </div>
-                )
-              })()}
-            </div>
-
-            {/* Assigned Daily Operation Tasks */}
-            <div>
-              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <CheckSquare className="w-3.5 h-3.5 text-primary" />
-                Staff Task History
-              </h4>
-              {(() => {
-                const staffTasks = tasks.filter(
-                  (t) => t.assignedToId === selectedStaffForDetail.staffId || t.assignedToId === selectedStaffForDetail.id
-                )
-                if (staffTasks.length === 0) {
-                  return (
-                    <div className="p-3 rounded-lg border border-border bg-surface-muted text-xs text-text-secondary">
-                      No daily operational tasks assigned to this employee.
-                    </div>
-                  )
-                }
-                return (
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                    {staffTasks.map((t) => (
-                      <div
-                        key={t.id}
-                        className="p-2 rounded-lg border border-border bg-surface flex items-center justify-between text-xs"
-                      >
-                        <div>
-                          <strong className="text-text-primary">{t.title}</strong>
-                          <span className="text-[11px] text-text-secondary block">Due: {t.dueTime || '14:00'} · {t.category}</span>
-                        </div>
-                        <CommonBadge tone={t.status === 'VERIFIED' ? 'success' : 'neutral'}>
-                          {t.status}
-                        </CommonBadge>
-                      </div>
-                    ))}
-                  </div>
-                )
-              })()}
-            </div>
-          </div>
-        </CommonDrawer>
-      )}
+      <UserDetails
+        user={selectedStaffForDetail}
+        onClose={() => setSelectedStaffForDetail(null)}
+      />
     </div>
   )
 }
