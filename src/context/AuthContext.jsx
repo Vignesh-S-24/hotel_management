@@ -46,7 +46,7 @@ export function AuthProvider({ children }) {
         const res = await loginMutate({ identifier: identifier.trim(), password })
         const payload = res?.data || res
         let loggedInUser = payload?.user
-        if (!loggedInUser && sessionStorage.getItem('accessToken')) {
+        if (!loggedInUser && localStorage.getItem('accessToken')) {
           const prof = await refetchProfile()
           loggedInUser = prof?.data?.data?.user || prof?.data?.data || prof?.data?.user
         }
@@ -71,7 +71,7 @@ export function AuthProvider({ children }) {
   )
 
   const logout = useCallback(async () => {
-    const refreshToken = sessionStorage.getItem('refreshToken')
+    const refreshToken = localStorage.getItem('refreshToken')
     try {
       if (refreshToken) {
         await logoutMutate({ refreshToken })

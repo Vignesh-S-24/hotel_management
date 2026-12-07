@@ -21,6 +21,7 @@ export default function AddRoomModal({
   onSubmitRoom,
   roomTypes = [],
   getFloorLabel,
+  loading = false,
 }) {
   const {
     register,
@@ -49,9 +50,9 @@ export default function AddRoomModal({
     }
   }, [open, roomTypes, reset])
 
-  const handleFormSubmit = (data) => {
-    onSubmitRoom(data)
-    onClose()
+  const handleFormSubmit = async (data) => {
+    const ok = await onSubmitRoom(data)
+    if (ok !== false) onClose()
   }
 
   return (
@@ -102,7 +103,7 @@ export default function AddRoomModal({
                 value={field.value}
                 onChange={(e) => field.onChange(e.target.value)}
                 error={errors.type?.message}
-                options={roomTypes.map((type) => ({ value: type, label: type }))}
+                options={(roomTypes.length ? roomTypes : ['standard', 'deluxe', 'suite']).map((type) => ({ value: type, label: type }))}
               />
             )}
           />
@@ -132,7 +133,7 @@ export default function AddRoomModal({
           <CommonButton variant="secondary" onClick={onClose}>
             Cancel
           </CommonButton>
-          <CommonButton type="submit" variant="primary">
+          <CommonButton type="submit" variant="primary" loading={loading}>
             Add room
           </CommonButton>
         </div>

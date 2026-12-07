@@ -28,7 +28,7 @@ export const useProfile = (options = {}) => {
   return useQuery({
     queryKey: ['authProfile'],
     queryFn: getProfile,
-    enabled: Boolean(sessionStorage.getItem('accessToken')),
+    enabled: Boolean(localStorage.getItem('accessToken')),
     ...options,
   })
 }
@@ -42,8 +42,8 @@ export const useLogin = () => {
     onSuccess: (res) => {
       const accessToken = res?.data?.accessToken || res?.accessToken
       const refreshToken = res?.data?.refreshToken || res?.refreshToken
-      if (accessToken) sessionStorage.setItem('accessToken', accessToken)
-      if (refreshToken) sessionStorage.setItem('refreshToken', refreshToken)
+      if (accessToken) localStorage.setItem('accessToken', accessToken)
+      if (refreshToken) localStorage.setItem('refreshToken', refreshToken)
       queryClient.invalidateQueries({ queryKey: ['authProfile'] })
     },
   })
@@ -56,8 +56,8 @@ export const useLogout = () => {
   return useMutation({
     mutationFn: logoutUser,
     onSettled: () => {
-      sessionStorage.removeItem('accessToken')
-      sessionStorage.removeItem('refreshToken')
+      localStorage.removeItem('accessToken')
+      localStorage.removeItem('refreshToken')
       queryClient.removeQueries({ queryKey: ['authProfile'] })
     },
   })
@@ -71,7 +71,7 @@ export const useSwitchRole = () => {
     mutationFn: switchUserRole,
     onSuccess: (res) => {
       const accessToken = res?.data?.accessToken || res?.accessToken
-      if (accessToken) sessionStorage.setItem('accessToken', accessToken)
+      if (accessToken) localStorage.setItem('accessToken', accessToken)
       queryClient.invalidateQueries({ queryKey: ['authProfile'] })
     },
   })

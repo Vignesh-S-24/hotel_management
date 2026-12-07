@@ -1,328 +1,659 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  ShieldCheck,
-  CheckCircle,
-  XCircle,
-  Clock,
-  Eye,
-  AlertOctagon,
-  BedDouble,
-  UserCheck,
+  ArrowRight,
   ArrowRightLeft,
-  FileText,
+  BedDouble,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  History,
   Plus,
+  Search,
+  ShieldCheck,
+  User,
+  XCircle,
 } from 'lucide-react'
+import { toast } from 'react-toastify'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
+import { useRooms } from '../../hooks/rooms/useRoomsHooks'
+import { useRoomVerifications, useVerifyRoom } from '../../hooks/roomVerification/useRoomVerificationHooks'
+import { useDebounce } from '../../hooks/useDebounce'
 import { ROOM_STATUS } from '../../utils/constants'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonTable from '../../components/common/CommonTable'
-import { toast } from 'react-toastify'
+import CommonDrawer from '../../components/common/CommonDrawer'
+import { Skeleton } from '../../components/common/CommonLoader'
 import ShiftHandoverModal from './modals/ShiftHandoverModal'
-import RejectRoomModal from './modals/RejectRoomModal'
+import VerifyRoomDrawer from './modals/VerifyRoomDrawer'
+import {
+  INSPECTION_ITEMS,
+  ROOM_STATUS_TONES,
+  formatDateTime,
+  isToday,
+  normalizeRoom,
+  readList,
+  readMeta,
+  resultMeta,
+  roomStatusLabel,
+  timeAgo,
+} from './verificationUtils'
+
+const DEFAULT_PAGE_SIZE = 10
+
+const ROOM_FILTERS = [
+  { value: '', label: 'All' },
+  { value: ROOM_STATUS.INSPECTION_PENDING, label: 'Inspection pending' },
+  { value: ROOM_STATUS.RE_CLEANING_REQUIRED, label: 'Re-cleaning' },
+  { value: ROOM_STATUS.CLEANING_ASSIGNED, label: 'Cleaning assigned' },
+  { value: ROOM_STATUS.CLEANING_IN_PROGRESS, label: 'Cleaning' },
+  { value: ROOM_STATUS.READY, label: 'Ready' },
+]
+
+const RESULT_FILTERS = [
+  { value: '', label: 'All' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'rejected', label: 'Rejected' },
+]
+
 export default function RoomVerificationPage() {
   const { user } = useAuth()
-  const { rooms, verifyRoomCleaning, shiftHandovers = [], recordShiftHandover } = useData()
-const [activeTab, setActiveTab] = useState('verification') // 'verification' | 'handover'
-  const [selectedRoom, setSelectedRoom] = useState(null)
-  const [rejectModalOpen, setRejectModalOpen] = useState(false)
+  const { shiftHandovers = [], recordShiftHandover } = useData()
+  const [activeTab, setActiveTab] = useState('verify')
 
-  // Shift handover modal state
+  // ---------- Queries ----------
+  // Inspection queue: GET /rooms?status=inspection_pending
+  const { data: pendingRes, isLoading: pendingLoading } = useRooms({
+    status: ROOM_STATUS.INSPECTION_PENDING,
+    limit: 100,
+    sortBy: 'lastCleanedAt',
+    sortOrder: 'asc',
+  })
+  const pendingRooms = useMemo(() => readList(pendingRes).map(normalizeRoom), [pendingRes])
+  const pendingTotal = readMeta(pendingRes)?.total ?? pendingRooms.length
+
+  // Ready count for the stats strip: GET /rooms?status=ready&limit=1 → meta.total
+  const { data: readyRes } = useRooms({ status: ROOM_STATUS.READY, limit: 1 })
+  const readyTotal = readMeta(readyRes)?.total ?? readList(readyRes).length
+
+  // Today's results: GET /room-verification?limit=100
+  const { data: recentRes } = useRoomVerifications({ limit: 100 })
+  const today = readList(recentRes).filter((v) => isToday(v.verifiedAt || v.createdAt))
+  const approvedToday = today.filter((v) => v.result === 'approved').length
+  const rejectedToday = today.filter((v) => v.result === 'rejected').length
+
+  // ---------- Verify ----------
+  const verifyMutation = useVerifyRoom()
+  const [inspectRoom, setInspectRoom] = useState(null)
+  const [quickApprovingId, setQuickApprovingId] = useState(null)
+
+  const sendVerification = async (room, payload) => {
+    await verifyMutation.mutateAsync({ roomId: room.id, data: payload })
+  }
+
+  const handleQuickApprove = async (room) => {
+    setQuickApprovingId(room.id)
+    try {
+      await sendVerification(room, {
+        result: 'approved',
+        checklist: INSPECTION_ITEMS.map((item) => ({ item, passed: true })),
+      })
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    } finally {
+      setQuickApprovingId(null)
+    }
+  }
+
+  const handleInspectSubmit = async (payload) => {
+    try {
+      await sendVerification(inspectRoom, payload)
+      if (payload.result === 'rejected') toast.warning(`Room ${inspectRoom.number} sent back for re-cleaning`)
+      setInspectRoom(null)
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
+  }
+
+  // ---------- Handover (local only: the API has no handover endpoint) ----------
   const [showHandoverModal, setShowHandoverModal] = useState(false)
-
   const handleCreateHandover = (data) => {
     recordShiftHandover({
-      outgoingStaff: user?.name || 'Priya Sharma (FO)',
+      outgoingStaff: user?.name || 'Front Office',
       incomingStaff: data.incomingStaff,
       shift: data.shiftType,
       pendingCheckouts: String(data.pendingCheckouts),
       openComplaints: String(data.openComplaints),
       handoverNotes: data.handoverNotes,
     })
-    toast.success('Front Desk Handover Logged')
+    toast.success('Shift handover saved')
   }
 
-  // Rooms waiting for FO inspection (Section 6 & 19)
-  const pendingInspectionRooms = (rooms || []).filter(
-    (r) => r.status === ROOM_STATUS.INSPECTION_PENDING
-  )
-
-  const handleApprove = (room) => {
-    verifyRoomCleaning(room.id, true, `Approved by FO ${user?.name || 'Ananya'}. Room ready for check-in.`)
-    toast.success('Room Verified READY')
-  }
-
-  const handleOpenReject = (room) => {
-    setSelectedRoom(room)
-    setRejectModalOpen(true)
-  }
-
-  const handleConfirmReject = (data) => {
-    if (!selectedRoom) return
-    verifyRoomCleaning(selectedRoom.id, false, data.rejectionReason)
-    toast.warning('Reclean Requested')
-  }
+  const tabs = [
+    { key: 'verify', label: 'Verify rooms', icon: ShieldCheck, count: pendingTotal },
+    { key: 'history', label: 'History', icon: History },
+    { key: 'handover', label: 'Shift handover', icon: ArrowRightLeft, count: shiftHandovers.length },
+  ]
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-text-primary tracking-tight flex items-center gap-2">
-            Front Office Room Verification & Shift Handover
-          </h1>
+          <h1 className="text-xl font-bold text-text-primary sm:text-2xl">Room Verification</h1>
+          <p className="text-sm text-text-secondary">
+            Inspect cleaned rooms, approve them for guests or send them back, and hand over your shift.
+          </p>
         </div>
-
         {activeTab === 'handover' && (
-          <CommonButton
-            onClick={() => setShowHandoverModal(true)}
-            icon={Plus}
-            size="md"
-          >
-            Log Shift Handover
+          <CommonButton icon={Plus} onClick={() => setShowHandoverModal(true)}>
+            New handover
           </CommonButton>
         )}
       </div>
 
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <Stat icon={ClipboardCheck} tone="violet" label="Waiting for inspection" value={pendingTotal} />
+        <Stat icon={CheckCircle2} tone="success" label="Approved today" value={approvedToday} />
+        <Stat icon={XCircle} tone="error" label="Sent back today" value={rejectedToday} />
+        <Stat icon={BedDouble} tone="primary" label="Rooms ready" value={readyTotal} />
+      </div>
+
       {/* Tabs */}
-      <div className="flex items-center gap-3 border-b border-border pb-2">
-        <button
-          onClick={() => setActiveTab('verification')}
-          className={`flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === 'verification'
-              ? 'bg-primary text-white'
-              : 'bg-surface text-text-secondary hover:bg-surface-muted'
-          }`}
-        >
-          <BedDouble className="w-4 h-4" />
-          Room Verifications ({pendingInspectionRooms.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('handover')}
-          className={`flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg transition-colors ${
-            activeTab === 'handover'
-              ? 'bg-primary text-white'
-              : 'bg-surface text-text-secondary hover:bg-surface-muted'
-          }`}
-        >
-          <ArrowRightLeft className="w-4 h-4" />
-          Shift Handovers ({shiftHandovers.length})
-        </button>
+      <div className="flex gap-1 overflow-x-auto border-b border-border no-scrollbar" role="tablist">
+        {tabs.map(({ key, label, icon: Icon, count }) => {
+          const active = activeTab === key
+          return (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(key)}
+              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+                active ? 'border-primary text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden />
+              {label}
+              {typeof count === 'number' && (
+                <span
+                  className={`rounded-full px-1.5 py-px text-[11px] font-semibold ${
+                    active ? 'bg-primary text-white' : 'bg-surface-muted text-text-secondary'
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          )
+        })}
       </div>
 
-      {activeTab === 'verification' ? (
-        <>
-          {/* Verification Queue (INSPECTION_PENDING) */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold text-text-primary uppercase tracking-wider">
-            Verification Queue ({pendingInspectionRooms.length} Pending Approval)
-          </h2>
-          <CommonBadge tone={pendingInspectionRooms.length > 0 ? 'warning' : 'success'}>
-            {pendingInspectionRooms.length > 0 ? 'Action Required' : 'All Rooms Verified'}
-          </CommonBadge>
-        </div>
-
-        {pendingInspectionRooms.length === 0 ? (
-          <div className="bg-surface rounded-lg border border-dashed border-border p-8 text-center text-xs text-text-secondary">
-            No rooms currently pending FO physical inspection. All completed rooms are verified and ready.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {pendingInspectionRooms.map((room) => (
-              <div
-                key={room.id}
-                className="bg-surface rounded-xl border border-primary/30 shadow-md p-4 space-y-3 relative overflow-hidden"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="text-xs uppercase font-bold text-primary">Inspection Pending</span>
-                    <h3 className="text-lg font-black text-text-primary">
-                      Room {room.number} · {room.type}
-                    </h3>
-                    <p className="text-xs text-text-secondary">
-                      Cleaned by: <strong className="text-text-primary">{room.assignedHkName || 'Murugan Velu'}</strong>
-                    </p>
-                  </div>
-                  <CommonBadge tone="violet" dot>Level 2 Verification</CommonBadge>
-                </div>
-
-                {/* Proof Photos */}
-                <div>
-                  <span className="text-[11px] font-semibold text-text-secondary block mb-1">
-                    Housekeeper Photo Proof:
-                  </span>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {(room.cleaningPhotos && room.cleaningPhotos.length > 0
-                      ? room.cleaningPhotos
-                      : ['https://images.unsplash.com/photo-1590490360182-c33d57733427?w=500']
-                    ).map((p, idx) => (
-                      <img
-                        key={idx}
-                        src={p}
-                        alt="Cleaning proof"
-                        className="w-16 h-16 object-cover rounded-lg border border-border"
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {room.cleaningRemarks && (
-                  <p className="text-xs text-text-secondary bg-surface-muted p-2 rounded italic">
-                    "{room.cleaningRemarks}"
-                  </p>
-                )}
-
-                {/* Approval & Rejection Actions (Section 19: FO Responsibility) */}
-                <div className="flex items-center gap-2 pt-2 border-t border-border">
-                  <CommonButton
-                    onClick={() => handleApprove(room)}
-                    variant="success"
-                    size="sm"
-                    icon={CheckCircle}
-                    className="flex-1"
-                  >
-                    Approve Room (READY)
-                  </CommonButton>
-
-                  <CommonButton
-                    onClick={() => handleOpenReject(room)}
-                    variant="danger"
-                    size="sm"
-                    icon={XCircle}
-                    className="flex-1"
-                  >
-                    Reject (Reclean)
-                  </CommonButton>
-                </div>
+      {activeTab === 'verify' && (
+        <div className="space-y-6">
+          {/* Queue: hidden when no room is waiting */}
+          {(pendingLoading || pendingRooms.length > 0) && (
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-text-primary">Waiting for inspection</h2>
+                <span className="text-xs text-text-secondary">Oldest first</span>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
 
-      {/* Reclean & Other Room Status Board with CommonTable */}
-      <div className="mt-6">
-        <CommonTable
-          columns={[
-            {
-              key: 'number',
-              header: 'Room',
-              primary: true,
-              render: (r) => <span className="font-bold text-text-primary">Room {r.number}</span>,
-            },
-            {
-              key: 'type',
-              header: 'Type & Floor',
-              render: (r) => `${r.type} · Floor ${r.floor}`,
-            },
-            {
-              key: 'status',
-              header: 'Current Status',
-              render: (r) => (
-                <CommonBadge
-                  tone={
-                    r.status === ROOM_STATUS.READY || r.status === ROOM_STATUS.AVAILABLE
-                      ? 'success'
-                      : r.status === ROOM_STATUS.RE_CLEANING_REQUIRED
-                      ? 'error'
-                      : r.status === ROOM_STATUS.INSPECTION_PENDING
-                      ? 'violet'
-                      : 'neutral'
-                  }
-                >
-                  {r.status.toUpperCase()}
-                </CommonBadge>
-              ),
-            },
-            {
-              key: 'assignedHkName',
-              header: 'Assigned HK',
-              render: (r) => r.assignedHkName || '—',
-            },
-            {
-              key: 'verificationRemarks',
-              header: 'Verification Notes',
-              render: (r) => <span className="italic">{r.verificationRemarks || '—'}</span>,
-            },
-          ]}
-          rows={rooms || []}
-        />
-      </div>
-      </>
-      ) : (
-        /* Front Desk Shift Handover History Tab (Section 19 / APK Feature) */
-        <div className="space-y-4">
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <h2 className="text-sm font-bold text-text-primary flex items-center gap-2 mb-1">
-              <ArrowRightLeft className="w-4 h-4 text-primary" />
-              Front Desk Shift Turnover Logs
-            </h2>
-            <p className="text-xs text-text-secondary">
-              Seamless communication across reception shifts for Thai Residency. View pending guest arrivals, delayed checkouts, and customer requests.
-            </p>
-          </div>
-
-          {shiftHandovers.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-xs text-text-secondary">
-              No shift handover entries logged yet. Click &quot;Log Shift Handover&quot; to submit turnover notes.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {shiftHandovers.map((h) => (
-                <div
-                  key={h.id}
-                  className="rounded-xl border border-border bg-surface p-4 shadow-sm space-y-3"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase text-primary">Shift Turnover</span>
-                      <h3 className="text-sm font-bold text-text-primary">{h.shift}</h3>
-                      <p className="text-xs text-text-secondary">
-                        From: <strong className="text-text-primary">{h.outgoingStaff}</strong> → To: <strong className="text-text-primary">{h.incomingStaff}</strong>
-                      </p>
-                    </div>
-                    <span className="text-[10px] text-text-secondary bg-surface-muted px-2 py-0.5 rounded border border-border">
-                      {new Date(h.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="p-2 rounded bg-surface-muted border border-border">
-                      <span className="text-[10px] text-text-secondary block">Pending Checkouts</span>
-                      <span className="font-bold text-text-primary">{h.pendingCheckouts}</span>
-                    </div>
-                    <div className="p-2 rounded bg-surface-muted border border-border">
-                      <span className="text-[10px] text-text-secondary block">Open Complaints</span>
-                      <span className="font-bold text-text-primary">{h.openComplaints}</span>
-                    </div>
-                  </div>
-
-                  {h.handoverNotes && (
-                    <div className="p-2.5 rounded bg-surface-muted border border-border/70 text-xs italic text-text-secondary">
-                      &quot;{h.handoverNotes}&quot;
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {pendingLoading ? (
+                  <>
+                    <Skeleton className="h-36 rounded-xl" />
+                    <Skeleton className="h-36 rounded-xl" />
+                  </>
+                ) : (
+                  pendingRooms.map((room) => (
+                    <PendingRoomCard
+                      key={room.id}
+                      room={room}
+                      approving={quickApprovingId === room.id}
+                      disabled={verifyMutation.isPending}
+                      onInspect={() => setInspectRoom(room)}
+                      onApprove={() => handleQuickApprove(room)}
+                    />
+                  ))
+                )}
+              </div>
+            </section>
           )}
+
+          <RoomsBoard />
         </div>
       )}
+
+      {activeTab === 'history' && <VerificationHistory />}
+
+      {activeTab === 'handover' && (
+        <HandoverList handovers={shiftHandovers} onNew={() => setShowHandoverModal(true)} />
+      )}
+
+      <VerifyRoomDrawer
+        open={Boolean(inspectRoom)}
+        room={inspectRoom}
+        onClose={() => setInspectRoom(null)}
+        onSubmit={handleInspectSubmit}
+        submitting={verifyMutation.isPending}
+      />
 
       <ShiftHandoverModal
         open={showHandoverModal}
         onClose={() => setShowHandoverModal(false)}
         onSaveHandover={handleCreateHandover}
       />
-
-      <RejectRoomModal
-        open={rejectModalOpen}
-        room={selectedRoom}
-        onClose={() => setRejectModalOpen(false)}
-        onConfirmReject={handleConfirmReject}
-      />
     </div>
   )
+}
+
+/* ------------------------------------------------------------------ */
+
+function Stat({ icon: Icon, tone, label, value }) {
+  const tones = {
+    violet: 'bg-violet-soft text-violet',
+    success: 'bg-success-soft text-success',
+    error: 'bg-error-soft text-error',
+    primary: 'bg-primary-soft text-primary',
+  }
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 shadow-card">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
+        <Icon className="h-4 w-4" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <div className="text-xl font-bold leading-tight tabular-nums text-text-primary">{value ?? '—'}</div>
+        <div className="truncate text-xs text-text-secondary">{label}</div>
+      </div>
+    </div>
+  )
+}
+
+function PendingRoomCard({ room, approving, disabled, onInspect, onApprove }) {
+  return (
+    <div className="flex flex-col rounded-xl border border-violet/25 bg-surface shadow-card">
+      <div className="flex items-start gap-3 p-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-soft text-base font-bold text-violet">
+          {room.number}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="truncate text-sm font-semibold text-text-primary">Room {room.number}</h3>
+            <CommonBadge tone="violet" dot>
+              Pending
+            </CommonBadge>
+          </div>
+          <p className="text-xs capitalize text-text-secondary">
+            {room.type || '—'} · Floor {room.floor ?? '—'}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-secondary">
+            <span className="inline-flex items-center gap-1">
+              <User className="h-3.5 w-3.5" aria-hidden />
+              {room.assignedHousekeeper?.name || 'Unassigned'}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5" aria-hidden />
+              Cleaned {timeAgo(room.lastCleanedAt)}
+            </span>
+          </div>
+          {room.notes && <p className="mt-2 truncate text-xs italic text-text-secondary">“{room.notes}”</p>}
+        </div>
+      </div>
+      <div className="mt-auto flex gap-2 border-t border-border p-3">
+        <CommonButton variant="secondary" icon={ClipboardCheck} onClick={onInspect} disabled={disabled} className="flex-1">
+          Inspect
+        </CommonButton>
+        <CommonButton
+          variant="success"
+          icon={CheckCircle2}
+          onClick={onApprove}
+          loading={approving}
+          disabled={disabled && !approving}
+          className="flex-1"
+        >
+          Approve
+        </CommonButton>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+function RoomsBoard() {
+  const [status, setStatus] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const debounced = useDebounce(search, 300)
+
+  const { data, isLoading } = useRooms({
+    page,
+    limit: pageSize,
+    status: status || undefined,
+    search: debounced.trim() || undefined,
+    sortBy: 'roomNumber',
+    sortOrder: 'asc',
+  })
+  const rooms = readList(data).map(normalizeRoom)
+  const meta = readMeta(data)
+
+  const changeFilter = (fn) => {
+    fn()
+    setPage(1)
+  }
+
+  return (
+    <section className="space-y-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-base font-semibold text-text-primary">All rooms</h2>
+        <div className="relative w-full sm:w-56">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" aria-hidden />
+          <input
+            value={search}
+            onChange={(e) => changeFilter(() => setSearch(e.target.value))}
+            placeholder="Search room number"
+            className="field-control py-1.5 pl-9 text-sm"
+            aria-label="Search rooms"
+          />
+        </div>
+      </div>
+      <FilterChips options={ROOM_FILTERS} value={status} onChange={(v) => changeFilter(() => setStatus(v))} />
+
+      <CommonTable
+        loading={isLoading}
+        rows={rooms}
+        rowKey="id"
+        pagination={paginationProps(meta, page, pageSize, rooms.length, setPage, setPageSize)}
+        columns={[
+          {
+            key: 'number',
+            header: 'Room',
+            primary: true,
+            render: (r) => <span className="font-semibold text-text-primary">Room {r.number}</span>,
+          },
+          {
+            key: 'type',
+            header: 'Type · Floor',
+            render: (r) => <span className="capitalize">{`${r.type || '—'} · Floor ${r.floor ?? '—'}`}</span>,
+          },
+          {
+            key: 'status',
+            header: 'Status',
+            render: (r) => (
+              <CommonBadge tone={ROOM_STATUS_TONES[r.status] || 'neutral'} dot>
+                {roomStatusLabel(r.status)}
+              </CommonBadge>
+            ),
+          },
+          {
+            key: 'hk',
+            header: 'Housekeeper',
+            render: (r) => r.assignedHousekeeper?.name || '—',
+          },
+          {
+            key: 'lastCleanedAt',
+            header: 'Last cleaned',
+            render: (r) => <span className="text-text-secondary">{timeAgo(r.lastCleanedAt)}</span>,
+          },
+          {
+            key: 'lastVerifiedAt',
+            header: 'Last verified',
+            render: (r) => <span className="text-text-secondary">{timeAgo(r.lastVerifiedAt)}</span>,
+          },
+        ]}
+      />
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+function VerificationHistory() {
+  const [result, setResult] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [selected, setSelected] = useState(null)
+
+  const { data, isLoading } = useRoomVerifications({
+    page,
+    limit: pageSize,
+    result: result || undefined,
+  })
+  const rows = readList(data).map((v) => ({ ...v, id: v._id || v.id }))
+  const meta = readMeta(data)
+
+  return (
+    <section className="space-y-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-base font-semibold text-text-primary">Verification history</h2>
+        {meta?.total !== undefined && <span className="text-xs text-text-secondary">{meta.total} records</span>}
+      </div>
+      <FilterChips
+        options={RESULT_FILTERS}
+        value={result}
+        onChange={(v) => {
+          setResult(v)
+          setPage(1)
+        }}
+      />
+
+      <CommonTable
+        loading={isLoading}
+        rows={rows}
+        rowKey="id"
+        onRowClick={setSelected}
+        pagination={paginationProps(meta, page, pageSize, rows.length, setPage, setPageSize)}
+        columns={[
+          {
+            key: 'room',
+            header: 'Room',
+            primary: true,
+            render: (v) => (
+              <span className="font-semibold text-text-primary">
+                Room {v.room?.roomNumber || '—'}
+                <span className="font-normal text-text-secondary"> · Floor {v.room?.floor ?? '—'}</span>
+              </span>
+            ),
+          },
+          {
+            key: 'result',
+            header: 'Result',
+            render: (v) => {
+              const m = resultMeta(v.result)
+              return (
+                <CommonBadge tone={m.tone} dot>
+                  {m.label}
+                </CommonBadge>
+              )
+            },
+          },
+          {
+            key: 'change',
+            header: 'Status change',
+            render: (v) => (
+              <span className="inline-flex items-center gap-1 text-text-secondary">
+                {roomStatusLabel(v.previousStatus)}
+                <ArrowRight className="h-3 w-3" aria-hidden />
+                <span className="font-medium text-text-primary">{roomStatusLabel(v.newStatus)}</span>
+              </span>
+            ),
+          },
+          {
+            key: 'inspector',
+            header: 'Inspected by',
+            render: (v) => v.inspector?.name || '—',
+          },
+          {
+            key: 'comments',
+            header: 'Comments',
+            mobile: false,
+            render: (v) => <span className="line-clamp-1 max-w-[220px] text-text-secondary">{v.comments || '—'}</span>,
+          },
+          {
+            key: 'verifiedAt',
+            header: 'When',
+            render: (v) => <span className="text-text-secondary">{formatDateTime(v.verifiedAt || v.createdAt)}</span>,
+          },
+        ]}
+      />
+
+      <CommonDrawer
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={`Room ${selected?.room?.roomNumber ?? ''} verification`}
+        description={selected ? formatDateTime(selected.verifiedAt || selected.createdAt) : ''}
+        footer={
+          <CommonButton variant="secondary" onClick={() => setSelected(null)}>
+            Close
+          </CommonButton>
+        }
+      >
+        {selected && <VerificationDetail record={selected} />}
+      </CommonDrawer>
+    </section>
+  )
+}
+
+function VerificationDetail({ record }) {
+  const m = resultMeta(record.result)
+  const checklist = Array.isArray(record.checklist) ? record.checklist : []
+  return (
+    <div className="space-y-4 text-sm">
+      <CommonBadge tone={m.tone} dot>
+        {m.label}
+      </CommonBadge>
+      <dl className="divide-y divide-border rounded-xl border border-border">
+        {[
+          ['Room', `Room ${record.room?.roomNumber || '—'} · Floor ${record.room?.floor ?? '—'}`],
+          ['Inspected by', record.inspector?.name || '—'],
+          ['Status', `${roomStatusLabel(record.previousStatus)} → ${roomStatusLabel(record.newStatus)}`],
+          ['Room now', roomStatusLabel(record.room?.status)],
+        ].map(([k, v]) => (
+          <div key={k} className="flex items-center justify-between gap-3 px-3 py-2.5">
+            <dt className="text-text-secondary">{k}</dt>
+            <dd className="text-right font-medium text-text-primary">{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {checklist.length > 0 && (
+        <div>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-secondary">Inspection checklist</h3>
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {checklist.map((c, i) => (
+              <li key={`${c.item}-${i}`} className="flex items-start gap-2.5 px-3 py-2">
+                {c.passed ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-label="Passed" />
+                ) : (
+                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-error" aria-label="Failed" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-text-primary">{c.item}</span>
+                  {c.remarks && <span className="block text-xs text-text-secondary">{c.remarks}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {record.comments && (
+        <div>
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-text-secondary">Comments</h3>
+          <p className="rounded-xl border border-border bg-surface-muted p-3 text-text-primary">{record.comments}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+function HandoverList({ handovers, onNew }) {
+  if (handovers.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-surface px-4 py-10 text-center">
+        <ArrowRightLeft className="h-8 w-8 text-text-secondary/50" aria-hidden />
+        <p className="text-sm font-semibold text-text-primary">No handovers yet</p>
+        <p className="text-xs text-text-secondary">Leave notes for the next shift: pending checkouts, complaints, anything to follow up.</p>
+        <CommonButton icon={Plus} size="sm" onClick={onNew} className="mt-1">
+          New handover
+        </CommonButton>
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {handovers.map((h) => (
+        <div key={h.id} className="rounded-xl border border-border bg-surface p-4 shadow-card">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <CommonBadge tone="primary">{h.shift}</CommonBadge>
+              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-text-primary">
+                <span className="font-semibold">{h.outgoingStaff}</span>
+                <ArrowRight className="h-3.5 w-3.5 text-text-secondary" aria-hidden />
+                <span className="font-semibold">{h.incomingStaff}</span>
+              </p>
+            </div>
+            <span className="shrink-0 text-xs text-text-secondary">{formatDateTime(h.timestamp)}</span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-lg bg-surface-muted px-3 py-2">
+              <div className="text-lg font-bold tabular-nums text-text-primary">{h.pendingCheckouts}</div>
+              <div className="text-[11px] text-text-secondary">Pending checkouts</div>
+            </div>
+            <div className="rounded-lg bg-surface-muted px-3 py-2">
+              <div className="text-lg font-bold tabular-nums text-text-primary">{h.openComplaints}</div>
+              <div className="text-[11px] text-text-secondary">Open complaints</div>
+            </div>
+          </div>
+          {h.handoverNotes && (
+            <p className="mt-3 rounded-lg border border-border px-3 py-2 text-xs text-text-secondary">{h.handoverNotes}</p>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+function FilterChips({ options, value, onChange }) {
+  return (
+    <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+      {options.map((o) => (
+        <button
+          key={o.value || 'all'}
+          type="button"
+          onClick={() => onChange(o.value)}
+          className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+            value === o.value ? 'bg-primary text-white' : 'bg-surface text-text-secondary ring-1 ring-border hover:text-text-primary'
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Props for CommonPagination from the API's meta: { page, limit, total, totalPages }. */
+function paginationProps(meta, page, pageSize, count, setPage, setPageSize) {
+  const total = typeof meta?.total === 'number' ? meta.total : (page - 1) * pageSize + count
+  return {
+    page,
+    pageSize,
+    total,
+    onPageChange: setPage,
+    onPageSizeChange: (n) => {
+      setPageSize(n)
+      setPage(1)
+    },
+  }
 }

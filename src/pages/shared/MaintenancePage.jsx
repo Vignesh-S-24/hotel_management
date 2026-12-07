@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   AlertTriangle,
   Clock,
@@ -15,7 +15,14 @@ import {
   Package,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { useData } from '../../context/DataContext'
+import {
+  useCompleteMaintenance,
+  useCreateMaintenance,
+  useMaintenanceList,
+  useStartMaintenance,
+  useVerifyMaintenance,
+} from '../../hooks/maintenance/useMaintenanceHooks'
+import { useRooms } from '../../hooks/rooms/useRoomsHooks'
 import {
   MAINTENANCE_STATUS,
   MAINTENANCE_STATUS_LABELS,
@@ -30,15 +37,54 @@ import CommonTable from '../../components/common/CommonTable'
 import AddMaintenanceModal from './maintenance/AddMaintenanceModal'
 import CompleteMaintenanceModal from './maintenance/CompleteMaintenanceModal'
 import ReopenMaintenanceModal from './maintenance/ReopenMaintenanceModal'
+import MaintenanceDetails from './maintenance/MaintenanceDetails'
 
 export default function MaintenancePage() {
   const { user } = useAuth()
-  const {
-    maintenanceRequests = [],
-    rooms = [],
-    addMaintenanceRequest,
-    updateMaintenanceStatus,
-  } = useData()
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const { data: maintRes, isLoading: isMaintLoading } = useMaintenanceList({ page, limit: pageSize })
+  const totalTickets = maintRes?.meta?.total ?? 0
+  const { data: roomsRes } = useRooms()
+  const createMaintMutation = useCreateMaintenance()
+  const startMaintMutation = useStartMaintenance()
+  const completeMaintMutation = useCompleteMaintenance()
+  const verifyMaintMutation = useVerifyMaintenance()
+
+  const maintenanceRequests = useMemo(() => {
+    const raw = Array.isArray(maintRes?.data?.tickets)
+      ? maintRes.data.tickets
+      : Array.isArray(maintRes?.data)
+        ? maintRes.data
+        : Array.isArray(maintRes)
+          ? maintRes
+          : []
+    return raw.map((m) => ({
+      ...m,
+      id: m._id || m.id,
+      roomNumber: m.room?.roomNumber || m.roomNumber || '',
+      floor: m.room?.floor ?? m.floor ?? '',
+      commonArea: m.location || m.commonArea || '',
+      reportedBy: m.reportedBy?.name || m.reportedBy || '—',
+      assignedTo: m.assignedTo?.name || m.assignedTo || 'Unassigned',
+    }))
+  }, [maintRes])
+
+  const rooms = useMemo(() => {
+    const raw = Array.isArray(roomsRes?.data?.rooms)
+      ? roomsRes.data.rooms
+      : Array.isArray(roomsRes?.data)
+        ? roomsRes.data
+        : Array.isArray(roomsRes)
+          ? roomsRes
+          : []
+    return raw.map((r) => ({
+      ...r,
+      id: r._id || r.id,
+      number: r.roomNumber || r.number,
+      type: r.roomType || r.type,
+    }))
+  }, [roomsRes])
 // Tabs: 'rooms', 'pending', 'completed'
   const [activeTab, setActiveTab] = useState('rooms')
 
@@ -71,52 +117,71 @@ export default function MaintenancePage() {
         m.status === MAINTENANCE_STATUS.REOPENED)
   )
 
-  const handleCreate = (data, targetType) => {
-    addMaintenanceRequest({
-      roomNumber: targetType === 'room' ? data.roomNumber : '',
-      commonArea: targetType === 'common' ? data.commonArea : '',
-      floor: Number(data.floor),
-      category: data.category,
-      title: data.title,
-      description: data.description,
-      priority: data.priority,
-      roomBlocked: targetType === 'room' ? data.roomBlocked : false,
-      assignedTo: 'Internal Staff',
-      expectedCompletionDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-      reportedBy: user?.name,
-    })
-
-    toast.success('Maintenance Reported')
+  const handleCreate = async (data, targetType) => {
+    try {
+      const matchedRoom =
+        targetType === 'room' ? rooms.find((r) => String(r.number) === String(data.roomNumber)) : null
+      await createMaintMutation.mutateAsync({
+        ...(matchedRoom ? { roomId: matchedRoom.id } : {}),
+        ...(targetType === 'common' ? { location: data.commonArea } : {}),
+        floor: Number(data.floor),
+        category: data.category?.toLowerCase(),
+        title: data.title,
+        description: data.description,
+        priority: data.priority?.toLowerCase(),
+        roomBlocked: targetType === 'room' ? data.roomBlocked : false,
+      })
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
-  const handleStartWork = (req) => {
-    updateMaintenanceStatus(req.id, MAINTENANCE_STATUS.IN_PROGRESS)
-    toast.info('Work Started')
+  const handleStartWork = async (req) => {
+    try {
+      await startMaintMutation.mutateAsync({ id: req._id || req.id })
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
-  const handleConfirmComplete = (data) => {
+  const handleConfirmComplete = async (data) => {
     if (!selectedReq) return
-    updateMaintenanceStatus(selectedReq.id, MAINTENANCE_STATUS.COMPLETED, {
-      workDoneRemarks: data.workDoneRemarks,
-      materialsUsed: data.materialsUsed,
-      afterPhotos: [],
-    })
-    toast.success('Work Completed')
-    setSelectedReq(null)
+    try {
+      await completeMaintMutation.mutateAsync({
+        id: selectedReq._id || selectedReq.id,
+        data: {
+          resolutionNotes: data.workDoneRemarks,
+          materialsUsed: data.materialsUsed,
+        },
+      })
+      setSelectedReq(null)
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
-  const handleVerify = (req) => {
-    updateMaintenanceStatus(req.id, MAINTENANCE_STATUS.VERIFIED)
-    toast.success('Maintenance Verified')
+  const handleVerify = async (req) => {
+    try {
+      await verifyMaintMutation.mutateAsync({
+        id: req._id || req.id,
+        data: { approved: true },
+      })
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
-  const handleConfirmReopen = (data) => {
+  const handleConfirmReopen = async (data) => {
     if (!selectedReq) return
-    updateMaintenanceStatus(selectedReq.id, MAINTENANCE_STATUS.REOPENED, {
-      reopenedReason: data.reopenReason,
-    })
-    toast.warning('Maintenance Reopened')
-    setSelectedReq(null)
+    try {
+      await verifyMaintMutation.mutateAsync({
+        id: selectedReq._id || selectedReq.id,
+        data: { approved: false, notes: data.reopenReason },
+      })
+      setSelectedReq(null)
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
   return (
@@ -210,6 +275,17 @@ export default function MaintenancePage() {
           </div>
 
           <CommonTable
+            loading={isMaintLoading}
+            pagination={{
+              page,
+              pageSize,
+              total: totalTickets,
+              onPageChange: setPage,
+              onPageSizeChange: (size) => {
+                setPageSize(size)
+                setPage(1)
+              },
+            }}
             columns={[
               {
                 key: 'target',
@@ -289,6 +365,17 @@ export default function MaintenancePage() {
           </div>
 
           <CommonTable
+            loading={isMaintLoading}
+            pagination={{
+              page,
+              pageSize,
+              total: totalTickets,
+              onPageChange: setPage,
+              onPageSizeChange: (size) => {
+                setPageSize(size)
+                setPage(1)
+              },
+            }}
             columns={[
               {
                 key: 'id',
@@ -385,6 +472,17 @@ export default function MaintenancePage() {
           </div>
 
           <CommonTable
+            loading={isMaintLoading}
+            pagination={{
+              page,
+              pageSize,
+              total: totalTickets,
+              onPageChange: setPage,
+              onPageSizeChange: (size) => {
+                setPageSize(size)
+                setPage(1)
+              },
+            }}
             columns={[
               {
                 key: 'id',
@@ -462,6 +560,14 @@ export default function MaintenancePage() {
           />
         </div>
       )}
+
+      <MaintenanceDetails
+        ticket={showDetailModal ? selectedReq : null}
+        onClose={() => {
+          setShowDetailModal(false)
+          setSelectedReq(null)
+        }}
+      />
 
       <AddMaintenanceModal
         open={showAddModal}

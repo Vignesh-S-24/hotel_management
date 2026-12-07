@@ -41,7 +41,7 @@ instance.interceptors.request.use(
     if (config?.url?.endsWith("login")) {
       config.headers["Content-Type"] = "application/json";
     }
-    const token = sessionStorage.getItem("accessToken");
+    const token = localStorage.getItem("accessToken");
     if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
   },
@@ -76,7 +76,7 @@ instance.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        const refreshToken = sessionStorage.getItem("refreshToken");
+        const refreshToken = localStorage.getItem("refreshToken");
         if (refreshToken) {
           const base = import.meta.env.VITE_API_BASE_URL || "";
           const refreshRes = await instance.post(
@@ -87,16 +87,16 @@ instance.interceptors.response.use(
           const newAccess = refreshRes?.data?.accessToken || refreshRes?.accessToken;
           const newRefresh = refreshRes?.data?.refreshToken || refreshRes?.refreshToken;
           if (newAccess) {
-            sessionStorage.setItem("accessToken", newAccess);
-            if (newRefresh) sessionStorage.setItem("refreshToken", newRefresh);
+            localStorage.setItem("accessToken", newAccess);
+            if (newRefresh) localStorage.setItem("refreshToken", newRefresh);
             originalRequest.headers.Authorization = `Bearer ${newAccess}`;
             return instance(originalRequest);
           }
         }
       } catch (err) {
         console.error("Token refresh failed:", err);
-        sessionStorage.removeItem("accessToken");
-        sessionStorage.removeItem("refreshToken");
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
       }
     }
 

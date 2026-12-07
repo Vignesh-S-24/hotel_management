@@ -66,6 +66,24 @@
 .animate-slide-in { animation: hm-slide-in 220ms ease-out }
 .animate-slide-in-left { animation: hm-slide-in-left 220ms ease-out }
 
+/* Skeleton shimmer: a soft light sweep over muted blocks */
+@keyframes hm-skeleton-sweep { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+.hm-skeleton { position: relative; overflow: hidden; background-color: rgb(var(--hm-border) / 0.75); }
+.hm-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: hm-skeleton-sweep 1.4s ease-in-out infinite;
+}
+[data-theme='dark'] .hm-skeleton::after, .dark .hm-skeleton::after {
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-skeleton::after { animation: none }
+}
+
 /* Splash loader */
 @keyframes hm-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.7) } 50% { opacity: 0.95; transform: scale(1) } }
 @keyframes hm-spin { to { transform: rotate(360deg) } }

@@ -24,7 +24,7 @@ const DEFAULT_VALUES = {
   roomBlocked: false,
 }
 
-export default function ReportMaintenanceModal({ open, room, onClose, onSubmitMaint }) {
+export default function ReportMaintenanceModal({ open, room, onClose, onSubmitMaint, loading = false }) {
   const {
     control,
     handleSubmit,
@@ -41,9 +41,9 @@ export default function ReportMaintenanceModal({ open, room, onClose, onSubmitMa
     }
   }, [open, reset])
 
-  const handleFormSubmit = (data) => {
-    onSubmitMaint(data)
-    onClose()
+  const handleFormSubmit = async (data) => {
+    const ok = await onSubmitMaint(data)
+    if (ok !== false) onClose()
   }
 
   return (
@@ -56,7 +56,7 @@ export default function ReportMaintenanceModal({ open, room, onClose, onSubmitMa
           <CommonButton variant="secondary" size="md" onClick={onClose}>
             Cancel
           </CommonButton>
-          <CommonButton type="submit" form="hk-maint-form" variant="danger" size="md">
+          <CommonButton type="submit" form="hk-maint-form" variant="danger" size="md" loading={loading}>
             Report Issue
           </CommonButton>
         </>

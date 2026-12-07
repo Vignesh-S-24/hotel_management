@@ -6,8 +6,14 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import {
-  CLEANING_TYPES,
-  CLEANING_TYPE_LABELS,
+  useRooms,
+  useCreateRoom,
+  useUpdateRoomStatus,
+  useAssignRoomHousekeeping,
+} from '../../hooks/rooms/useRoomsHooks'
+import { useUsers } from '../../hooks/users/useUsersHooks'
+import {
+
   ROLES,
   ROOM_STATUS,
   ROOM_STATUS_LABELS,
@@ -15,59 +21,80 @@ import {
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonDrawer from '../../components/common/CommonDrawer'
+import CommonModal from '../../components/common/CommonModal'
+import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
 import CommonTable from '../../components/common/CommonTable'
+import { Skeleton } from '../../components/common/CommonLoader'
 import AddRoomModal from './rooms/AddRoomModal'
 import AddRoomTypeModal from './rooms/AddRoomTypeModal'
 import AssignRoomModal from './rooms/AssignRoomModal'
 import RenamePropertyModal from './rooms/RenamePropertyModal'
 import SubmitRoomCleaningModal from './rooms/SubmitRoomCleaningModal'
 import VerifyRoomModal from './rooms/VerifyRoomModal'
+import RoomDetails from './rooms/RoomDetails'
+import UpdateRoomStatusModal from './rooms/UpdateRoomStatusModal'
 
 export default function RoomsPage() {
-  const { user, users } = useAuth()
+  const { user } = useAuth()
+  const { data: roomsRes, isLoading: isRoomsLoading } = useRooms()
+  const rawRooms = Array.isArray(roomsRes?.data?.rooms)
+    ? roomsRes.data.rooms
+    : Array.isArray(roomsRes?.data)
+      ? roomsRes.data
+      : Array.isArray(roomsRes)
+        ? roomsRes
+        : []
+  const rooms = useMemo(
+    () =>
+      rawRooms.map((r) => ({
+        ...r,
+        id: r._id || r.id,
+        number: r.roomNumber || r.number,
+        type: r.roomType || r.type,
+        assignedHkId: r.assignedHousekeeper?._id || r.assignedHousekeeper || r.assignedHkId || null,
+      })),
+    [rawRooms],
+  )
+  const { data: hkUsersRes } = useUsers({ role: ROLES.HK })
+  const hkStaffList = Array.isArray(hkUsersRes?.data?.users)
+    ? hkUsersRes.data.users
+    : Array.isArray(hkUsersRes?.data)
+      ? hkUsersRes.data
+      : Array.isArray(hkUsersRes)
+        ? hkUsersRes
+        : []
+  const createRoomMutation = useCreateRoom()
+  const updateRoomStatusMutation = useUpdateRoomStatus()
+  const assignRoomHkMutation = useAssignRoomHousekeeping()
   const {
-    rooms,
-    assignRoomCleaning,
-    updateRoomCleaningStatus,
     submitRoomCleaning,
     verifyRoomCleaning,
-    guestCheckout,
-    markRoomOccupied,
-    activityLogs = [],
-    maintenanceRequests = [],
   } = useData()
 const [filterFloor, setFilterFloor] = useState('all')
   const [filterType, setFilterType] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all')
 
-  // Modals state
   const [selectedRoomForAssign, setSelectedRoomForAssign] = useState(null)
 
-  // Room Details & History modal (APK: RoomDetailScreen & RoomHistoryScreen)
   const [selectedRoomForDetails, setSelectedRoomForDetails] = useState(null)
 
-  // Cleaning submission modal
   const [selectedRoomForClean, setSelectedRoomForClean] = useState(null)
 
-  // Add Room / Add Room Type / Rename Property modals
   const [addRoomOpen, setAddRoomOpen] = useState(false)
   const [addRoomTypeOpen, setAddRoomTypeOpen] = useState(false)
   const [renamePropertyOpen, setRenamePropertyOpen] = useState(false)
-  const [customRooms, setCustomRooms] = useState([])
   const [customRoomTypes, setCustomRoomTypes] = useState([])
   const [propertyNames, setPropertyNames] = useState({})
 
   // FO Verification modal
   const [selectedRoomForVerify, setSelectedRoomForVerify] = useState(null)
+  const [statusModal, setStatusModal] = useState(null)
 
   const isSupervisorOrOwner = user?.role === ROLES.SUPERVISOR || user?.role === ROLES.OWNER
   const isFO = user?.role === ROLES.FO || isSupervisorOrOwner
 
-  const hkStaffList = users.filter((u) => u.role === ROLES.HK)
-
-  const allRooms = useMemo(() => [...rooms, ...customRooms], [rooms, customRooms])
+  const allRooms = rooms
 
   const roomTypes = useMemo(() => {
     const set = new Set([...allRooms.map((r) => r.type).filter(Boolean), ...customRoomTypes])
@@ -108,21 +135,19 @@ const [filterFloor, setFilterFloor] = useState('all')
     return true
   })
 
-  const handleAddRoom = (data) => {
-    const newRoom = {
-      id: `r-custom-${Date.now()}`,
-      number: data.number.trim(),
-      floor: Number(data.floor),
-      type: data.type,
-      status: data.status,
-      cleaningType: CLEANING_TYPES.FULL_CLEANING,
-      assignedHkId: null,
-      cleaningPhotos: [],
-      verificationRemarks: null,
-      updatedAt: new Date().toISOString(),
+  const handleAddRoom = async (data) => {
+    try {
+      await createRoomMutation.mutateAsync({
+        roomNumber: data.number,
+        floor: Number(data.floor),
+        roomType: data.type,
+        status: data.status,
+      })
+      return true
+    } catch {
+      /* error toast handled globally by axiosInstance */
+      return false
     }
-    setCustomRooms((prev) => [...prev, newRoom])
-    toast.success(`Room ${newRoom.number} added`)
   }
 
   const handleAddRoomType = (data) => {
@@ -195,13 +220,19 @@ const [filterFloor, setFilterFloor] = useState('all')
     }
   }
 
-  const handleAssign = (room, data) => {
-    const isReassignment = Boolean(room.assignedHkId && room.assignedHkId !== data.assignedHk)
-    assignRoomCleaning(room.id, data.assignedHk, data.cleaningType, (data.reassignmentReason || '').trim())
-    toast.success(
-      isReassignment ? `Room ${room.number} Reassigned` : `Room ${room.number} Assigned`,
-      `Cleaning type: ${CLEANING_TYPE_LABELS[data.cleaningType]}`
-    )
+  const handleAssign = async (room, data) => {
+    const notes = (data.reassignmentReason || '').trim()
+    try {
+      await assignRoomHkMutation.mutateAsync({
+        id: room._id || room.id,
+        data: {
+          housekeeperId: data.assignedHk,
+          ...(notes ? { notes } : {}),
+        },
+      })
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
   const handleSubmitCleaning = (room, data) => {
@@ -248,6 +279,7 @@ const [filterFloor, setFilterFloor] = useState('all')
         </div>
 
         <CommonTable
+          loading={isRoomsLoading}
           rowKey="key"
           rows={availabilityRows}
           columns={[
@@ -308,21 +340,27 @@ const [filterFloor, setFilterFloor] = useState('all')
         </div>
 
         {/* Rooms Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+        {isRoomsLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-36 rounded-xl" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
           {filteredRooms.map((room) => {
-            const isAssignedToMe = Boolean(user?.staffId && room.assignedHkId === user?.staffId)
-            const assignedStaff = users.find((u) => u.staffId === room.assignedHkId)
+            const isAssignedToMe = Boolean(
+              (user?._id || user?.id || user?.staffId) &&
+                (room.assignedHkId === (user?._id || user?.id) || room.assignedHkId === user?.staffId),
+            )
+            const assignedStaff = hkStaffList.find(
+              (u) => (u._id || u.id) === room.assignedHkId || u.staffId === room.assignedHkId,
+            )
             const isOccupied = room.status === ROOM_STATUS.OCCUPIED || room.status === ROOM_STATUS.NOT_AVAILABLE
             const isNeedsCleaning =
               room.status === ROOM_STATUS.CLEANING_PENDING ||
               room.status === ROOM_STATUS.CLEANING_REQUIRED ||
               room.status === ROOM_STATUS.CHECKOUT_PENDING
-            const isAssignableCleaning =
-              room.status === ROOM_STATUS.CLEANING_PENDING ||
-              room.status === ROOM_STATUS.CLEANING_REQUIRED ||
-              room.status === ROOM_STATUS.CLEANING_ASSIGNED ||
-              room.status === ROOM_STATUS.RECLEAN_REQUIRED ||
-              room.status === ROOM_STATUS.RE_CLEANING_REQUIRED
             const isVerifyPending =
               room.status === ROOM_STATUS.VERIFICATION_PENDING ||
               room.status === ROOM_STATUS.INSPECTION_PENDING ||
@@ -358,7 +396,13 @@ const [filterFloor, setFilterFloor] = useState('all')
                     <CommonButton
                       variant="secondary"
                       size="sm"
-                      onClick={() => guestCheckout(room.id)}
+                      onClick={() =>
+                        setStatusModal({
+                          room,
+                          status: ROOM_STATUS.CLEANING_REQUIRED,
+                          notes: '',
+                        })
+                      }
                     >
                       Check out
                     </CommonButton>
@@ -374,11 +418,19 @@ const [filterFloor, setFilterFloor] = useState('all')
                     </CommonButton>
                   )}
 
-                  {(isAssignedToMe || isSupervisorOrOwner) && isAssignableCleaning && (
+                  {(isAssignedToMe || isSupervisorOrOwner) &&
+                    (room.status === ROOM_STATUS.CLEANING_ASSIGNED ||
+                      room.status === ROOM_STATUS.RE_CLEANING_REQUIRED) && (
                     <CommonButton
                       variant="secondary"
                       size="sm"
-                      onClick={() => updateRoomCleaningStatus(room.id, ROOM_STATUS.CLEANING_IN_PROGRESS)}
+                      onClick={() =>
+                        setStatusModal({
+                          room,
+                          status: ROOM_STATUS.CLEANING_IN_PROGRESS,
+                          notes: '',
+                        })
+                      }
                     >
                       Start cleaning
                     </CommonButton>
@@ -409,7 +461,13 @@ const [filterFloor, setFilterFloor] = useState('all')
                     <CommonButton
                       variant="secondary"
                       size="sm"
-                      onClick={() => markRoomOccupied(room.id)}
+                      onClick={() =>
+                        setStatusModal({
+                          room,
+                          status: ROOM_STATUS.NOT_AVAILABLE,
+                          notes: '',
+                        })
+                      }
                     >
                       Check in
                     </CommonButton>
@@ -427,12 +485,13 @@ const [filterFloor, setFilterFloor] = useState('all')
             )
           })}
         </div>
+        )}
       </section>
 
       <AssignRoomModal
         room={selectedRoomForAssign}
         onClose={() => setSelectedRoomForAssign(null)}
-        onAssign={handleAssign}
+        onSubmitAssign={handleAssign}
         hkStaffList={hkStaffList}
       />
 
@@ -448,156 +507,56 @@ const [filterFloor, setFilterFloor] = useState('all')
         onVerify={handleVerify}
       />
 
-      {/* Drawer: Room Details & Historical Timeline (APK: RoomDetailScreen & RoomHistoryScreen) */}
-      {selectedRoomForDetails && (
-        <CommonDrawer
-          open={Boolean(selectedRoomForDetails)}
-          onClose={() => setSelectedRoomForDetails(null)}
-          title={`Room ${selectedRoomForDetails.number} — Details & History`}
-          description={`${selectedRoomForDetails.type} · Floor ${selectedRoomForDetails.floor}`}
-          width="sm:max-w-lg"
-          footer={
-            <CommonButton
-              variant="secondary"
-              onClick={() => setSelectedRoomForDetails(null)}
-            >
-              Close
-            </CommonButton>
-          }
-        >
-          <div className="space-y-4">
-            {/* Room Profile Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
-                <span className="text-[10px] text-text-secondary block">Current Status</span>
-                <span className="font-bold text-text-primary mt-0.5 block">{selectedRoomForDetails.status}</span>
-              </div>
-              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
-                <span className="text-[10px] text-text-secondary block">Assigned Housekeeper</span>
-                <span className="font-bold text-text-primary mt-0.5 block">
-                  {users.find((u) => u.staffId === selectedRoomForDetails.assignedHkId)?.name || 'Unassigned'}
-                </span>
-              </div>
-              <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
-                <span className="text-[10px] text-text-secondary block">Cleaning Type</span>
-                <span className="font-bold text-text-primary mt-0.5 block">
-                  {CLEANING_TYPE_LABELS[selectedRoomForDetails.cleaningType] || 'Full Cleaning'}
-                </span>
-              </div>
-            </div>
-
-            {/* Reassignment info if present */}
-            {selectedRoomForDetails.reassignmentReason && (
-              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs">
-                <span className="font-bold text-amber-800 dark:text-amber-400 block mb-0.5">
-                  Latest Reassignment Note:
-                </span>
-                <p className="text-text-secondary italic">&quot;{selectedRoomForDetails.reassignmentReason}&quot;</p>
-              </div>
-            )}
-
-            {/* Active Repairs / Maintenance for this room */}
-            <div>
-              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Wrench className="w-3.5 h-3.5 text-amber-600" />
-                Active Maintenance / Repairs
-              </h4>
-              {(() => {
-                const roomRepairs = maintenanceRequests.filter(
-                  (m) => m.roomId === selectedRoomForDetails.id || m.roomNumber === selectedRoomForDetails.number
-                )
-                if (roomRepairs.length === 0) {
-                  return (
-                    <div className="p-2.5 rounded-lg border border-border bg-surface-muted text-xs text-text-secondary">
-                      No reported maintenance issues or defect tickets for Room {selectedRoomForDetails.number}.
-                    </div>
-                  )
-                }
-                return (
-                  <div className="space-y-1.5">
-                    {roomRepairs.map((rep) => (
-                      <div
-                        key={rep.id}
-                        className="p-2.5 rounded-lg border border-border bg-surface flex items-center justify-between text-xs"
-                      >
-                        <div>
-                          <strong className="text-text-primary">{rep.title}</strong>
-                          <span className="text-[11px] text-text-secondary block">{rep.category} · Assigned: {rep.assignedTo || 'Technician'}</span>
-                        </div>
-                        <CommonBadge tone={rep.status === 'COMPLETED' ? 'success' : 'warning'}>
-                          {rep.status}
-                        </CommonBadge>
-                      </div>
-                    ))}
-                  </div>
-                )
-              })()}
-            </div>
-
-            {/* Historical Cleaning & Operation Audit Log for this room */}
-            <div>
-              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-primary" />
-                Room Activity & Cleaning History
-              </h4>
-              {(() => {
-                const roomLogs = (activityLogs || []).filter(
-                  (log) =>
-                    log.details?.includes(`Room ${selectedRoomForDetails.number}`) ||
-                    log.action?.includes(`Room ${selectedRoomForDetails.number}`) ||
-                    log.roomId === selectedRoomForDetails.id
-                )
-                if (roomLogs.length === 0) {
-                  return (
-                    <div className="p-3 rounded-lg border border-border bg-surface-muted text-xs text-text-secondary">
-                      Initial room cycle logged. No prior turnover history entries recorded yet.
-                    </div>
-                  )
-                }
-                return (
-                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                    {roomLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="p-2.5 rounded-lg border border-border bg-surface text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between font-semibold text-text-primary">
-                          <span className="text-primary">{log.action}</span>
-                          <span className="text-[10px] text-text-secondary">
-                            {new Date(log.timestamp).toLocaleDateString()} {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-text-secondary">{log.details}</p>
-                        <span className="text-[10px] text-text-muted italic block">By: {log.user}</span>
-                      </div>
-                    ))}
-                  </div>
-                )
-              })()}
-            </div>
-          </div>
-        </CommonDrawer>
-      )}
+      <RoomDetails
+        room={selectedRoomForDetails}
+        hkStaffList={hkStaffList}
+        onClose={() => setSelectedRoomForDetails(null)}
+      />
 
       <AddRoomModal
         open={addRoomOpen}
         onClose={() => setAddRoomOpen(false)}
-        onSubmitRoom={handleAddRoom}
         roomTypes={roomTypes}
         getFloorLabel={getFloorLabel}
+        loading={createRoomMutation.isPending}
+        onSubmitRoom={handleAddRoom}
       />
 
       <AddRoomTypeModal
         open={addRoomTypeOpen}
         onClose={() => setAddRoomTypeOpen(false)}
-        onSubmitRoomType={handleAddRoomType}
+        onSubmit={handleAddRoomType}
       />
 
       <RenamePropertyModal
         open={renamePropertyOpen}
         onClose={() => setRenamePropertyOpen(false)}
-        onSubmitRename={handleRenameProperty}
-        getFloorLabel={getFloorLabel}
+        floors={Array.from(new Set(allRooms.map((r) => String(r.floor)))).sort()}
+        propertyNames={propertyNames}
+        onSubmit={handleRenameProperty}
+      />
+
+      <UpdateRoomStatusModal
+        statusModal={statusModal}
+        onClose={() => setStatusModal(null)}
+        onChangeNotes={(notes) => setStatusModal((prev) => ({ ...prev, notes }))}
+        loading={updateRoomStatusMutation.isPending}
+        onConfirm={async (e) => {
+          e.preventDefault()
+          try {
+            const notes = statusModal.notes.trim()
+            await updateRoomStatusMutation.mutateAsync({
+              id: statusModal.room._id || statusModal.room.id,
+              data: {
+                status: statusModal.status,
+                ...(notes ? { notes } : {}),
+              },
+            })
+            setStatusModal(null)
+          } catch {
+            /* error toast handled globally by axiosInstance */
+          }
+        }}
       />
     </div>
   )

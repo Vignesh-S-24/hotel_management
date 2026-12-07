@@ -53,7 +53,13 @@ export const useDeleteRoom = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: deleteRoom,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['rooms'] }),
+    onSuccess: (_res, id) => {
+      queryClient.removeQueries({ queryKey: ['rooms', id] })
+      queryClient.invalidateQueries({
+        queryKey: ['rooms'],
+        predicate: (query) => query.queryKey[0] === 'rooms' && typeof query.queryKey[1] !== 'string',
+      })
+    },
   })
 }
 
