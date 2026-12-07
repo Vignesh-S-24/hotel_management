@@ -6,12 +6,12 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, MailCheck } from 'lucide-react'
 import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
-import { useAuth } from '../../context/AuthContext'
+import { useForgotPassword } from '../../hooks/auth/useAuthHooks'
 
 const schema = yup.object({ identifier: yup.string().trim().required('Email or Employee ID is required') })
 
 export default function ForgotPassword() {
-  const { requestPasswordReset } = useAuth()
+  const forgotPasswordMutation = useForgotPassword()
   const [result, setResult] = useState(null)
   const {
     register,
@@ -21,9 +21,12 @@ export default function ForgotPassword() {
   } = useForm({ resolver: yupResolver(schema) })
 
   const onSubmit = async ({ identifier }) => {
-    const res = await requestPasswordReset(identifier)
-    if (!res.ok) setError('identifier', { message: res.error })
-    else setResult(res)
+    try {
+      const res = await forgotPasswordMutation.mutateAsync({ identifier })
+      setResult(res?.data || res || { email: identifier })
+    } catch (err) {
+      setError('identifier', { message: err?.response?.data?.message || 'Failed to send reset link' })
+    }
   }
 
   if (result) {

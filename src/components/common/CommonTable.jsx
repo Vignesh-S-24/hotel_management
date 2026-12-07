@@ -15,17 +15,7 @@ export default function CommonTable({
 }) {
   const cell = (col, row) => (col.render ? col.render(row) : row[col.key] ?? '—')
 
-  if (loading) {
-    return (
-      <div className="space-y-2 p-4" role="status" aria-label="Loading rows">
-        {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton key={i} className="h-11" />
-        ))}
-      </div>
-    )
-  }
-
-  if (!rows || !rows.length) {
+  if (!loading && (!rows || !rows.length)) {
     return (
       emptyState ?? (
         <CommonEmptyState
@@ -89,7 +79,17 @@ export default function CommonTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-border bg-surface text-text-primary [&>tr:first-child]:border-t-0">
-            {rows.map((row, idx) => (
+            {loading
+              ? Array.from({ length: 5 }, (_, rowIdx) => (
+                  <tr key={`skeleton-${rowIdx}`} role="status" aria-label="Loading row">
+                    {columns.map((col) => (
+                      <td key={col.key} className="px-4 py-3">
+                        <Skeleton className="h-5 w-full" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : rows.map((row, idx) => (
               <tr
                 key={row[rowKey] ?? idx}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}

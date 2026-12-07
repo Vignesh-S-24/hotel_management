@@ -7,7 +7,7 @@ import CommonButton from '../../components/common/CommonButton'
 import CommonEmptyState from '../../components/common/CommonEmptyState'
 import CommonInput from '../../components/common/CommonInput'
 import { toast } from 'react-toastify'
-import { useAuth } from '../../context/AuthContext'
+import { useResetPassword } from '../../hooks/auth/useAuthHooks'
 import { passwordRules } from '../../utils/validation'
 
 const schema = yup.object({
@@ -21,8 +21,8 @@ const schema = yup.object({
 export default function ResetPassword() {
   const [params] = useSearchParams()
   const token = params.get('token')
-  const { resetPassword } = useAuth()
-const navigate = useNavigate()
+  const resetPasswordMutation = useResetPassword()
+  const navigate = useNavigate()
   const {
     register,
     handleSubmit,
@@ -42,13 +42,13 @@ const navigate = useNavigate()
   }
 
   const onSubmit = async ({ password }) => {
-    const res = await resetPassword(token, password)
-    if (!res.ok) {
-      setError('root', { message: res.error })
-      return
+    try {
+      await resetPasswordMutation.mutateAsync({ token, password })
+      toast.success('Password updated')
+      navigate('/login', { replace: true })
+    } catch (err) {
+      setError('root', { message: err?.response?.data?.message || 'Failed to reset password' })
     }
-    toast.success('Password updated')
-    navigate('/login', { replace: true })
   }
 
   return (

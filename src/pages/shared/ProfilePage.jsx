@@ -19,7 +19,9 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { ROLE_LABELS, ROLES } from '../../utils/constants'
+import { useChangePassword, useUpdateProfile } from '../../hooks/auth/useAuthHooks'
+import { useUsers, useCreateUser } from '../../hooks/users/useUsersHooks'
+import { ROLE_LABELS } from '../../utils/constants'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
@@ -31,7 +33,18 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg
 const MAX_IMAGE_SIZE_MB = 2
 
 export default function ProfilePage() {
-  const { user, users = [], addUser, updateProfile, changePassword } = useAuth()
+  const { user } = useAuth()
+  const updateProfileMutation = useUpdateProfile()
+  const changePasswordMutation = useChangePassword()
+  const { data: usersRes, isLoading: isUsersLoading } = useUsers()
+  const users = Array.isArray(usersRes?.data?.users)
+    ? usersRes.data.users
+    : Array.isArray(usersRes?.data)
+      ? usersRes.data
+      : Array.isArray(usersRes)
+        ? usersRes
+        : []
+  const createUserMutation = useCreateUser()
 const [searchParams] = useSearchParams()
   const fileInputRef = useRef(null)
   const [showAddUserModal, setShowAddUserModal] = useState(false)
@@ -49,7 +62,6 @@ const [searchParams] = useSearchParams()
   }, [searchParams])
   const [avatar, setAvatar] = useState(user?.avatar || '')
 
-  // Sync avatar if user updates
   useEffect(() => {
     if (user?.avatar) {
       setAvatar(user.avatar)
@@ -60,14 +72,12 @@ const [searchParams] = useSearchParams()
     const file = e.target.files?.[0]
     if (!file) return
 
-    // 1. File Type Validation
     if (!ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
       toast.error('Invalid Image Type')
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
 
-    // 2. File Size Validation (<= 2MB)
     const fileSizeMB = file.size / (1024 * 1024)
     if (fileSizeMB > MAX_IMAGE_SIZE_MB) {
       toast.error('File Too Large')
@@ -77,13 +87,14 @@ const [searchParams] = useSearchParams()
 
     // Read and convert to base64 data URL
     const reader = new FileReader()
-    reader.onload = () => {
+    reader.onload = async () => {
       const base64Url = reader.result
       setAvatar(base64Url)
-      if (updateProfile) {
-        updateProfile({ avatar: base64Url })
+      try {
+        await updateProfileMutation.mutateAsync({ avatar: base64Url })
+      } catch {
+        /* error toast handled globally by axiosInstance */
       }
-      toast.success('Photo Uploaded')
     }
     reader.onerror = () => {
       toast.error('Upload Error')
@@ -91,10 +102,12 @@ const [searchParams] = useSearchParams()
     reader.readAsDataURL(file)
   }
 
-  const handleRemovePhoto = () => {
+  const handleRemovePhoto = async () => {
     setAvatar('')
-    if (updateProfile) {
-      updateProfile({ avatar: '' })
+    try {
+      await updateProfileMutation.mutateAsync({ avatar: '' })
+    } catch {
+      /* error toast handled globally by axiosInstance */
     }
     if (fileInputRef.current) fileInputRef.current.value = ''
     toast.info('Photo Removed')
@@ -120,15 +133,21 @@ const [searchParams] = useSearchParams()
     defaultValues: {
       name: user?.name || '',
       email: user?.email || '',
-      phone: (user?.phone || '9840123456').replace(/\D/g, '').slice(-10),
+      phone: (user?.phone || '-').replace(/\D/g, '').slice(-10),
     },
   })
 
-  const onSaveProfile = (data) => {
-    if (updateProfile) {
-      updateProfile({ name: data.name, email: data.email, phone: data.phone, avatar })
+  const onSaveProfile = async (data) => {
+    try {
+      await updateProfileMutation.mutateAsync({
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        avatar,
+      })
+    } catch {
+      /* error toast handled globally by axiosInstance */
     }
-    toast.success('Profile Updated')
   }
 
   const passwordSchema = yup.object({
@@ -147,14 +166,20 @@ const [searchParams] = useSearchParams()
   })
 
   const onSavePassword = async (data) => {
-    const res = await changePassword(data.currentPassword, data.newPassword)
-    if (!res.ok) return
-    passwordForm.reset()
+    try {
+      await changePasswordMutation.mutateAsync({
+        currentPassword: data.currentPassword,
+        newPassword: data.newPassword,
+      })
+      passwordForm.reset()
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
   const onSaveAddUser = async (data) => {
     try {
-      await addUser({
+      await createUserMutation.mutateAsync({
         employeeId: data.employeeId.trim(),
         name: data.name.trim(),
         email: data.email.trim(),
@@ -262,7 +287,7 @@ const [searchParams] = useSearchParams()
           My Profile & Security
         </button>
 
-        <button
+        {/* <button
           type="button"
           onClick={() => setActiveTab('users')}
           className={`pb-3 pt-1 flex items-center gap-2 text-sm font-bold transition-all border-b-2 ${
@@ -282,7 +307,7 @@ const [searchParams] = useSearchParams()
           >
             {users.length}
           </span>
-        </button>
+        </button> */}
       </div>
 
       {activeTab === 'profile' ? (
@@ -349,7 +374,7 @@ const [searchParams] = useSearchParams()
               />
 
               <div className="pt-2">
-                <CommonButton type="submit" icon={Save} size="md">
+                <CommonButton type="submit" icon={Save} size="md" loading={updateProfileMutation.isPending}>
                   Save Changes
                 </CommonButton>
               </div>
@@ -413,7 +438,7 @@ const [searchParams] = useSearchParams()
               />
 
               <div className="pt-2">
-                <CommonButton type="submit" variant="secondary" icon={Shield} size="md">
+                <CommonButton type="submit" variant="secondary" icon={Shield} size="md" loading={changePasswordMutation.isPending}>
                   Update Password
                 </CommonButton>
               </div>
@@ -446,7 +471,6 @@ const [searchParams] = useSearchParams()
 
           <CommonTable
             caption="Employee list"
-            rowKey="id"
             columns={[
               {
                 key: 'name',
@@ -518,6 +542,8 @@ const [searchParams] = useSearchParams()
                 ),
               },
             ]}
+            loading={isUsersLoading}
+            rowKey={(u) => u._id || u.id}
             rows={users}
           />
         </div>

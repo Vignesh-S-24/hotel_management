@@ -2,10 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   changePassword,
   createUser,
+  forgotPassword,
   getProfile,
   loginUser,
   logoutUser,
+  resetPassword,
   switchUserRole,
+  updateProfile,
 } from '../../services/auth/authService'
 
 // Create user
@@ -78,5 +81,31 @@ export const useSwitchRole = () => {
 export const useChangePassword = () => {
   return useMutation({
     mutationFn: changePassword,
+  })
+}
+
+// Forgot password
+export const useForgotPassword = () => {
+  return useMutation({
+    mutationFn: forgotPassword,
+  })
+}
+
+// Reset password
+export const useResetPassword = () => {
+  return useMutation({
+    mutationFn: resetPassword,
+  })
+}
+
+// Update own profile
+export const useUpdateProfile = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: updateProfile,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['authProfile'] })
+    },
   })
 }
