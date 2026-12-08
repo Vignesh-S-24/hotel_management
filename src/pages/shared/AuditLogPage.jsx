@@ -8,6 +8,8 @@ import CommonBadge from '../../components/common/CommonBadge'
 import CommonButton from '../../components/common/CommonButton'
 import CommonEmptyState from '../../components/common/CommonEmptyState'
 import { useAuditLogs } from '../../hooks/auditLogs/useAuditLogsHooks'
+import { useAuth } from '../../context/AuthContext'
+import { ROLES } from '../../utils/constants'
 import { useUsers } from '../../hooks/users/useUsersHooks'
 import { getAuditLogs } from '../../services/auditLogs/auditLogsService'
 import AuditLogDetailDrawer from './audit/AuditLogDetailDrawer'
@@ -62,7 +64,11 @@ export default function AuditLogPage() {
   const todayTotal = readLogMeta(todayQuery.data)?.total
   const latest = normalizeLog(readLogList(todayQuery.data)[0] || readLogList(logsQuery.data)[0] || {})
 
-  const { data: usersRes } = useUsers({ limit: 100 }, { retry: false })
+  const { user } = useAuth()
+  const { data: usersRes } = useUsers(
+    { limit: 100 },
+    { enabled: user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR, retry: false },
+  )
   const options = useFilterOptions(logs, usersRes)
 
   const resetPage = (setter) => (value) => {
