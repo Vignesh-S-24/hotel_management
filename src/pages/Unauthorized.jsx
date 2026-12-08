@@ -18,7 +18,7 @@ export default function Unauthorized() {
         </p>
 
         <Link
-          to="/app/dashboard"
+          to="/dashboard"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover shadow-md"
         >
           <ArrowLeft className="w-4 h-4" />

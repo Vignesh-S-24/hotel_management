@@ -56,7 +56,7 @@ export default function AppHeaderSearch({ className = '' }) {
         icon: BedDouble,
         title: `Room ${r.number}`,
         subtitle: `${r.type} · Status: ${r.status}`,
-        to: '/app/rooms',
+        to: '/rooms',
       }))
 
     // 3. Daily Tasks
@@ -68,7 +68,7 @@ export default function AppHeaderSearch({ className = '' }) {
         icon: CheckSquare,
         title: t.title,
         subtitle: `Task · Assigned to ${t.assignedToName}`,
-        to: '/app/tasks',
+        to: '/tasks',
       }))
 
     // 4. Central Stock Items
@@ -80,7 +80,7 @@ export default function AppHeaderSearch({ className = '' }) {
         icon: Boxes,
         title: s.name,
         subtitle: `Stock · ${s.availableStock} ${s.unit} available`,
-        to: '/app/stock',
+        to: '/stock',
       }))
 
     // 5. Laundry Items
@@ -92,7 +92,7 @@ export default function AppHeaderSearch({ className = '' }) {
         icon: Shirt,
         title: l.name,
         subtitle: `Laundry · ${l.freshQty} fresh in stock`,
-        to: '/app/laundry',
+        to: '/laundry',
       }))
 
     // 6. Employees (Owner / Supervisor)
@@ -104,7 +104,7 @@ export default function AppHeaderSearch({ className = '' }) {
         icon: Users,
         title: u.name,
         subtitle: `${u.employeeId} · ${u.title}`,
-        to: '/app/profile',
+        to: '/profile',
       }))
 
     return [

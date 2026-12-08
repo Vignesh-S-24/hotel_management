@@ -13,12 +13,17 @@ import {
   useMaintenance,
   useUpdateMaintenance,
 } from '../../../hooks/maintenance/useMaintenanceHooks'
+import { useAuth } from '../../../context/AuthContext'
 import { useUsers } from '../../../hooks/users/useUsersHooks'
+import { ROLES } from '../../../utils/constants'
 
 export default function MaintenanceDetails({ ticket, onClose }) {
   const ticketId = ticket?._id || ticket?.id
   const { data: ticketRes, isLoading } = useMaintenance(ticketId)
-  const { data: usersRes } = useUsers()
+  const { user } = useAuth()
+  const { data: usersRes } = useUsers(undefined, {
+    enabled: user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR,
+  })
   const assignMutation = useAssignMaintenance()
   const updateMutation = useUpdateMaintenance()
   const commentMutation = useAddMaintenanceComment()

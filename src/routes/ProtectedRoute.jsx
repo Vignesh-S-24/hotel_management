@@ -15,7 +15,7 @@ export default function ProtectedRoute({ roles }) {
 export function GuestRoute() {
   const { user, loading } = useAuth()
   if (loading) return <CommonLoader fullPage />
-  if (user) return <Navigate to="/app/dashboard" replace />
+  if (user) return <Navigate to="/dashboard" replace />
   return <Outlet />
 }
 
@@ -23,5 +23,5 @@ export function RoleRedirect() {
   const { user, loading } = useAuth()
   if (loading) return <CommonLoader fullPage />
   if (!user) return <Navigate to="/login" replace />
-  return <Navigate to="/app/dashboard" replace />
+  return <Navigate to="/dashboard" replace />
 }

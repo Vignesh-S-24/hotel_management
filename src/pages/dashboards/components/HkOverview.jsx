@@ -63,9 +63,9 @@ export default function HkOverview({ data, isLoading }) {
   ]
 
   const workCards = [
-    { key: 'tasks', title: 'My tasks', icon: ClipboardList, counts: data?.myTasks, to: '/app/tasks', empty: 'No tasks right now' },
-    { key: 'stock', title: 'My stock requests', icon: Boxes, counts: data?.myStockRequests, to: '/app/my-stock', empty: 'No stock requests' },
-    { key: 'laundry', title: 'My laundry tasks', icon: Shirt, counts: data?.myLaundryTasks, to: '/app/laundry', empty: 'No laundry tasks' },
+    { key: 'tasks', title: 'My tasks', icon: ClipboardList, counts: data?.myTasks, to: '/tasks', empty: 'No tasks right now' },
+    { key: 'stock', title: 'My stock requests', icon: Boxes, counts: data?.myStockRequests, to: '/my-stock', empty: 'No stock requests' },
+    { key: 'laundry', title: 'My laundry tasks', icon: Shirt, counts: data?.myLaundryTasks, to: '/laundry', empty: 'No laundry tasks' },
   ]
 
   return (
@@ -93,7 +93,7 @@ export default function HkOverview({ data, isLoading }) {
       {/* Next room call-to-action */}
       {!isLoading && nextRoom && (
         <Link
-          to={`/app/cleaning-timer?room=${nextRoom._id}`}
+          to={`/cleaning-timer?room=${nextRoom._id}`}
           className="flex items-center gap-4 rounded-2xl bg-gradient-to-br from-[#1B2A56] via-[#203469] to-[#13204A] p-4 text-white shadow-md transition hover:shadow-lg sm:p-5"
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E3BE6A] text-base font-bold text-[#1B2A56]">
@@ -124,7 +124,7 @@ export default function HkOverview({ data, isLoading }) {
               <BedDouble className="h-4 w-4 text-text-primary" />
               <h2 className="text-sm font-bold text-text-primary sm:text-base">My rooms</h2>
             </div>
-            <Link to="/app/cleaning-timer" className="flex items-center gap-1 text-xs font-semibold text-primary hover:opacity-80">
+            <Link to="/cleaning-timer" className="flex items-center gap-1 text-xs font-semibold text-primary hover:opacity-80">
               Cleaning timer <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -171,7 +171,7 @@ export default function HkOverview({ data, isLoading }) {
                       </span>
                     ) : (
                       <Link
-                        to={`/app/cleaning-timer?room=${room._id}`}
+                        to={`/cleaning-timer?room=${room._id}`}
                         className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                           action.primary
                             ? 'bg-primary text-white hover:bg-primary-hover'
@@ -232,7 +232,7 @@ export default function HkOverview({ data, isLoading }) {
           })}
 
           <Link
-            to="/app/maintenance"
+            to="/maintenance"
             className="flex items-center gap-3 rounded-2xl border border-dashed border-border bg-surface p-4 text-sm transition hover:border-error/40 hover:bg-error-soft/30"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-error-soft text-error">

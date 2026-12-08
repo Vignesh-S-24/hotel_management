@@ -218,7 +218,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
       iconBg: 'bg-amber-100 text-amber-700',
       title: `${cleaningRequired} room${cleaningRequired > 1 ? 's' : ''} need cleaning`,
       subtitle: 'Waiting for a housekeeper',
-      to: '/app/rooms',
+      to: '/rooms',
       cta: 'Assign',
     },
     inspectionPending > 0 && {
@@ -227,7 +227,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
       iconBg: 'bg-purple-50 text-purple-600',
       title: `${inspectionPending} room${inspectionPending > 1 ? 's' : ''} need inspection`,
       subtitle: 'Cleaned and waiting for a check',
-      to: '/app/room-verification',
+      to: '/room-verification',
     },
     recleanRooms > 0 && {
       id: 'reclean',
@@ -235,7 +235,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
       iconBg: 'bg-rose-50 text-rose-600',
       title: `${recleanRooms} room${recleanRooms > 1 ? 's' : ''} need re-cleaning`,
       subtitle: 'Failed inspection, sent back to housekeeping',
-      to: '/app/rooms',
+      to: '/rooms',
     },
     tasksToVerify > 0 && {
       id: 'tasks',
@@ -243,7 +243,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
       iconBg: 'bg-blue-50 text-blue-600',
       title: `${tasksToVerify} task${tasksToVerify > 1 ? 's' : ''} waiting for verification`,
       subtitle: 'Finished by staff, needs approval',
-      to: '/app/tasks',
+      to: '/tasks',
     },
     maintenancePending > 0 && {
       id: 'repair',
@@ -251,7 +251,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
       iconBg: 'bg-red-50 text-red-600',
       title: `${maintenancePending} maintenance request${maintenancePending > 1 ? 's' : ''} pending`,
       subtitle: 'Repairs not started yet',
-      to: '/app/maintenance',
+      to: '/maintenance',
     },
     stockAlertCount > 0 && {
       id: 'stock',
@@ -264,7 +264,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
           .map((s) => s.name || s.itemName || s.item?.name)
           .filter(Boolean)
           .join(', ') || 'Restock soon',
-      to: '/app/stock',
+      to: '/stock',
     },
     staff.hkUnavailable > 0 && {
       id: 'staff',
@@ -272,16 +272,16 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
       iconBg: 'bg-surface-muted text-text-secondary',
       title: `${staff.hkUnavailable} housekeeper${staff.hkUnavailable > 1 ? 's' : ''} busy or away`,
       subtitle: 'Not available for new rooms',
-      to: isOwner ? '/app/users' : '/app/profile',
+      to: isOwner ? '/users' : '/profile',
     },
   ].filter(Boolean)
 
 
   const kpis = [
-    { label: 'Total rooms', value: roomBreakdown.total, hint: `${readyPct}% ready`, icon: BedDouble, iconBg: 'bg-blue-50 text-blue-600', wave: ['#dbeafe', '#93c5fd'], to: '/app/rooms' },
-    { label: 'Ready for guests', value: readyRooms, hint: 'Ready or available', icon: CheckCircle2, iconBg: 'bg-emerald-50 text-emerald-600', wave: ['#d1fae5', '#6ee7b7'], to: '/app/rooms' },
-    { label: 'Being cleaned', value: cleaningRooms, hint: `${inspectionPending} awaiting inspection`, icon: Paintbrush, iconBg: 'bg-amber-50 text-amber-600', wave: ['#fef3c7', '#fcd34d'], to: '/app/rooms' },
-    { label: 'Maintenance', value: maintenancePending, hint: 'Pending requests', icon: Wrench, iconBg: 'bg-rose-50 text-rose-500', wave: ['#ffe4e6', '#fda4af'], to: '/app/maintenance' },
+    { label: 'Total rooms', value: roomBreakdown.total, hint: `${readyPct}% ready`, icon: BedDouble, iconBg: 'bg-blue-50 text-blue-600', wave: ['#dbeafe', '#93c5fd'], to: '/rooms' },
+    { label: 'Ready for guests', value: readyRooms, hint: 'Ready or available', icon: CheckCircle2, iconBg: 'bg-emerald-50 text-emerald-600', wave: ['#d1fae5', '#6ee7b7'], to: '/rooms' },
+    { label: 'Being cleaned', value: cleaningRooms, hint: `${inspectionPending} awaiting inspection`, icon: Paintbrush, iconBg: 'bg-amber-50 text-amber-600', wave: ['#fef3c7', '#fcd34d'], to: '/rooms' },
+    { label: 'Maintenance', value: maintenancePending, hint: 'Pending requests', icon: Wrench, iconBg: 'bg-rose-50 text-rose-500', wave: ['#ffe4e6', '#fda4af'], to: '/maintenance' },
   ]
 
   return (
@@ -328,7 +328,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
               <BarChart3 className="h-4 w-4 text-text-primary" />
               <h2 className="text-sm font-bold text-text-primary sm:text-base">Today&apos;s Operations</h2>
             </div>
-            <Link to="/app/tasks" className="flex items-center gap-1 text-xs font-semibold text-primary hover:opacity-80">
+            <Link to="/tasks" className="flex items-center gap-1 text-xs font-semibold text-primary hover:opacity-80">
               Tasks <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -390,7 +390,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => navigate('/app/rooms')}
+                  onClick={() => navigate('/rooms')}
                   className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-xs transition-colors hover:bg-surface-muted sm:text-sm"
                 >
                   <div className="flex items-center gap-2">
@@ -550,7 +550,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
               <ClipboardCheck className="h-4 w-4 text-text-primary" />
               <h2 className="text-sm font-bold text-text-primary">Tasks by status</h2>
             </div>
-            {isLoading ? <Skeleton className="h-24 rounded-lg" /> : <BarList items={byStatusItems(tasksByStatus, '/app/tasks')} emptyLabel="No tasks" />}
+            {isLoading ? <Skeleton className="h-24 rounded-lg" /> : <BarList items={byStatusItems(tasksByStatus, '/tasks')} emptyLabel="No tasks" />}
           </div>
           <div>
             <div className="mb-3 flex items-center gap-2">
@@ -560,7 +560,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
             {isLoading ? (
               <Skeleton className="h-24 rounded-lg" />
             ) : (
-              <BarList items={byStatusItems(maintenance.byStatus, '/app/maintenance')} emptyLabel="No maintenance requests" />
+              <BarList items={byStatusItems(maintenance.byStatus, '/maintenance')} emptyLabel="No maintenance requests" />
             )}
           </div>
         </div>

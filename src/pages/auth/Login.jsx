@@ -37,7 +37,7 @@ export default function Login() {
     if (!res.ok) {
       setError(res.error)
     } else {
-      navigate('/app/dashboard')
+      navigate('/dashboard')
     }
   }
 

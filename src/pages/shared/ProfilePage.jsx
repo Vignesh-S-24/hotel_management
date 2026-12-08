@@ -21,7 +21,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useChangePassword, useUpdateProfile } from '../../hooks/auth/useAuthHooks'
 import { useUsers, useCreateUser } from '../../hooks/users/useUsersHooks'
-import { ROLE_LABELS } from '../../utils/constants'
+import { ROLES, ROLE_LABELS } from '../../utils/constants'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
@@ -37,7 +37,7 @@ export default function ProfilePage() {
   const updateProfileMutation = useUpdateProfile()
   const changePasswordMutation = useChangePassword()
   const { data: usersRes, isLoading: isUsersLoading } = useUsers(undefined, {
-    enabled: user?.role === 'owner' || user?.role === 'supervisor',
+    enabled: user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR,
   })
   const users = Array.isArray(usersRes?.data?.users)
     ? usersRes.data.users

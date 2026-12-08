@@ -6,10 +6,10 @@ import OpsOverview from './components/OpsOverview'
 import { useRoleDashboard } from './useRoleDashboard'
 
 const QUICK_ACTIONS = [
-  { to: '/app/room-verification', icon: ShieldCheck, label: 'Verify Rooms', tone: 'purple' },
-  { to: '/app/rooms', icon: BedDouble, label: 'Room Status', tone: 'blue' },
-  { to: '/app/floor-walk', icon: Footprints, label: 'Floor Walk', tone: 'sky' },
-  { to: '/app/breakfast-tea', icon: Coffee, label: 'Breakfast & Tea', tone: 'amber' },
+  { to: '/room-verification', icon: ShieldCheck, label: 'Verify Rooms', tone: 'purple' },
+  { to: '/rooms', icon: BedDouble, label: 'Room Status', tone: 'blue' },
+  { to: '/floor-walk', icon: Footprints, label: 'Floor Walk', tone: 'sky' },
+  { to: '/breakfast-tea', icon: Coffee, label: 'Breakfast & Tea', tone: 'amber' },
 ]
 
 export default function FrontOfficeDashboard() {

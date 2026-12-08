@@ -48,7 +48,7 @@ const navigate = useNavigate()
       const next = switchRole(targetRole)
       if (!next) return
       toast.info(`Switched Role: ${ROLE_LABELS[next.role]}`)
-      navigate('/app/dashboard')
+      navigate('/dashboard')
     })
   }
 
@@ -146,7 +146,7 @@ const navigate = useNavigate()
                     type="button"
                     onClick={() => {
                       setMenuOpen(false)
-                      navigate('/app/profile')
+                      navigate('/profile')
                     }}
                     className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-text-primary hover:bg-surface-muted transition-colors"
                   >

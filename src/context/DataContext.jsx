@@ -137,7 +137,7 @@ const buildSeed = () => ({
       message: 'Housekeeping Murugan Velu submitted cleaning proof photos for Room 202.',
       type: 'room',
       audience: [ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER],
-      link: '/app/rooms',
+      link: '/rooms',
       createdAt: new Date(Date.now() - 600000).toISOString(),
       readBy: [],
     },
@@ -147,7 +147,7 @@ const buildSeed = () => ({
       message: 'Supervisor Rajesh assigned 1st Floor Elevator Sanitization to HK staff.',
       type: 'housekeeping',
       audience: ['s-hk1', ROLES.SUPERVISOR, ROLES.OWNER],
-      link: '/app/tasks',
+      link: '/tasks',
       createdAt: new Date(Date.now() - 3600000).toISOString(),
       readBy: ['s-hk1'],
     },
@@ -157,7 +157,7 @@ const buildSeed = () => ({
       message: 'Disinfectant Multi-Surface Chemical has reached 7 cans (minimum threshold: 8 cans).',
       type: 'inventory',
       audience: [ROLES.SUPERVISOR, ROLES.OWNER],
-      link: '/app/stock',
+      link: '/stock',
       createdAt: new Date(Date.now() - 7200000).toISOString(),
       readBy: [],
     },
@@ -318,7 +318,7 @@ export function DataProvider({ children }) {
         message: `Supervisor assigned you a ${taskData.priority.toUpperCase()} priority task due at ${taskData.dueTime}.`,
         type: 'housekeeping',
         audience: [taskData.assignedToId, ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/tasks',
+        link: '/tasks',
       })
     },
     [mutate, user, addLog, addNotification]
@@ -364,7 +364,7 @@ export function DataProvider({ children }) {
         message: `${user?.name || 'Staff'} submitted proof photos for "${targetTask?.title || 'task'}" for supervisor approval.`,
         type: 'inspection',
         audience: [ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/tasks',
+        link: '/tasks',
       })
     },
     [mutate, addLog, addNotification, user]
@@ -395,7 +395,7 @@ export function DataProvider({ children }) {
         message: `Supervisor ${isApproved ? 'approved' : 'rejected with rework required'} "${taskTarget?.title || 'task'}": ${verificationRemarks}`,
         type: 'inspection',
         audience: taskTarget?.assignedToId ? [taskTarget.assignedToId, ROLES.SUPERVISOR, ROLES.OWNER] : 'all',
-        link: '/app/tasks',
+        link: '/tasks',
       })
     },
     [mutate, user, addLog, addNotification]
@@ -420,7 +420,7 @@ export function DataProvider({ children }) {
         message: `Supervisor completed ${inspection.shift} inspection on Floor ${inspection.floorNumber} (${inspection.areaName}).`,
         type: 'inspection',
         audience: [ROLES.OWNER, ROLES.SUPERVISOR],
-        link: '/app/floor-walk',
+        link: '/floor-walk',
       })
     },
     [mutate, user, addLog, addNotification]
@@ -468,7 +468,7 @@ export function DataProvider({ children }) {
           : `You have been assigned to perform ${cleaningType.replace('_', ' ')} for Room ${roomNumber}.`,
         type: 'room',
         audience: [assignedHkId, ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/rooms',
+        link: '/rooms',
       })
     },
     [mutate, addLog, addNotification]
@@ -514,7 +514,7 @@ export function DataProvider({ children }) {
         message: `Housekeeping finished cleaning Room ${roomNum} with photo proof. Front Office verification needed.`,
         type: 'room',
         audience: [ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/rooms',
+        link: '/rooms',
       })
     },
     [mutate, addLog, addNotification]
@@ -549,7 +549,7 @@ export function DataProvider({ children }) {
           : `Front office reported issues in Room ${roomNum}: "${verificationRemarks}". Reclean requested.`,
         type: 'room',
         audience: targetHk ? [targetHk, ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER] : 'all',
-        link: '/app/rooms',
+        link: '/rooms',
       })
     },
     [mutate, user, addLog, addNotification]
@@ -578,7 +578,7 @@ export function DataProvider({ children }) {
         message: `Room ${roomNum} is vacated and requires housekeeping cleaning assignment.`,
         type: 'room',
         audience: [ROLES.SUPERVISOR, ROLES.HK, ROLES.OWNER],
-        link: '/app/rooms',
+        link: '/rooms',
       })
     },
     [mutate, addLog, addNotification]
@@ -714,7 +714,7 @@ export function DataProvider({ children }) {
           message: `${itemTarget?.name}: ${damagedQty} damaged, ${missingQty} missing from laundry vendor return.`,
           type: 'inventory',
           audience: [ROLES.SUPERVISOR, ROLES.OWNER],
-          link: '/app/laundry',
+          link: '/laundry',
         })
       }
     },
@@ -824,7 +824,7 @@ export function DataProvider({ children }) {
           message: `${targetItem.name} (${targetItem.category}) is low on stock. Please initiate purchase order.`,
           type: 'inventory',
           audience: [ROLES.SUPERVISOR, ROLES.OWNER],
-          link: '/app/stock',
+          link: '/stock',
         })
       }
     },
@@ -848,7 +848,7 @@ export function DataProvider({ children }) {
         message: `New standard cleaning guidelines posted under ${module.category} for housekeeping employees.`,
         type: 'system',
         audience: [ROLES.HK, ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/training',
+        link: '/training',
       })
     },
     [mutate, addLog, addNotification]
@@ -903,7 +903,7 @@ export function DataProvider({ children }) {
         message: `${user?.name} requested ${requestedQuantity} units of ${createdRequest?.itemName}. Current balance is 0.`,
         type: 'inventory',
         audience: [ROLES.SUPERVISOR, ROLES.FO, ROLES.OWNER],
-        link: '/app/stock',
+        link: '/stock',
       })
       return { ok: true, request: createdRequest }
     },
@@ -935,7 +935,7 @@ export function DataProvider({ children }) {
           message: `Approved quantity: ${approvedQuantity}. Ready for stock issuance.`,
           type: 'inventory',
           audience: [reqTarget?.housekeeperId, ROLES.SUPERVISOR, ROLES.OWNER],
-          link: '/app/stock',
+          link: '/stock',
         })
       } else {
         addLog('Stock Request Rejected', `Rejected request for ${reqTarget?.itemName}: ${rejectionReason}`)
@@ -944,7 +944,7 @@ export function DataProvider({ children }) {
           message: `Reason: ${rejectionReason}`,
           type: 'inventory',
           audience: [reqTarget?.housekeeperId],
-          link: '/app/stock',
+          link: '/stock',
         })
       }
     },
@@ -1037,7 +1037,7 @@ export function DataProvider({ children }) {
         message: `${issuedQuantity} units have been transferred to your personal trolley kit.`,
         type: 'inventory',
         audience: [targetHkId],
-        link: '/app/stock',
+        link: '/stock',
       })
       return { ok: true }
     },
@@ -1135,7 +1135,7 @@ export function DataProvider({ children }) {
         message: `${user?.name} reported ${quantity} ${unit} of ${itemTarget} wasted due to: ${reason}.`,
         type: 'inventory',
         audience: [ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/stock',
+        link: '/stock',
       })
     },
     [mutate, user, addLog, addNotification]
@@ -1186,7 +1186,7 @@ export function DataProvider({ children }) {
         message: `Reported for ${req.roomNumber ? `Room ${req.roomNumber}` : req.commonArea} (${req.category}) - Priority: ${req.priority.toUpperCase()}`,
         type: 'maintenance',
         audience: [ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/maintenance',
+        link: '/maintenance',
       })
     },
     [mutate, user, addLog, addNotification]
@@ -1222,7 +1222,7 @@ export function DataProvider({ children }) {
         message: `Maintenance task #${id} has been transitioned to ${status.toUpperCase()}.`,
         type: 'maintenance',
         audience: [ROLES.SUPERVISOR, ROLES.OWNER, ROLES.FO],
-        link: '/app/maintenance',
+        link: '/maintenance',
       })
     },
     [mutate, user, addLog, addNotification]
@@ -1346,7 +1346,7 @@ export function DataProvider({ children }) {
         message: `${quantity} ${unit} of ${item} wasted on ${date}. Reason: ${reason}.`,
         type: 'system',
         audience: [ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/breakfast-tea',
+        link: '/breakfast-tea',
       })
     },
     [mutate, user, addLog, addNotification]
@@ -1375,7 +1375,7 @@ export function DataProvider({ children }) {
         message: `${entry.outgoingStaff} completed handover to ${entry.incomingStaff}. Notes: "${handoverNotes || 'No urgent issues'}"`,
         type: 'system',
         audience: [ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER],
-        link: '/app/room-verification',
+        link: '/room-verification',
       })
     },
     [mutate, user, addLog, addNotification]

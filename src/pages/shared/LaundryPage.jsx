@@ -14,6 +14,7 @@ import {
   useUpdateLaundryBatch,
 } from '../../hooks/laundry/useLaundryHooks'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
+import { useAuth } from '../../context/AuthContext'
 import { useUsers } from '../../hooks/users/useUsersHooks'
 import CommonButton from '../../components/common/CommonButton'
 import CommonActionMenu from '../../components/common/CommonActionMenu'
@@ -59,9 +60,13 @@ export default function LaundryPage() {
     ...(activeType ? { itemType: activeType } : {}),
     ...(activeStatus ? { status: activeStatus } : {}),
   }
+  const { user } = useAuth()
   const { data: laundryRes, isLoading } = useLaundryBatches(listParams)
   const { data: roomsRes } = useRooms()
-  const { data: hkUsersRes } = useUsers({ role: ROLES.HK })
+  const { data: hkUsersRes } = useUsers(
+    { role: ROLES.HK },
+    { enabled: user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR },
+  )
 
   const createMutation = useCreateLaundryBatch()
   const updateMutation = useUpdateLaundryBatch()

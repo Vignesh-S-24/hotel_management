@@ -16,7 +16,7 @@ export default function RecentAuditLogs({ limit = 10 }) {
     <section className="overflow-hidden rounded-xl border border-border bg-surface">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h2 className="text-sm font-semibold text-text-primary">Latest activity</h2>
-        <Link to="/app/audit-log" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+        <Link to="/audit-log" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
           Full audit log <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </div>

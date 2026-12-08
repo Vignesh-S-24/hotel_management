@@ -6,10 +6,10 @@ import OpsOverview from './components/OpsOverview'
 import { useRoleDashboard } from './useRoleDashboard'
 
 const QUICK_ACTIONS = [
-  { to: '/app/tasks', icon: ClipboardCheck, label: 'Assign Task', tone: 'blue' },
-  { to: '/app/users', icon: Users, label: 'Manage Staff', tone: 'sky' },
-  { to: '/app/reports', icon: BarChart3, label: 'Reports', tone: 'purple' },
-  { to: '/app/stock', icon: Boxes, label: 'Stock', tone: 'emerald' },
+  { to: '/tasks', icon: ClipboardCheck, label: 'Assign Task', tone: 'blue' },
+  { to: '/users', icon: Users, label: 'Manage Staff', tone: 'sky' },
+  { to: '/reports', icon: BarChart3, label: 'Reports', tone: 'purple' },
+  { to: '/stock', icon: Boxes, label: 'Stock', tone: 'emerald' },
 ]
 
 export default function OwnerDashboard() {

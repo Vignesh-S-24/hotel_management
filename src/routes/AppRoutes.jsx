@@ -52,7 +52,7 @@ export default function AppRoutes() {
 
         {/* Authenticated Application */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/app" element={<AppLayout />}>
+          <Route path="/" element={<AppLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />
             
             {/* Common to all authenticated users */}
