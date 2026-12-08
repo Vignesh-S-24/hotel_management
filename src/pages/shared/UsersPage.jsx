@@ -23,6 +23,7 @@ import {
 import { ROLE_LABELS, ROLES } from '../../utils/constants'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
+import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonModal from '../../components/common/CommonModal'
@@ -315,38 +316,30 @@ export default function UsersPage() {
               {
                 key: 'actions',
                 header: 'Actions',
-                render: (u) => (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStaffForDetail(u)}
-                      className="p-1.5 rounded text-primary hover:bg-primary/10 transition-colors"
-                      title="View Details"
-                    >
-                      <Eye className="h-4 w-4" />
-                    </button>
-                    {currentUser?.role === ROLES.OWNER && (
-                      <button
-                        type="button"
-                        onClick={() => setEditingUser({ ...u })}
-                        className="p-1.5 rounded text-muted-foreground hover:bg-surface-muted hover:text-foreground transition-colors"
-                        title="Edit Employee"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                    )}
-                    {currentUser?.role === ROLES.OWNER && (u._id || u.id) !== (currentUser?._id || currentUser?.id) && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(u._id || u.id, u.name)}
-                        className="p-1.5 rounded text-destructive hover:bg-destructive/10 transition-colors"
-                        title="Delete User"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                ),
+                className: 'text-right',
+                render: (u) => {
+                  const isOwner = currentUser?.role === ROLES.OWNER
+                  const isSelf = (u._id || u.id) === (currentUser?._id || currentUser?.id)
+                  return (
+                    <div className="flex justify-end">
+                      <CommonActionMenu
+                        label={`Actions for ${u.name}`}
+                        items={[
+                          { label: 'View details', icon: Eye, onClick: () => setSelectedStaffForDetail(u) },
+                          { label: 'Edit employee', icon: Pencil, hidden: !isOwner, onClick: () => setEditingUser({ ...u }) },
+                          {
+                            label: 'Delete user',
+                            icon: Trash2,
+                            tone: 'danger',
+                            divider: true,
+                            hidden: !isOwner || isSelf,
+                            onClick: () => handleDelete(u._id || u.id, u.name),
+                          },
+                        ]}
+                      />
+                    </div>
+                  )
+                },
               },
             ]}
             pagination={{

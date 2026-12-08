@@ -13,6 +13,7 @@ import {
   History,
   User,
   Package,
+  PlayCircle,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -29,8 +30,8 @@ import {
   MAINTENANCE_CATEGORIES,
   ROLES,
 } from '../../utils/constants'
-import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
+import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonTable from '../../components/common/CommonTable'
@@ -423,36 +424,36 @@ export default function MaintenancePage() {
                 header: 'Actions',
                 className: 'text-right',
                 render: (m) => (
-                  <div className="flex items-center justify-end gap-1.5">
-                    <CommonButton
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setSelectedReq(m)
-                        setShowDetailModal(true)
-                      }}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                    </CommonButton>
-                    {m.status !== 'in_progress' && (
-                      <CommonButton
-                        size="sm"
-                        variant="soft"
-                        onClick={() => handleStartWork(m)}
-                      >
-                        Start Work
-                      </CommonButton>
-                    )}
-                    <CommonButton
-                      size="sm"
-                      variant="success"
-                      onClick={() => {
-                        setSelectedReq(m)
-                        setShowCompleteModal(true)
-                      }}
-                    >
-                      Mark Completed
-                    </CommonButton>
+                  <div className="flex justify-end">
+                    <CommonActionMenu
+                      label={`Actions for ${m.title}`}
+                      items={[
+                        {
+                          label: 'View details',
+                          icon: Eye,
+                          onClick: () => {
+                            setSelectedReq(m)
+                            setShowDetailModal(true)
+                          },
+                        },
+                        {
+                          label: 'Start work',
+                          icon: PlayCircle,
+                          hidden: m.status === 'in_progress',
+                          loading: startMaintMutation.isPending && startMaintMutation.variables?.id === m.id,
+                          onClick: () => handleStartWork(m),
+                        },
+                        {
+                          label: 'Mark completed',
+                          icon: CheckCircle2,
+                          tone: 'success',
+                          onClick: () => {
+                            setSelectedReq(m)
+                            setShowCompleteModal(true)
+                          },
+                        },
+                      ]}
+                    />
                   </div>
                 ),
               },
@@ -521,36 +522,38 @@ export default function MaintenancePage() {
                 header: 'Supervisor Review',
                 className: 'text-right',
                 render: (m) => (
-                  <div className="flex items-center justify-end gap-1.5">
-                    <CommonButton
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setSelectedReq(m)
-                        setShowDetailModal(true)
-                      }}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                    </CommonButton>
-                    {m.status !== 'verified' && (user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR) && (
-                      <CommonButton
-                        size="sm"
-                        variant="success"
-                        onClick={() => handleVerify(m)}
-                      >
-                        Approve (Verify)
-                      </CommonButton>
-                    )}
-                    <CommonButton
-                      size="sm"
-                      variant="danger"
-                      onClick={() => {
-                        setSelectedReq(m)
-                        setShowReopenModal(true)
-                      }}
-                    >
-                      Reopen
-                    </CommonButton>
+                  <div className="flex justify-end">
+                    <CommonActionMenu
+                      label={`Actions for ${m.title}`}
+                      items={[
+                        {
+                          label: 'View details',
+                          icon: Eye,
+                          onClick: () => {
+                            setSelectedReq(m)
+                            setShowDetailModal(true)
+                          },
+                        },
+                        {
+                          label: 'Approve (verify)',
+                          icon: CheckCircle2,
+                          tone: 'success',
+                          hidden: m.status === 'verified' || !(user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR),
+                          loading: verifyMaintMutation.isPending && verifyMaintMutation.variables?.id === m.id,
+                          onClick: () => handleVerify(m),
+                        },
+                        {
+                          label: 'Reopen',
+                          icon: RotateCcw,
+                          tone: 'danger',
+                          divider: true,
+                          onClick: () => {
+                            setSelectedReq(m)
+                            setShowReopenModal(true)
+                          },
+                        },
+                      ]}
+                    />
                   </div>
                 ),
               },

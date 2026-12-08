@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react'
 import {
+  Camera,
   Clock,
+  Eye,
+  LogIn,
+  LogOut,
+  PlayCircle,
+  Search,
+  ShieldCheck,
+  UserCheck,
   Wrench,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -12,6 +20,7 @@ import {
   useAssignRoomHousekeeping,
 } from '../../hooks/rooms/useRoomsHooks'
 import { useUsers } from '../../hooks/users/useUsersHooks'
+import { useDebounce } from '../../hooks/useDebounce'
 import {
 
   ROLES,
@@ -20,6 +29,7 @@ import {
 } from '../../utils/constants'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
+import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
 import CommonInput from '../../components/common/CommonInput'
@@ -37,7 +47,18 @@ import UpdateRoomStatusModal from './rooms/UpdateRoomStatusModal'
 
 export default function RoomsPage() {
   const { user } = useAuth()
-  const { data: roomsRes, isLoading: isRoomsLoading } = useRooms()
+  const [filterFloor, setFilterFloor] = useState('all')
+  const [filterType, setFilterType] = useState('all')
+  const [filterStatus, setFilterStatus] = useState('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const debouncedSearch = useDebounce(searchQuery, 350)
+
+  const { data: roomsRes, isLoading: isRoomsLoading } = useRooms({
+    ...(filterFloor !== 'all' ? { floor: filterFloor } : {}),
+    ...(filterType !== 'all' ? { roomType: filterType } : {}),
+    ...(filterStatus !== 'all' ? { status: filterStatus } : {}),
+    ...(debouncedSearch.trim() ? { roomNumber: debouncedSearch.trim() } : {}),
+  })
   const rawRooms = Array.isArray(roomsRes?.data?.rooms)
     ? roomsRes.data.rooms
     : Array.isArray(roomsRes?.data)
@@ -56,7 +77,10 @@ export default function RoomsPage() {
       })),
     [rawRooms],
   )
-  const { data: hkUsersRes } = useUsers({ role: ROLES.HK })
+  const { data: hkUsersRes } = useUsers(
+    { role: ROLES.HK },
+    { enabled: user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR },
+  )
   const hkStaffList = Array.isArray(hkUsersRes?.data?.users)
     ? hkUsersRes.data.users
     : Array.isArray(hkUsersRes?.data)
@@ -71,9 +95,6 @@ export default function RoomsPage() {
     submitRoomCleaning,
     verifyRoomCleaning,
   } = useData()
-const [filterFloor, setFilterFloor] = useState('all')
-  const [filterType, setFilterType] = useState('all')
-  const [filterStatus, setFilterStatus] = useState('all')
 
   const [selectedRoomForAssign, setSelectedRoomForAssign] = useState(null)
 
@@ -302,6 +323,14 @@ const [filterFloor, setFilterFloor] = useState('all')
 
         {/* Filter Toolbar */}
         <div className="flex flex-wrap items-center gap-2.5">
+          <div className="w-full sm:w-56">
+            <CommonInput
+              icon={Search}
+              placeholder="Search room number..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
           <CommonSelect
             value={filterFloor}
             onChange={(e) => setFilterFloor(e.target.value)}
@@ -374,8 +403,57 @@ const [filterFloor, setFilterFloor] = useState('all')
                 className={`bg-surface rounded-xl border border-border border-t-4 ${getTopBorderClass(room.status)} p-3.5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-3`}
               >
                 <div className="space-y-1.5">
-                  <div className="text-sm font-bold text-text-primary leading-tight">
-                    {room.number}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-sm font-bold text-text-primary leading-tight">
+                      {room.number}
+                    </div>
+                    <CommonActionMenu
+                      label={`Actions for room ${room.number}`}
+                      items={[
+                        { label: 'View details', icon: Eye, onClick: () => setSelectedRoomForDetails(room) },
+                        {
+                          label: 'Check out',
+                          icon: LogOut,
+                          divider: true,
+                          hidden: !(isFO && isOccupied),
+                          onClick: () => setStatusModal({ room, status: ROOM_STATUS.CLEANING_REQUIRED, notes: '' }),
+                        },
+                        {
+                          label: 'Assign housekeeper',
+                          icon: UserCheck,
+                          hidden: !(isSupervisorOrOwner && isNeedsCleaning),
+                          onClick: () => setSelectedRoomForAssign(room),
+                        },
+                        {
+                          label: 'Start cleaning',
+                          icon: PlayCircle,
+                          hidden: !(
+                            (isAssignedToMe || isSupervisorOrOwner) &&
+                            (room.status === ROOM_STATUS.CLEANING_ASSIGNED || room.status === ROOM_STATUS.RE_CLEANING_REQUIRED)
+                          ),
+                          onClick: () => setStatusModal({ room, status: ROOM_STATUS.CLEANING_IN_PROGRESS, notes: '' }),
+                        },
+                        {
+                          label: 'Submit proof',
+                          icon: Camera,
+                          hidden: !((isAssignedToMe || isSupervisorOrOwner) && room.status === ROOM_STATUS.CLEANING_IN_PROGRESS),
+                          onClick: () => setSelectedRoomForClean(room),
+                        },
+                        {
+                          label: 'Verify room',
+                          icon: ShieldCheck,
+                          tone: 'success',
+                          hidden: !(isFO && isVerifyPending),
+                          onClick: () => setSelectedRoomForVerify(room),
+                        },
+                        {
+                          label: 'Check in',
+                          icon: LogIn,
+                          hidden: !(isFO && isReadyOrAvailable),
+                          onClick: () => setStatusModal({ room, status: ROOM_STATUS.NOT_AVAILABLE, notes: '' }),
+                        },
+                      ]}
+                    />
                   </div>
                   <div className="text-xs text-text-secondary truncate">
                     {getFloorLabel(room.floor)} · {room.type}
@@ -390,97 +468,6 @@ const [filterFloor, setFilterFloor] = useState('all')
                   )}
                 </div>
 
-                {/* Action Buttons */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {isFO && isOccupied && (
-                    <CommonButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        setStatusModal({
-                          room,
-                          status: ROOM_STATUS.CLEANING_REQUIRED,
-                          notes: '',
-                        })
-                      }
-                    >
-                      Check out
-                    </CommonButton>
-                  )}
-
-                  {isSupervisorOrOwner && isNeedsCleaning && (
-                    <CommonButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setSelectedRoomForAssign(room)}
-                    >
-                      Assign HK
-                    </CommonButton>
-                  )}
-
-                  {(isAssignedToMe || isSupervisorOrOwner) &&
-                    (room.status === ROOM_STATUS.CLEANING_ASSIGNED ||
-                      room.status === ROOM_STATUS.RE_CLEANING_REQUIRED) && (
-                    <CommonButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        setStatusModal({
-                          room,
-                          status: ROOM_STATUS.CLEANING_IN_PROGRESS,
-                          notes: '',
-                        })
-                      }
-                    >
-                      Start cleaning
-                    </CommonButton>
-                  )}
-
-                  {(isAssignedToMe || isSupervisorOrOwner) &&
-                    room.status === ROOM_STATUS.CLEANING_IN_PROGRESS && (
-                      <CommonButton
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setSelectedRoomForClean(room)}
-                      >
-                        Submit proof
-                      </CommonButton>
-                    )}
-
-                  {isFO && isVerifyPending && (
-                    <CommonButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setSelectedRoomForVerify(room)}
-                    >
-                      Verify
-                    </CommonButton>
-                  )}
-
-                  {isFO && isReadyOrAvailable && (
-                    <CommonButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        setStatusModal({
-                          room,
-                          status: ROOM_STATUS.NOT_AVAILABLE,
-                          notes: '',
-                        })
-                      }
-                    >
-                      Check in
-                    </CommonButton>
-                  )}
-
-                  <CommonButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setSelectedRoomForDetails(room)}
-                  >
-                    Details
-                  </CommonButton>
-                </div>
               </div>
             )
           })}

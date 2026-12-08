@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import {
-  BarChart3,
   Download,
   Filter,
   RotateCcw,
@@ -15,26 +14,47 @@ import {
   ArrowRight,
   Calendar,
 } from 'lucide-react'
-import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
+import {
+  useCleaningReport,
+  useDiningReport,
+  useLaundryReport,
+  useMaintenanceReport,
+  useRoomsReport,
+  useStockIssuanceReport,
+  useStockReport,
+  useSuppliesReport,
+  useTasksReport,
+} from '../../hooks/reports/useReportsHooks'
 import { toast } from 'react-toastify'
 import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import CommonSelect from '../../components/common/CommonSelect'
-import adminBanner from '../../assets/banners/admin-panel.jpg'
 
 export default function ReportsPage() {
   const { users = [] } = useAuth()
-  const {
-    tasks = [],
-    rooms = [],
-    floorInspections = [],
-    maintenanceRequests = [],
-    activityLogs = [],
-  } = useData()
-const [dateFilter, setDateFilter] = useState(() => ({
+  const [dateFilter, setDateFilter] = useState(() => ({
     preset: 'thisMonth',
     ...getPresetRange('thisMonth'),
   }))
+  const reportParams = {
+    ...(dateFilter.from ? { startDate: dateFilter.from } : {}),
+    ...(dateFilter.to ? { endDate: dateFilter.to } : {}),
+  }
+  const { data: roomsReportRes } = useRoomsReport(reportParams)
+  useCleaningReport(reportParams)
+  const { data: tasksReportRes } = useTasksReport(reportParams)
+  const { data: maintReportRes } = useMaintenanceReport(reportParams)
+  useLaundryReport(reportParams)
+  useSuppliesReport(reportParams)
+  useStockReport(reportParams)
+  useStockIssuanceReport(reportParams)
+  useDiningReport(reportParams)
+
+  const tasks = Array.isArray(tasksReportRes?.data) ? tasksReportRes.data : []
+  const rooms = Array.isArray(roomsReportRes?.data) ? roomsReportRes.data : []
+  const floorInspections = []
+  const maintenanceRequests = Array.isArray(maintReportRes?.data) ? maintReportRes.data : []
+  const activityLogs = []
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [selectedStaff, setSelectedStaff] = useState('all')
   const [selectedFacility, setSelectedFacility] = useState('all')

@@ -2,7 +2,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import CommonDropdown from './CommonDropdown'
 import { PAGE_SIZE_OPTIONS } from '../../utils/constants'
 
-export default function CommonPagination({ page, pageSize, total, onPageChange, onPageSizeChange }) {
+export default function CommonPagination({ page, pageSize, total, onPageChange, onPageSizeChange, pageSizeOptions = PAGE_SIZE_OPTIONS }) {
+  // Always include the current size so the select never renders blank.
+  const sizes = [...new Set([...pageSizeOptions, Number(pageSize)])].filter(Boolean).sort((a, b) => a - b)
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(total, page * pageSize)
@@ -27,7 +29,7 @@ export default function CommonPagination({ page, pageSize, total, onPageChange, 
               className="w-16"
               value={pageSize}
               onChange={(v) => onPageSizeChange(Number(v))}
-              options={PAGE_SIZE_OPTIONS.map((n) => ({ value: n, label: String(n) }))}
+              options={sizes.map((n) => ({ value: n, label: String(n) }))}
               label="Rows per page"
             />
           </div>

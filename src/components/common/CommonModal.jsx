@@ -33,7 +33,7 @@ export default function CommonModal({ open, onClose, title, description, childre
           </button>
         </header>
         <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <footer className="flex flex-col-reverse gap-2 border-t border-border px-5 py-3 sm:flex-row sm:justify-end">{footer}</footer>}
+        {footer && <footer className="flex flex-col-reverse gap-2 [&_a]:h-9 [&_button]:h-9 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-end">{footer}</footer>}
       </div>
     </div>,
     document.body,

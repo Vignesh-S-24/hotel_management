@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Coffee,
   Utensils,
@@ -8,83 +8,204 @@ import {
   Sun,
   Sunset,
   Moon,
+  Eye,
+  Pencil,
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
+import {
+  useCreateDiningRecord,
+  useDeleteDiningRecord,
+  useDiningDailySummary,
+  useDiningMonthlySummary,
+  useDiningRecords,
+  useUpdateDiningRecord,
+} from '../../hooks/dining/useDiningHooks'
+import { extractList, extractTotal, getId, refName } from '../../utils/apiData'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
+import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonTable from '../../components/common/CommonTable'
+import CommonConfirmDialog from '../../components/common/CommonConfirmDialog'
+import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import RecordMealModal from './breakfast-tea/RecordMealModal'
 import RecordTeaCoffeeModal from './breakfast-tea/RecordTeaCoffeeModal'
 import RecordWastageModal from './breakfast-tea/RecordWastageModal'
+import DiningRecordDetails from './breakfast-tea/DiningRecordDetails'
+
+const MEAL_TABS = { all_meals: '', breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner' }
+const MEAL_KEYS = ['breakfast', 'lunch', 'dinner']
+
+const titleCase = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '')
+const toNum = (v) => {
+  const n = Number(v)
+  return Number.isFinite(n) ? n : 0
+}
+const guestsOf = (v) => (v && typeof v === 'object' ? toNum(v.guestCount ?? v.totalGuests ?? v.total ?? v.count) : toNum(v))
+
+/**
+ * Normalises a daily/monthly dining summary into { breakfast, lunch, dinner, total }.
+ * Accepts either a list of { mealType, guestCount } rows or an object keyed by meal type.
+ */
+const summarizeByMeal = (res) => {
+  const out = { breakfast: 0, lunch: 0, dinner: 0, total: 0 }
+  const payload = res?.data ?? res
+  if (!payload || typeof payload !== 'object') return out
+  const rows = Array.isArray(payload)
+    ? payload
+    : ['meals', 'summary', 'byMealType', 'items'].map((k) => payload[k]).find(Array.isArray)
+  if (rows) {
+    rows.forEach((r) => {
+      const key = String(r.mealType || r._id || '').toLowerCase()
+      if (MEAL_KEYS.includes(key)) out[key] += guestsOf(r)
+    })
+  } else {
+    const src = [payload.byMealType, payload.meals, payload.summary].find((v) => v && typeof v === 'object') || payload
+    MEAL_KEYS.forEach((k) => {
+      out[k] = guestsOf(src[k])
+    })
+  }
+  const explicitTotal = payload.totalGuests ?? payload.guestCount ?? (typeof payload.total === 'number' ? payload.total : undefined)
+  out.total = explicitTotal !== undefined ? toNum(explicitTotal) : out.breakfast + out.lunch + out.dinner
+  return out
+}
+
+const currentMonthValue = () => new Date().toISOString().slice(0, 7)
 
 export default function BreakfastTeaPage() {
+  // Tea/coffee and wastage have no endpoints in the API docs, so they stay on local DataContext.
   const {
-    mealRecords = [],
-    breakfastRecords = [],
     teaCoffeeRecords = [],
     breakfastWastage = [],
-    recordMealCount,
-    recordBreakfastCount,
     recordTeaCoffeeCount,
     recordBreakfastWastage,
   } = useData()
-// Unified list of meals: uses mealRecords, plus falls back to breakfastRecords if not yet in mealRecords
-  const allMeals = (() => {
-    if (mealRecords && mealRecords.length > 0) return mealRecords
-    return (breakfastRecords || []).map((b) => ({
-      ...b,
-      mealType: 'Breakfast',
-    }))
-  })()
 
   // Active view: 'all_meals' | 'breakfast' | 'lunch' | 'dinner' | 'tea_coffee' | 'wastage'
   const [activeTab, setActiveTab] = useState('all_meals')
+  const isMealTab = activeTab in MEAL_TABS
+
+  // GET /dining (paginated, filtered)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [range, setRange] = useState(() => ({ preset: 'thisMonth', ...getPresetRange('thisMonth') }))
+  const mealTypeParam = MEAL_TABS[activeTab]
+  const { data: diningRes, isLoading: isDiningLoading } = useDiningRecords(
+    {
+      page,
+      limit: pageSize,
+      ...(mealTypeParam ? { mealType: mealTypeParam } : {}),
+      ...(range.start ? { fromDate: range.start } : {}),
+      ...(range.end ? { toDate: range.end } : {}),
+    },
+    { enabled: isMealTab },
+  )
+  const totalMeals = extractTotal(diningRes)
+
+  // GET /dining/summary/daily (today) and /dining/summary/monthly (selected month)
+  const todayStr = new Date().toISOString().split('T')[0]
+  const { data: dailyRes } = useDiningDailySummary({ date: todayStr })
+  const [monthValue, setMonthValue] = useState(currentMonthValue)
+  const [yearNum, monthNum] = monthValue.split('-').map(Number)
+  const { data: monthlyRes, isLoading: isMonthlyLoading } = useDiningMonthlySummary(
+    { year: yearNum, month: monthNum },
+    { enabled: Boolean(yearNum && monthNum) },
+  )
+
+  const createDiningMutation = useCreateDiningRecord()
+  const updateDiningMutation = useUpdateDiningRecord()
+  const deleteDiningMutation = useDeleteDiningRecord()
+
+  const meals = useMemo(
+    () =>
+      extractList(diningRes, 'records', 'dining').map((r) => ({
+        ...r,
+        id: getId(r),
+        date: (r.serviceDate || '').slice(0, 10),
+        mealType: titleCase(r.mealType),
+        customersServed: r.guestCount ?? 0,
+        remarks: r.notes,
+        recordedBy: refName(r.recordedBy || r.createdBy),
+      })),
+    [diningRes],
+  )
+
+  const today = useMemo(() => summarizeByMeal(dailyRes), [dailyRes])
+  const monthly = useMemo(() => summarizeByMeal(monthlyRes), [monthlyRes])
 
   // Modals
   const [showMealModal, setShowMealModal] = useState(false)
   const [defaultMealType, setDefaultMealType] = useState('Breakfast')
+  const [editingMeal, setEditingMeal] = useState(null)
+  const [viewMealId, setViewMealId] = useState(null)
+  const [deleteMeal, setDeleteMeal] = useState(null)
   const [showTeaCoffeeModal, setShowTeaCoffeeModal] = useState(false)
   const [showWastageModal, setShowWastageModal] = useState(false)
 
   // Metrics for Today
-  const todayStr = new Date().toISOString().split('T')[0]
-  const todayBreakfast =
-    allMeals.find((r) => r.date === todayStr && r.mealType === 'Breakfast')?.customersServed ||
-    breakfastRecords.find((r) => r.date === todayStr)?.customersServed ||
-    0
-  const todayLunch =
-    allMeals.find((r) => r.date === todayStr && r.mealType === 'Lunch')?.customersServed || 0
-  const todayDinner =
-    allMeals.find((r) => r.date === todayStr && r.mealType === 'Dinner')?.customersServed || 0
+  const todayBreakfast = today.breakfast
+  const todayLunch = today.lunch
+  const todayDinner = today.dinner
 
   const todayTeaCoffee = teaCoffeeRecords.find((r) => r.date === todayStr)?.total || 0
   const todayWastage = breakfastWastage
     .filter((r) => r.date === todayStr)
     .reduce((sum, r) => sum + Number(r.quantity || 0), 0)
 
+  const changeTab = (tab) => {
+    setActiveTab(tab)
+    setPage(1)
+  }
+
   const handleOpenAddMeal = (defaultType = 'Breakfast') => {
+    setEditingMeal(null)
     setDefaultMealType(defaultType)
     setShowMealModal(true)
   }
 
-  const handleSaveMeal = (data) => {
-    if (recordMealCount) {
-      recordMealCount({
-        date: data.mealDate,
-        mealType: data.mealType,
-        customersServed: Number(data.customersServed),
-        remarks: data.mealRemarks,
-      })
-    } else {
-      recordBreakfastCount({
-        date: data.mealDate,
-        customersServed: Number(data.customersServed),
-        remarks: `[${data.mealType}] ${data.mealRemarks}`,
-      })
-    }
+  const handleOpenEditMeal = (record) => {
+    setEditingMeal(record)
+    setShowMealModal(true)
+  }
 
-    toast.success(`${data.mealType} Count Saved`)
+  const optionalCount = (v) => (v === '' || v === undefined || v === null || Number.isNaN(v) ? undefined : Number(v))
+
+  // POST /dining or PATCH /dining/:id
+  const handleSaveMeal = async (data) => {
+    const roomGuestsCount = optionalCount(data.roomGuestsCount)
+    const walkInCount = optionalCount(data.walkInCount)
+    const counts = {
+      guestCount: Number(data.customersServed),
+      ...(roomGuestsCount !== undefined ? { roomGuestsCount } : {}),
+      ...(walkInCount !== undefined ? { walkInCount } : {}),
+      ...(data.mealRemarks ? { notes: data.mealRemarks } : {}),
+    }
+    try {
+      if (editingMeal) {
+        await updateDiningMutation.mutateAsync({ id: editingMeal.id, data: counts })
+      } else {
+        await createDiningMutation.mutateAsync({
+          serviceDate: data.mealDate,
+          mealType: String(data.mealType).toLowerCase(),
+          ...counts,
+        })
+      }
+      return true
+    } catch {
+      /* error toast handled globally by axiosInstance */
+      return false
+    }
+  }
+
+  // DELETE /dining/:id
+  const handleDeleteMeal = async () => {
+    if (!deleteMeal) return
+    try {
+      await deleteDiningMutation.mutateAsync(deleteMeal.id)
+      setDeleteMeal(null)
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
   const handleSaveTeaCoffee = (data) => {
@@ -111,18 +232,6 @@ export default function BreakfastTeaPage() {
 
     toast.warning('Wastage Recorded')
   }
-
-  // Filtered meals list according to active tab
-  const displayedMeals =
-    activeTab === 'all_meals'
-      ? allMeals
-      : activeTab === 'breakfast'
-      ? allMeals.filter((m) => m.mealType === 'Breakfast')
-      : activeTab === 'lunch'
-      ? allMeals.filter((m) => m.mealType === 'Lunch')
-      : activeTab === 'dinner'
-      ? allMeals.filter((m) => m.mealType === 'Dinner')
-      : []
 
   const getMealBadgeTone = (type) => {
     switch (type) {
@@ -230,6 +339,39 @@ export default function BreakfastTeaPage() {
         </div>
       </div>
 
+      {/* Monthly Summary (GET /dining/summary/monthly) */}
+      <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="h-4 w-1 rounded-full bg-gold" aria-hidden />
+            <h2 className="text-sm font-bold text-text-primary">Monthly meal summary</h2>
+          </div>
+          <input
+            type="month"
+            value={monthValue}
+            max={currentMonthValue()}
+            onChange={(e) => e.target.value && setMonthValue(e.target.value)}
+            className="field-control sm:w-44"
+            aria-label="Summary month"
+          />
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 text-xs">
+          {[
+            { label: 'Breakfast', value: monthly.breakfast },
+            { label: 'Lunch', value: monthly.lunch },
+            { label: 'Dinner', value: monthly.dinner },
+            { label: 'Total guests', value: monthly.total },
+          ].map((m) => (
+            <div key={m.label} className="p-2.5 rounded-xl border border-border bg-surface-muted">
+              <span className="text-[10px] text-text-secondary block">{m.label}</span>
+              <span className="font-black text-text-primary text-lg mt-0.5 block">
+                {isMonthlyLoading ? '…' : m.value}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Tab Navigation */}
       <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto">
         <CommonButton
@@ -237,9 +379,9 @@ export default function BreakfastTeaPage() {
           size="md"
           className="text-xs"
           icon={Utensils}
-          onClick={() => setActiveTab('all_meals')}
+          onClick={() => changeTab('all_meals')}
         >
-          All Meals ({allMeals.length})
+          All Meals{activeTab === 'all_meals' ? ` (${totalMeals})` : ''}
         </CommonButton>
 
         <CommonButton
@@ -247,9 +389,9 @@ export default function BreakfastTeaPage() {
           size="md"
           className="text-xs"
           icon={Sun}
-          onClick={() => setActiveTab('breakfast')}
+          onClick={() => changeTab('breakfast')}
         >
-          Breakfast ({allMeals.filter((m) => m.mealType === 'Breakfast').length})
+          Breakfast{activeTab === 'breakfast' ? ` (${totalMeals})` : ''}
         </CommonButton>
 
         <CommonButton
@@ -257,9 +399,9 @@ export default function BreakfastTeaPage() {
           size="md"
           className="text-xs"
           icon={Sunset}
-          onClick={() => setActiveTab('lunch')}
+          onClick={() => changeTab('lunch')}
         >
-          Lunch ({allMeals.filter((m) => m.mealType === 'Lunch').length})
+          Lunch{activeTab === 'lunch' ? ` (${totalMeals})` : ''}
         </CommonButton>
 
         <CommonButton
@@ -267,9 +409,9 @@ export default function BreakfastTeaPage() {
           size="md"
           className="text-xs"
           icon={Moon}
-          onClick={() => setActiveTab('dinner')}
+          onClick={() => changeTab('dinner')}
         >
-          Dinner ({allMeals.filter((m) => m.mealType === 'Dinner').length})
+          Dinner{activeTab === 'dinner' ? ` (${totalMeals})` : ''}
         </CommonButton>
 
         <CommonButton
@@ -277,7 +419,7 @@ export default function BreakfastTeaPage() {
           size="md"
           className="text-xs"
           icon={Coffee}
-          onClick={() => setActiveTab('tea_coffee')}
+          onClick={() => changeTab('tea_coffee')}
         >
           Tea / Coffee ({teaCoffeeRecords.length})
         </CommonButton>
@@ -287,14 +429,14 @@ export default function BreakfastTeaPage() {
           size="md"
           className="text-xs"
           icon={Trash2}
-          onClick={() => setActiveTab('wastage')}
+          onClick={() => changeTab('wastage')}
         >
           Wastage Audit ({breakfastWastage.length})
         </CommonButton>
       </div>
 
       {/* Meal Tables (All, Breakfast, Lunch, Dinner) */}
-      {['all_meals', 'breakfast', 'lunch', 'dinner'].includes(activeTab) && (
+      {isMealTab && (
         <div className="space-y-3">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -303,10 +445,27 @@ export default function BreakfastTeaPage() {
                 {activeTab === 'all_meals' ? 'All meal counts' : `${activeTab} counts`}
               </h2>
             </div>
-            <span className="text-xs text-text-secondary">Official meal service counts</span>
+            <CommonDateRangeFilter
+              value={range}
+              onChange={(v) => {
+                setRange(v)
+                setPage(1)
+              }}
+            />
           </div>
 
           <CommonTable
+            loading={isDiningLoading}
+            pagination={{
+              page,
+              pageSize,
+              total: totalMeals,
+              onPageChange: setPage,
+              onPageSizeChange: (size) => {
+                setPageSize(size)
+                setPage(1)
+              },
+            }}
             columns={[
               {
                 key: 'date',
@@ -347,8 +506,25 @@ export default function BreakfastTeaPage() {
                 header: 'Operational Remarks',
                 render: (r) => <span className="text-xs text-text-secondary italic">{r.remarks || '—'}</span>,
               },
+              {
+                key: 'actions',
+                header: 'Actions',
+                className: 'text-right',
+                render: (r) => (
+                  <div className="flex justify-end">
+                    <CommonActionMenu
+                      label="Meal record actions"
+                      items={[
+                        { label: 'View record', icon: Eye, onClick: () => setViewMealId(r.id) },
+                        { label: 'Edit record', icon: Pencil, onClick: () => handleOpenEditMeal(r) },
+                        { label: 'Delete record', icon: Trash2, tone: 'danger', divider: true, onClick: () => setDeleteMeal(r) },
+                      ]}
+                    />
+                  </div>
+                ),
+              },
             ]}
-            rows={displayedMeals}
+            rows={meals}
             rowKey="id"
           />
         </div>
@@ -476,9 +652,26 @@ export default function BreakfastTeaPage() {
 
       <RecordMealModal
         open={showMealModal}
-        onClose={() => setShowMealModal(false)}
+        onClose={() => {
+          setShowMealModal(false)
+          setEditingMeal(null)
+        }}
         defaultMealType={defaultMealType}
+        record={editingMeal}
+        loading={createDiningMutation.isPending || updateDiningMutation.isPending}
         onSave={handleSaveMeal}
+      />
+
+      <DiningRecordDetails recordId={viewMealId} onClose={() => setViewMealId(null)} />
+
+      <CommonConfirmDialog
+        open={Boolean(deleteMeal)}
+        title="Delete meal record?"
+        message={deleteMeal ? `${deleteMeal.mealType} on ${deleteMeal.date} (${deleteMeal.customersServed} guests) will be removed.` : ''}
+        confirmLabel="Delete"
+        loading={deleteDiningMutation.isPending}
+        onConfirm={handleDeleteMeal}
+        onCancel={() => setDeleteMeal(null)}
       />
 
       <RecordTeaCoffeeModal

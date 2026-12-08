@@ -36,7 +36,9 @@ export default function ProfilePage() {
   const { user } = useAuth()
   const updateProfileMutation = useUpdateProfile()
   const changePasswordMutation = useChangePassword()
-  const { data: usersRes, isLoading: isUsersLoading } = useUsers()
+  const { data: usersRes, isLoading: isUsersLoading } = useUsers(undefined, {
+    enabled: user?.role === 'owner' || user?.role === 'supervisor',
+  })
   const users = Array.isArray(usersRes?.data?.users)
     ? usersRes.data.users
     : Array.isArray(usersRes?.data)

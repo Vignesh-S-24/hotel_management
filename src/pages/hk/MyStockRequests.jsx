@@ -1,45 +1,80 @@
-import { useState } from 'react'
-import {
-  Package,
-  PlusCircle,
-  AlertTriangle,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  HelpCircle,
-  Send,
-} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { AlertTriangle, PlusCircle } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
+import {
+  useCreateStockRequest,
+  useMyStock,
+  useStockItems,
+  useStockRequests,
+} from '../../hooks/stock/useStockHooks'
+import { extractList, extractTotal, getId } from '../../utils/apiData'
+import { formatDate } from '../../utils/formatDate'
 import CommonButton from '../../components/common/CommonButton'
+import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonTable from '../../components/common/CommonTable'
 import { toast } from 'react-toastify'
 import RequestStockModal from './modals/RequestStockModal'
 import ReportWastageModal from './modals/ReportWastageModal'
+import StockRequestDetailsDrawer from '../shared/stock/StockRequestDetailsDrawer'
+import {
+  STOCK_REQUEST_STATUS_TONE,
+  normalizeMyStock,
+  normalizeStockItem,
+  normalizeStockRequest,
+} from '../shared/stock/stockUtils'
+
 export default function MyStockRequests() {
   const { user } = useAuth()
-  const {
-    housekeeperStock,
-    stockRequests,
-    requestStock,
-    recordWastage,
-  } = useData()
-// Filter personal stock for this logged-in HK staff
-  const myStock = (housekeeperStock || []).filter(
-    (h) => h.housekeeperId === user?.staffId || h.housekeeperId === 's-hk1'
-  )
+  // Wastage has no endpoint in api-docs.json yet, so it stays on the local store.
+  const { recordWastage } = useData()
+  const userId = getId(user)
 
-  const myRequests = (stockRequests || []).filter(
-    (sr) => sr.housekeeperId === user?.staffId || sr.housekeeperId === 's-hk1'
-  )
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const [showRequestModal, setShowRequestModal] = useState(false)
   const [selectedStockItem, setSelectedStockItem] = useState(null)
+  const [detailRequest, setDetailRequest] = useState(null)
 
   // Wastage Modal
   const [showWastageModal, setShowWastageModal] = useState(false)
   const [wastageItem, setWastageItem] = useState(null)
+
+  // GET /stock/my-stock: personal issued balances (server scopes to the signed-in employee)
+  const { data: myStockRes, isLoading: isMyStockLoading } = useMyStock()
+  // GET /stock/requests?requestedBy=<me>
+  const { data: requestsRes, isLoading: isRequestsLoading } = useStockRequests(
+    { page, limit: pageSize, ...(userId ? { requestedBy: userId } : {}) },
+    { enabled: Boolean(userId) },
+  )
+  // Central catalogue, loaded only when requesting an item not yet in personal stock
+  const isPickingItem = showRequestModal && !selectedStockItem
+  const { data: catalogueRes, isLoading: isCatalogueLoading } = useStockItems(
+    { page: 1, limit: 100 },
+    { enabled: isPickingItem },
+  )
+  const createRequestMutation = useCreateStockRequest()
+
+  const myStock = useMemo(
+    () => extractList(myStockRes, 'stock', 'items', 'myStock', 'balances').map(normalizeMyStock),
+    [myStockRes],
+  )
+  const myRequests = useMemo(
+    () => extractList(requestsRes, 'requests', 'stockRequests').map(normalizeStockRequest),
+    [requestsRes],
+  )
+  const totalRequests = extractTotal(requestsRes, myRequests.length)
+
+  // Zero-balance rule: only items with no personal balance can be requested.
+  const requestableOptions = useMemo(() => {
+    const heldIds = new Set(myStock.filter((s) => s.currentStock > 0).map((s) => s.itemId))
+    return extractList(catalogueRes, 'items', 'stockItems', 'stock')
+      .map(normalizeStockItem)
+      .filter((s) => s.isActive && !heldIds.has(s.id))
+      .map((s) => ({ value: s.id, label: `${s.name} (${s.unit ?? ''})`, unit: s.unit }))
+  }, [catalogueRes, myStock])
 
   const handleOpenRequest = (item) => {
     // Critical Section 15 Business Rule Check:
@@ -51,21 +86,14 @@ export default function MyStockRequests() {
     setShowRequestModal(true)
   }
 
-  const handleSubmitRequest = (data) => {
-    if (!selectedStockItem) return
-
-    const res = requestStock({
-      itemId: selectedStockItem.itemId,
-      requestedQuantity: Number(data.qty),
-      requestReason: data.reason,
-    })
-
-    if (!res.ok) {
-      toast.error('Stock Request Denied')
-      return
+  const handleSubmitRequest = async (payload) => {
+    try {
+      await createRequestMutation.mutateAsync(payload)
+      return true
+    } catch {
+      /* error toast handled globally by axiosInstance */
+      return false
     }
-
-    toast.success('Stock Request Submitted')
   }
 
   const handleSubmitWastage = (data) => {
@@ -91,6 +119,15 @@ export default function MyStockRequests() {
             Housekeeper Personal Stock & Replenishment
           </h1>
         </div>
+        <CommonButton
+          icon={PlusCircle}
+          onClick={() => {
+            setSelectedStockItem(null)
+            setShowRequestModal(true)
+          }}
+        >
+          New Stock Request
+        </CommonButton>
       </div>
 
       {/* Zero Balance Business Rule Callout */}
@@ -113,6 +150,8 @@ export default function MyStockRequests() {
           <CommonBadge tone="neutral">Assigned to: {user?.name}</CommonBadge>
         </div>
         <CommonTable
+          loading={isMyStockLoading}
+          rowKey="id"
           columns={[
             {
               key: 'itemName',
@@ -127,13 +166,29 @@ export default function MyStockRequests() {
               render: (item) => {
                 const isZero = Number(item.currentStock) === 0
                 return (
-                  <span
-                    className={`font-black text-sm px-2 py-0.5 rounded ${
-                      isZero ? 'bg-rose-500/10 text-rose-600' : 'bg-emerald-500/10 text-emerald-600'
-                    }`}
-                  >
-                    {item.currentStock}
-                  </span>
+                  <div className="flex justify-end">
+                    <CommonActionMenu
+                      label={`Actions for ${item.itemName}`}
+                      items={[
+                        {
+                          label: 'Request stock',
+                          icon: PlusCircle,
+                          disabled: !isZero,
+                          title: isZero ? 'Request replenishment' : 'Available only when your balance is 0',
+                          onClick: () => handleOpenRequest(item),
+                        },
+                        {
+                          label: 'Report wastage',
+                          icon: AlertTriangle,
+                          tone: 'danger',
+                          onClick: () => {
+                            setWastageItem(item)
+                            setShowWastageModal(true)
+                          },
+                        },
+                      ]}
+                    />
+                  </div>
                 )
               },
             },
@@ -191,38 +246,59 @@ export default function MyStockRequests() {
           <h2 className="text-xs font-bold text-text-primary">Stock Request Audit History</h2>
         </div>
         <CommonTable
+          loading={isRequestsLoading}
+          rowKey="id"
+          onRowClick={(req) => setDetailRequest(req)}
+          pagination={{
+            page,
+            pageSize,
+            total: totalRequests,
+            onPageChange: setPage,
+            onPageSizeChange: (size) => {
+              setPageSize(size)
+              setPage(1)
+            },
+          }}
           columns={[
             {
               key: 'requestDate',
               header: 'Requested Date',
               primary: true,
-              render: (req) => new Date(req.requestDate).toLocaleDateString(),
+              render: (req) => formatDate(req.requestDate),
             },
-            { key: 'itemName', header: 'Item', render: (req) => <span className="font-bold text-text-primary">{req.itemName}</span> },
-            { key: 'requestedQuantity', header: 'Requested Qty', render: (req) => <span className="font-semibold text-text-primary">{req.requestedQuantity}</span> },
-            { key: 'approvedQuantity', header: 'Approved Qty', render: (req) => req.approvedQuantity ?? '—' },
-            { key: 'issuedQuantity', header: 'Issued Qty', render: (req) => <span className="font-bold text-emerald-600">{req.issuedQuantity ?? '—'}</span> },
+            {
+              key: 'items',
+              header: 'Items (Requested / Approved / Issued)',
+              render: (req) => (
+                <div className="space-y-0.5">
+                  {req.items.map((l) => (
+                    <div key={l.stockItemId || l.itemName} className="text-xs">
+                      <span className="font-bold text-text-primary">{l.itemName}</span>{' '}
+                      <span className="text-text-secondary">
+                        {l.requestedQuantity} / {l.approvedQuantity ?? '—'} /{' '}
+                        <span className="font-bold text-emerald-600">{l.issuedQuantity ?? '—'}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ),
+            },
             {
               key: 'status',
               header: 'Status',
               render: (req) => (
-                <CommonBadge
-                  tone={
-                    req.status === 'issued'
-                      ? 'success'
-                      : req.status === 'approved'
-                      ? 'info'
-                      : req.status === 'rejected'
-                      ? 'error'
-                      : 'warning'
-                  }
-                >
+                <CommonBadge tone={STOCK_REQUEST_STATUS_TONE[req.status] || 'warning'}>
                   {req.status.toUpperCase()}
                 </CommonBadge>
               ),
             },
-            { key: 'approver', header: 'Approver', render: (req) => req.approver ?? 'Pending' },
-            { key: 'requestReason', header: 'Reason', render: (req) => <span className="italic">{req.requestReason}</span> },
+            { key: 'approver', header: 'Approver', render: (req) => req.reviewedByName ?? 'Pending' },
+            { key: 'notes', header: 'Reason', render: (req) => <span className="italic">{req.notes || '—'}</span> },
+            {
+              key: 'reviewNotes',
+              header: 'Review Notes',
+              render: (req) => <span className="italic">{req.reviewNotes || '—'}</span>,
+            },
           ]}
           rows={myRequests}
         />
@@ -231,9 +307,17 @@ export default function MyStockRequests() {
       <RequestStockModal
         open={showRequestModal}
         item={selectedStockItem}
-        onClose={() => setShowRequestModal(false)}
+        itemOptions={requestableOptions}
+        optionsLoading={isPickingItem && isCatalogueLoading}
+        submitting={createRequestMutation.isPending}
+        onClose={() => {
+          setShowRequestModal(false)
+          setSelectedStockItem(null)
+        }}
         onSubmitRequest={handleSubmitRequest}
       />
+
+      <StockRequestDetailsDrawer request={detailRequest} onClose={() => setDetailRequest(null)} />
 
       <ReportWastageModal
         open={showWastageModal}

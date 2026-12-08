@@ -32,7 +32,7 @@ export default function CommonDrawer({ open, onClose, title, description, childr
           </button>
         </header>
         <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-3">{footer}</footer>}
+        {footer && <footer className="flex flex-wrap items-center justify-end gap-2 [&_a]:h-9 [&_button]:h-9 border-t border-border px-5 py-3">{footer}</footer>}
       </aside>
     </div>,
     document.body,

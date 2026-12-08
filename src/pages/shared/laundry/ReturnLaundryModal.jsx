@@ -6,35 +6,38 @@ import CommonButton from '../../../components/common/CommonButton'
 import CommonInput from '../../../components/common/CommonInput'
 import CommonModal from '../../../components/common/CommonModal'
 import CommonSelect from '../../../components/common/CommonSelect'
+import { itemTypeLabel } from './laundryUtils'
 
+// POST /laundry/{id}/return — { returnedQuantity, damagedQuantity, note }
 const returnSchema = yup.object({
-  itemId: yup.string().required('Laundry item is required'),
-  returnedQty: yup.number().typeError('Must be a number').required('Returned quantity is required').min(1, 'Minimum is 1'),
-  damagedQty: yup.number().typeError('Must be a number').min(0, 'Cannot be negative'),
-  missingQty: yup.number().typeError('Must be a number').min(0, 'Cannot be negative'),
-  notes: yup.string().trim(),
+  batchId: yup.string().required('Laundry batch is required'),
+  returnedQuantity: yup.number().typeError('Must be a number').required('Returned quantity is required').min(1, 'Minimum is 1'),
+  damagedQuantity: yup.number().typeError('Must be a number').min(0, 'Cannot be negative'),
+  note: yup.string().trim(),
 })
 
-export default function ReturnLaundryModal({ open, onClose, laundryItems = [], defaultItemId = '', onReturn }) {
+export default function ReturnLaundryModal({ open, onClose, batches = [], defaultBatchId = '', onReturn }) {
   const {
     control,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: yupResolver(returnSchema),
-    defaultValues: { itemId: defaultItemId || laundryItems[0]?.id || '', returnedQty: '', damagedQty: 0, missingQty: 0, notes: '' },
+    defaultValues: { batchId: '', returnedQuantity: '', damagedQuantity: 0, note: '' },
   })
 
   useEffect(() => {
     if (open) {
-      reset({ itemId: defaultItemId || laundryItems[0]?.id || '', returnedQty: '', damagedQty: 0, missingQty: 0, notes: '' })
+      const batch = batches.find((b) => b.id === defaultBatchId) || batches[0]
+      const pending = batch ? Math.max((batch.sentQuantity || batch.totalQuantity) - batch.returnedQuantity, 0) : ''
+      reset({ batchId: batch?.id || '', returnedQuantity: pending || '', damagedQuantity: 0, note: '' })
     }
-  }, [open, defaultItemId, laundryItems, reset])
+  }, [open, defaultBatchId, batches, reset])
 
-  const handleFormSubmit = (data) => {
-    onReturn(data)
-    onClose()
+  const handleFormSubmit = async (data) => {
+    const ok = await onReturn(data)
+    if (ok !== false) onClose()
   }
 
   return (
@@ -42,46 +45,50 @@ export default function ReturnLaundryModal({ open, onClose, laundryItems = [], d
       open={open}
       onClose={onClose}
       title="Receive Laundry Return"
-      description="Returned fresh items are added automatically to fresh inventory stock."
+      description="Record a full or partial return from the laundry vendor."
     >
       <form onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-4">
         <Controller
-          name="itemId"
+          name="batchId"
           control={control}
           render={({ field }) => (
             <CommonSelect
-              label="Laundry Item"
+              label="Laundry Batch"
               required
+              placeholder={batches.length ? undefined : 'No batches with the vendor'}
               value={field.value}
               onChange={(e) => field.onChange(e.target.value)}
-              error={errors.itemId?.message}
-              options={laundryItems.map((i) => ({
-                value: i.id,
-                label: `${i.name} (With vendor: ${i.sentQty} pcs)`,
+              error={errors.batchId?.message}
+              options={batches.map((b) => ({
+                value: b.id,
+                label: `${itemTypeLabel(b.itemType)}${b.vendorName ? ` · ${b.vendorName}` : ''} (With vendor: ${Math.max(
+                  (b.sentQuantity || b.totalQuantity) - b.returnedQuantity,
+                  0,
+                )} pcs)`,
               }))}
-            />
-          )}
-        />
-
-        <Controller
-          name="returnedQty"
-          control={control}
-          render={({ field }) => (
-            <CommonInput
-              label="Accepted Fresh Quantity (pcs)"
-              type="number"
-              min="0"
-              required
-              {...field}
-              error={errors.returnedQty?.message}
-              placeholder="e.g. 38"
             />
           )}
         />
 
         <div className="grid grid-cols-2 gap-3">
           <Controller
-            name="damagedQty"
+            name="returnedQuantity"
+            control={control}
+            render={({ field }) => (
+              <CommonInput
+                label="Returned Quantity (pcs)"
+                type="number"
+                min="1"
+                required
+                {...field}
+                error={errors.returnedQuantity?.message}
+                placeholder="e.g. 38"
+              />
+            )}
+          />
+
+          <Controller
+            name="damagedQuantity"
             control={control}
             render={({ field }) => (
               <CommonInput
@@ -89,34 +96,20 @@ export default function ReturnLaundryModal({ open, onClose, laundryItems = [], d
                 type="number"
                 min="0"
                 {...field}
-                error={errors.damagedQty?.message}
-              />
-            )}
-          />
-
-          <Controller
-            name="missingQty"
-            control={control}
-            render={({ field }) => (
-              <CommonInput
-                label="Missing Items (pcs)"
-                type="number"
-                min="0"
-                {...field}
-                error={errors.missingQty?.message}
+                error={errors.damagedQuantity?.message}
               />
             )}
           />
         </div>
 
         <Controller
-          name="notes"
+          name="note"
           control={control}
           render={({ field }) => (
             <CommonInput
               label="Reconciliation Notes"
               {...field}
-              error={errors.notes?.message}
+              error={errors.note?.message}
               placeholder="e.g. 2 torn pillow covers billed to vendor"
             />
           )}
@@ -126,8 +119,8 @@ export default function ReturnLaundryModal({ open, onClose, laundryItems = [], d
           <CommonButton variant="secondary" onClick={onClose}>
             Cancel
           </CommonButton>
-          <CommonButton type="submit" variant="success">
-            Accept & Update Fresh Stock
+          <CommonButton type="submit" variant="success" loading={isSubmitting} disabled={!batches.length}>
+            Record Return
           </CommonButton>
         </div>
       </form>

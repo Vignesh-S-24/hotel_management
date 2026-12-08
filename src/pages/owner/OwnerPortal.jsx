@@ -1,30 +1,20 @@
 import { useState } from 'react'
 import {
-  Users,
   ShieldAlert,
   Sliders,
-  DollarSign,
   TrendingDown,
-  Building,
-  Save,
-  CheckCircle,
 } from 'lucide-react'
 import { useData } from '../../context/DataContext'
-import { useAuth } from '../../context/AuthContext'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonInput from '../../components/common/CommonInput'
 import CommonTable from '../../components/common/CommonTable'
 import { toast } from 'react-toastify'
+import RecentAuditLogs from '../shared/audit/RecentAuditLogs'
 export default function OwnerPortal() {
-  const { user } = useAuth()
   const {
     standardConsumptions,
     updateStandardConsumption,
     wastageRecords,
-    activityLogs,
-    rooms,
-    stockItems,
   } = useData()
 const [activeTab, setActiveTab] = useState('standard_consumption')
   const [editingId, setEditingId] = useState(null)
@@ -79,7 +69,7 @@ const [activeTab, setActiveTab] = useState('standard_consumption')
           icon={ShieldAlert}
           onClick={() => setActiveTab('audit_logs')}
         >
-          Audit log ({(activityLogs || []).length})
+          Audit log
         </CommonButton>
       </div>
 
@@ -196,36 +186,7 @@ const [activeTab, setActiveTab] = useState('standard_consumption')
       )}
 
       {/* Tab 3: Complete Security Audit Trail (Section 23 & 28) */}
-      {activeTab === 'audit_logs' && (
-        <div className="space-y-3">
-          <CommonTable
-            columns={[
-              {
-                key: 'timestamp',
-                header: 'Timestamp',
-                primary: true,
-                render: (log) => new Date(log.timestamp).toLocaleString(),
-              },
-              {
-                key: 'action',
-                header: 'Action',
-                render: (log) => <span className="font-bold text-text-primary">{log.action}</span>,
-              },
-              {
-                key: 'user',
-                header: 'User Role',
-                render: (log) => <CommonBadge tone="primary">{log.user}</CommonBadge>,
-              },
-              {
-                key: 'details',
-                header: 'Operational Details',
-                render: (log) => log.details,
-              },
-            ]}
-            rows={activityLogs || []}
-          />
-        </div>
-      )}
+      {activeTab === 'audit_logs' && <RecentAuditLogs />}
     </div>
   )
 }

@@ -8,52 +8,97 @@ import CommonModal from '../../../components/common/CommonModal'
 import CommonSelect from '../../../components/common/CommonSelect'
 import { STOCK_CATEGORIES } from '../../../utils/constants'
 
-const createSchema = yup.object({
+const baseFields = {
   name: yup.string().trim().required('Item name is required').min(2, 'Enter at least 2 characters'),
   category: yup.string().required('Category is required'),
   unit: yup.string().trim().required('Unit is required'),
-  openingStock: yup.number().typeError('Must be a number').required('Opening stock is required').min(0, 'Cannot be negative'),
-  minimumStock: yup.number().typeError('Must be a number').required('Min threshold is required').min(1, 'Minimum is 1'),
-  location: yup.string().trim(),
+  minimumStockLevel: yup.number().typeError('Must be a number').required('Min threshold is required').min(0, 'Cannot be negative'),
+}
+
+const createSchema = yup.object({
+  ...baseFields,
+  sku: yup.string().trim(),
+  availableQuantity: yup.number().typeError('Must be a number').required('Opening stock is required').min(0, 'Cannot be negative'),
+})
+
+const editSchema = yup.object({
+  ...baseFields,
+  isActive: yup.boolean(),
 })
 
 const DEFAULT_VALUES = {
   name: '',
+  sku: '',
   category: 'Laundry',
-  openingStock: 50,
-  minimumStock: 20,
   unit: 'pcs',
-  location: 'Main Store',
+  availableQuantity: 50,
+  minimumStockLevel: 20,
+  isActive: true,
 }
 
-export default function AddStockItemModal({ open, onClose, onCreate }) {
+/**
+ * Create (POST /stock) or edit (PATCH /stock/:id) a central stock item.
+ * Pass `item` to edit; the form then shows only the fields the PATCH payload accepts.
+ */
+export default function AddStockItemModal({ open, item, onClose, onCreate, onUpdate, submitting = false }) {
+  const isEdit = Boolean(item)
   const {
     control,
     handleSubmit,
     reset,
     formState: { errors },
   } = useForm({
-    resolver: yupResolver(createSchema),
+    resolver: yupResolver(isEdit ? editSchema : createSchema),
     defaultValues: DEFAULT_VALUES,
   })
 
   useEffect(() => {
-    if (open) {
-      reset(DEFAULT_VALUES)
-    }
-  }, [open, reset])
+    if (!open) return
+    reset(
+      isEdit
+        ? {
+            ...DEFAULT_VALUES,
+            name: item.name ?? '',
+            category: item.category ?? 'Others',
+            unit: item.unit ?? 'pcs',
+            minimumStockLevel: item.minimumStockLevel ?? 0,
+            isActive: item.isActive ?? true,
+          }
+        : DEFAULT_VALUES,
+    )
+  }, [open, isEdit, item, reset])
 
-  const handleFormSubmit = (data) => {
-    onCreate(data)
-    onClose()
+  const handleFormSubmit = async (data) => {
+    const ok = isEdit
+      ? await onUpdate(item, {
+          name: data.name,
+          category: data.category,
+          unit: data.unit,
+          minimumStockLevel: Number(data.minimumStockLevel),
+          isActive: Boolean(data.isActive),
+        })
+      : await onCreate({
+          name: data.name,
+          ...(data.sku ? { sku: data.sku } : {}),
+          category: data.category,
+          unit: data.unit,
+          availableQuantity: Number(data.availableQuantity),
+          minimumStockLevel: Number(data.minimumStockLevel),
+        })
+    if (ok !== false) onClose()
+  }
+
+  const categoryOptions = STOCK_CATEGORIES.map((c) => ({ value: c, label: c }))
+  if (isEdit && item?.category && !STOCK_CATEGORIES.includes(item.category)) {
+    categoryOptions.push({ value: item.category, label: item.category })
   }
 
   return (
     <CommonModal
       open={open}
       onClose={onClose}
-      title="Add Central Stock Item"
-      description="Create centralized inventory record across hotel operations."
+      title={isEdit ? `Edit Stock Item: ${item?.name}` : 'Add Central Stock Item'}
+      description={isEdit ? 'Update item details. Use Receive / Adjust to change the balance.' : 'Create centralized inventory record across hotel operations.'}
     >
       <form onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-4">
         <Controller
@@ -70,6 +115,16 @@ export default function AddStockItemModal({ open, onClose, onCreate }) {
           )}
         />
 
+        {!isEdit && (
+          <Controller
+            name="sku"
+            control={control}
+            render={({ field }) => (
+              <CommonInput label="SKU" {...field} error={errors.sku?.message} placeholder="e.g. HK-TWL-001" />
+            )}
+          />
+        )}
+
         <div className="grid grid-cols-2 gap-3">
           <Controller
             name="category"
@@ -81,7 +136,7 @@ export default function AddStockItemModal({ open, onClose, onCreate }) {
                 value={field.value}
                 onChange={(e) => field.onChange(e.target.value)}
                 error={errors.category?.message}
-                options={STOCK_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                options={categoryOptions}
               />
             )}
           />
@@ -102,56 +157,63 @@ export default function AddStockItemModal({ open, onClose, onCreate }) {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Controller
-            name="openingStock"
-            control={control}
-            render={({ field }) => (
-              <CommonInput
-                label="Opening Stock"
-                type="number"
-                min="0"
-                required
-                {...field}
-                error={errors.openingStock?.message}
-              />
-            )}
-          />
+          {!isEdit && (
+            <Controller
+              name="availableQuantity"
+              control={control}
+              render={({ field }) => (
+                <CommonInput
+                  label="Opening Stock"
+                  type="number"
+                  min="0"
+                  required
+                  {...field}
+                  error={errors.availableQuantity?.message}
+                />
+              )}
+            />
+          )}
 
           <Controller
-            name="minimumStock"
+            name="minimumStockLevel"
             control={control}
             render={({ field }) => (
               <CommonInput
                 label="Min Stock Threshold"
                 type="number"
-                min="1"
+                min="0"
                 required
                 {...field}
-                error={errors.minimumStock?.message}
+                error={errors.minimumStockLevel?.message}
               />
             )}
           />
-        </div>
 
-        <Controller
-          name="location"
-          control={control}
-          render={({ field }) => (
-            <CommonInput
-              label="Storage Location"
-              {...field}
-              error={errors.location?.message}
-              placeholder="e.g. Electrical Storage Room #2"
+          {isEdit && (
+            <Controller
+              name="isActive"
+              control={control}
+              render={({ field }) => (
+                <CommonSelect
+                  label="Status"
+                  value={field.value ? 'true' : 'false'}
+                  onChange={(e) => field.onChange(e.target.value === 'true')}
+                  options={[
+                    { value: 'true', label: 'Active' },
+                    { value: 'false', label: 'Inactive' },
+                  ]}
+                />
+              )}
             />
           )}
-        />
+        </div>
 
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
           <CommonButton variant="secondary" onClick={onClose}>
             Cancel
           </CommonButton>
-          <CommonButton type="submit" variant="primary">
-            Create Item
+          <CommonButton type="submit" variant="primary" loading={submitting}>
+            {isEdit ? 'Save Changes' : 'Create Item'}
           </CommonButton>
         </div>
       </form>

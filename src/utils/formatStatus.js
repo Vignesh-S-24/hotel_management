@@ -34,6 +34,7 @@ export function formatStatusLabel(value) {
   const key = String(value).trim().toLowerCase()
   if (STATUS_LABELS[key]) return STATUS_LABELS[key]
   return String(value)
-    .replace(/_/g, ' ')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase())
 }

@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react'
 const VARIANTS = {
   primary: 'bg-primary text-white hover:bg-primary-hover shadow-sm',
   secondary: 'border border-border bg-surface text-text-primary hover:bg-surface-muted',
+  outline: 'border border-border bg-surface text-text-primary hover:bg-surface-muted hover:border-text-secondary/40',
   ghost: 'text-text-secondary hover:bg-surface-muted hover:text-text-primary',
   danger: 'bg-error text-white hover:bg-error/90 shadow-sm',
   success: 'bg-success text-white hover:bg-success/90 shadow-sm',
@@ -12,9 +13,9 @@ const VARIANTS = {
 }
 
 const SIZES = {
-  sm: 'px-2.5 py-1 text-xs gap-1.5',
-  md: 'px-3 py-1.5 text-sm gap-1.5',
-  lg: 'px-4 py-2 text-sm gap-2',
+  sm: 'h-8 px-2.5 text-xs gap-1.5',
+  md: 'h-9 px-3 text-sm gap-1.5',
+  lg: 'h-10 px-4 text-sm gap-2',
   icon: 'h-8 w-8 justify-center',
 }
 
@@ -23,7 +24,7 @@ const CommonButton = forwardRef(function CommonButton(
   ref,
 ) {
   const classes = [
-    'inline-flex items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+    'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
     'disabled:pointer-events-none disabled:opacity-50',
     VARIANTS[variant],
     SIZES[size],

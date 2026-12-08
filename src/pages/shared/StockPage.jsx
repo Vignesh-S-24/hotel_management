@@ -1,63 +1,233 @@
-import { useState } from 'react'
-import {
-  Plus,
-  MapPin,
-} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Eye, PackagePlus, Pencil, Plus, SlidersHorizontal } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { useData } from '../../context/DataContext'
+import {
+  useAdjustStockBalance,
+  useCreateStockItem,
+  useRecordStockReceipt,
+  useStockAlerts,
+  useStockItems,
+  useStockRequests,
+  useStockTransactions,
+  useUpdateStockItem,
+} from '../../hooks/stock/useStockHooks'
+import { useDebounce } from '../../hooks/useDebounce'
 import { STOCK_CATEGORIES, ROLES } from '../../utils/constants'
-import { toast } from 'react-toastify'
+import { extractList, extractTotal } from '../../utils/apiData'
+import { formatDateTime } from '../../utils/formatDate'
 import CommonButton from '../../components/common/CommonButton'
+import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonTable from '../../components/common/CommonTable'
 import CommonSearch from '../../components/common/CommonSearch'
+import CommonSelect from '../../components/common/CommonSelect'
+import Tabs from '../../components/shared/Tabs'
 import AddStockItemModal from './stock/AddStockItemModal'
 import StockTransactionModal from './stock/StockTransactionModal'
+import StockItemDetailsDrawer from './stock/StockItemDetailsDrawer'
+import StockRequestDetailsDrawer from './stock/StockRequestDetailsDrawer'
+import {
+  STOCK_REQUEST_STATUS_TONE,
+  STOCK_TX_LABELS,
+  normalizeStockItem,
+  normalizeStockRequest,
+  normalizeStockTx,
+  summarizeLines,
+} from './stock/stockUtils'
+
+const usePager = (initialSize = 10) => {
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(initialSize)
+  const reset = () => setPage(1)
+  const props = (total) => ({
+    page,
+    pageSize,
+    total,
+    onPageChange: setPage,
+    onPageSizeChange: (size) => {
+      setPageSize(size)
+      setPage(1)
+    },
+  })
+  return { page, pageSize, reset, props }
+}
 
 export default function StockPage() {
   const { user } = useAuth()
-  const { stockItems, addStockItem, recordStockTransaction } = useData()
-const [activeCategory, setActiveCategory] = useState('All')
-  const [searchTerm, setSearchTerm] = useState('')
-
-  // Modals
-  const [showAddModal, setShowAddModal] = useState(false)
-  const [selectedStockForTx, setSelectedStockForTx] = useState(null)
-  const [txType, setTxType] = useState('purchase') // 'purchase' | 'usage'
-
   const canManage = user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR
 
-  const filteredItems = stockItems.filter((item) => {
-    if (activeCategory !== 'All' && item.category !== activeCategory) return false
-    if (searchTerm && !item.name.toLowerCase().includes(searchTerm.toLowerCase())) return false
-    return true
+  const [activeTab, setActiveTab] = useState('items')
+  const [activeCategory, setActiveCategory] = useState('All')
+  const [searchTerm, setSearchTerm] = useState('')
+  const debouncedSearch = useDebounce(searchTerm, 400)
+  const [txTypeFilter, setTxTypeFilter] = useState('')
+  const [requestStatus, setRequestStatus] = useState('pending')
+
+  const itemsPager = usePager()
+  const txPager = usePager()
+  const reqPager = usePager()
+
+  // --- Queries ---
+  const { data: itemsRes, isLoading: isItemsLoading } = useStockItems({
+    page: itemsPager.page,
+    limit: itemsPager.pageSize,
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(activeCategory !== 'All' ? { category: activeCategory } : {}),
   })
+  const { data: alertsRes, isLoading: isAlertsLoading } = useStockAlerts()
+  const { data: txRes, isLoading: isTxLoading } = useStockTransactions(
+    {
+      page: txPager.page,
+      limit: txPager.pageSize,
+      ...(txTypeFilter ? { transactionType: txTypeFilter } : {}),
+    },
+    { enabled: activeTab === 'transactions' },
+  )
+  const { data: reqRes, isLoading: isReqLoading } = useStockRequests(
+    {
+      page: reqPager.page,
+      limit: reqPager.pageSize,
+      ...(requestStatus ? { status: requestStatus } : {}),
+    },
+    { enabled: canManage },
+  )
 
-  const handleCreate = (data) => {
-    addStockItem({
-      name: data.name,
-      category: data.category,
-      openingStock: Number(data.openingStock),
-      receivedStock: 0,
-      usedStock: 0,
-      minimumStock: Number(data.minimumStock),
-      unit: data.unit,
-      location: data.location,
-    })
-    toast.success('Stock Item Added')
+  // --- Mutations ---
+  const createItemMutation = useCreateStockItem()
+  const updateItemMutation = useUpdateStockItem()
+  const receiptMutation = useRecordStockReceipt()
+  const adjustMutation = useAdjustStockBalance()
+
+  const stockItems = useMemo(() => extractList(itemsRes, 'items', 'stockItems', 'stock').map(normalizeStockItem), [itemsRes])
+  const alerts = useMemo(() => extractList(alertsRes, 'alerts', 'items', 'stockItems').map(normalizeStockItem), [alertsRes])
+  const transactions = useMemo(() => extractList(txRes, 'transactions').map(normalizeStockTx), [txRes])
+  const requests = useMemo(() => extractList(reqRes, 'requests', 'stockRequests').map(normalizeStockRequest), [reqRes])
+
+  // Modals & drawers
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [editingItem, setEditingItem] = useState(null)
+  const [selectedStockForTx, setSelectedStockForTx] = useState(null)
+  const [txType, setTxType] = useState('receipt') // 'receipt' | 'adjust'
+  const [detailItem, setDetailItem] = useState(null)
+  const [detailRequest, setDetailRequest] = useState(null)
+
+  const handleCreate = async (payload) => {
+    try {
+      await createItemMutation.mutateAsync(payload)
+      return true
+    } catch {
+      /* error toast handled globally by axiosInstance */
+      return false
+    }
   }
 
-  const handleTransaction = (item, data) => {
-    recordStockTransaction(item.id, {
-      type: txType,
-      quantity: Number(data.quantity),
-      notes: data.notes,
-    })
-    toast.info(
-      txType === 'purchase' ? 'Stock Received / Purchased' : 'Stock Usage Logged',
-      `${data.quantity} ${item.unit} updated.`
-    )
+  const handleUpdate = async (item, payload) => {
+    try {
+      await updateItemMutation.mutateAsync({ id: item.id, data: payload })
+      return true
+    } catch {
+      /* error toast handled globally by axiosInstance */
+      return false
+    }
   }
+
+  const handleTransaction = async (item, payload) => {
+    try {
+      if (txType === 'adjust') {
+        await adjustMutation.mutateAsync({ id: item.id, data: payload })
+      } else {
+        await receiptMutation.mutateAsync({ id: item.id, data: payload })
+      }
+      return true
+    } catch {
+      /* error toast handled globally by axiosInstance */
+      return false
+    }
+  }
+
+  const openTx = (item, type) => {
+    setTxType(type)
+    setSelectedStockForTx(item)
+  }
+
+  const openEdit = (item) => {
+    setDetailItem(null)
+    setEditingItem(item)
+  }
+
+  const itemColumns = [
+    {
+      key: 'name',
+      header: 'Item Name & SKU',
+      primary: true,
+      render: (item) => (
+        <div>
+          <div className="font-bold text-text-primary text-sm">{item.name}</div>
+          <div className="text-[11px] text-text-secondary mt-0.5">
+            {item.sku ? `SKU ${item.sku}` : '—'}
+            {!item.isActive && <span className="ml-1.5 text-rose-600 font-semibold">· Inactive</span>}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      render: (item) => (
+        <span className="px-2 py-0.5 rounded font-medium text-[11px] bg-surface-muted border border-border">
+          {item.category || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'availableQuantity',
+      header: 'Available Stock',
+      render: (item) => (
+        <span className="font-black text-sm text-primary">
+          {item.availableQuantity} {item.unit}
+        </span>
+      ),
+    },
+    {
+      key: 'minimumStockLevel',
+      header: 'Alert Level',
+      render: (item) =>
+        item.isLow ? (
+          <CommonBadge tone="error">
+            {item.availableQuantity === 0 ? 'Out of Stock' : 'Low Stock'} (&le; {item.minimumStockLevel})
+          </CommonBadge>
+        ) : (
+          <span className="text-text-secondary text-[11px]">
+            Min: {item.minimumStockLevel} {item.unit}
+          </span>
+        ),
+    },
+    {
+      key: 'actions',
+      header: 'Stock Action',
+      className: 'text-right',
+      render: (item) => (
+        <div className="flex justify-end">
+          <CommonActionMenu
+            label={`Actions for ${item.name}`}
+            items={[
+              { label: 'View details', icon: Eye, onClick: () => setDetailItem(item) },
+              { label: 'Receive stock', icon: PackagePlus, tone: 'success', hidden: !canManage, divider: true, onClick: () => openTx(item, 'receipt') },
+              { label: 'Adjust balance', icon: SlidersHorizontal, hidden: !canManage, onClick: () => openTx(item, 'adjust') },
+              { label: 'Edit item', icon: Pencil, hidden: !canManage, divider: true, onClick: () => openEdit(item) },
+            ]}
+          />
+        </div>
+      ),
+    },
+  ]
+
+  const tabs = [
+    { value: 'items', label: 'Stock Items', count: extractTotal(itemsRes, stockItems.length) },
+    { value: 'alerts', label: 'Low Stock Alerts', count: alerts.length },
+    { value: 'transactions', label: 'Stock Ledger' },
+    ...(canManage ? [{ value: 'requests', label: 'Staff Requests', count: extractTotal(reqRes, requests.length) }] : []),
+  ]
 
   return (
     <div className="space-y-4">
@@ -70,154 +240,210 @@ const [activeCategory, setActiveCategory] = useState('All')
         </div>
 
         {canManage && (
-          <CommonButton
-            variant="primary"
-            icon={Plus}
-            onClick={() => setShowAddModal(true)}
-          >
+          <CommonButton variant="primary" icon={Plus} onClick={() => setShowAddModal(true)}>
             Add Stock Item
           </CommonButton>
         )}
       </div>
 
+      <Tabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
 
+      {activeTab === 'items' && (
+        <>
+          {/* Search and Categories Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              {['All', ...STOCK_CATEGORIES].map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => {
+                    setActiveCategory(cat)
+                    itemsPager.reset()
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
+                    activeCategory === cat
+                      ? 'bg-primary text-white'
+                      : 'bg-surface border border-border text-text-muted hover:text-text'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
 
-      {/* Search and Categories Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto">
-          {['All', ...STOCK_CATEGORIES].map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
-                activeCategory === cat
-                  ? 'bg-primary text-white'
-                  : 'bg-surface border border-border text-text-muted hover:text-text'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+            <div className="w-full sm:w-64">
+              <CommonSearch
+                value={searchTerm}
+                onChange={(v) => {
+                  setSearchTerm(v)
+                  itemsPager.reset()
+                }}
+                placeholder="Search stock item..."
+              />
+            </div>
+          </div>
 
-        <div className="w-full sm:w-64">
-          <CommonSearch
-            value={searchTerm}
-            onChange={setSearchTerm}
-            placeholder="Search stock item..."
+          <CommonTable
+            loading={isItemsLoading}
+            columns={itemColumns}
+            rows={stockItems}
+            rowKey="id"
+            pagination={itemsPager.props(extractTotal(itemsRes, stockItems.length))}
           />
-        </div>
-      </div>
+        </>
+      )}
 
-      {/* Stock Items Table with CommonTable */}
-      <CommonTable
-          columns={[
-            {
-              key: 'name',
-              header: 'Item Name & Location',
-              primary: true,
-              render: (item) => (
-                <div>
-                  <div className="font-bold text-text-primary text-sm">{item.name}</div>
-                  <div className="text-[11px] text-text-secondary flex items-center gap-1 mt-0.5">
-                    <MapPin className="w-3 h-3" /> {item.location}
-                  </div>
-                </div>
-              ),
-            },
-            {
-              key: 'category',
-              header: 'Category',
-              render: (item) => (
-                <span className="px-2 py-0.5 rounded font-medium text-[11px] bg-surface-muted border border-border">
-                  {item.category}
-                </span>
-              ),
-            },
-            {
-              key: 'openingStock',
-              header: 'Opening Stock',
-              render: (item) => `${item.openingStock} ${item.unit}`,
-            },
-            {
-              key: 'receivedStock',
-              header: '+ Received',
-              render: (item) => <span className="text-emerald-700 font-semibold">+{item.receivedStock} {item.unit}</span>,
-            },
-            {
-              key: 'usedStock',
-              header: '- Used',
-              render: (item) => <span className="text-rose-700 font-semibold">-{item.usedStock} {item.unit}</span>,
-            },
-            {
-              key: 'availableStock',
-              header: 'Available Stock',
-              render: (item) => (
-                <span className="font-black text-sm text-primary">
-                  {item.availableStock} {item.unit}
-                </span>
-              ),
-            },
-            {
-              key: 'minimumStock',
-              header: 'Alert Level',
-              render: (item) => {
-                const isLow = item.availableStock <= item.minimumStock
-                return isLow ? (
-                  <CommonBadge tone="error">Low Stock Alert (&le; {item.minimumStock})</CommonBadge>
-                ) : (
-                  <span className="text-text-secondary text-[11px]">
-                    Min: {item.minimumStock} {item.unit}
-                  </span>
-                )
-              },
-            },
-            {
-              key: 'actions',
-              header: 'Stock Action',
-              className: 'text-right',
-              render: (item) => (
-                <div className="flex items-center justify-end gap-1.5">
-                  <CommonButton
-                    variant="soft"
-                    size="sm"
-                    className="text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
-                    onClick={() => {
-                      setSelectedStockForTx(item)
-                      setTxType('purchase')
-                    }}
-                  >
-                    + Receive
-                  </CommonButton>
-                  <CommonButton
-                    variant="soft"
-                    size="sm"
-                    className="text-rose-700 bg-rose-50 hover:bg-rose-100"
-                    onClick={() => {
-                      setSelectedStockForTx(item)
-                      setTxType('usage')
-                    }}
-                  >
-                    - Consume
-                  </CommonButton>
-                </div>
-              ),
-            },
-          ]}
-          rows={filteredItems}
+      {activeTab === 'alerts' && (
+        <CommonTable
+          loading={isAlertsLoading}
+          columns={itemColumns}
+          rows={alerts}
+          rowKey="id"
         />
+      )}
+
+      {activeTab === 'transactions' && (
+        <>
+          <div className="w-full sm:w-64">
+            <CommonSelect
+              label="Movement Type"
+              value={txTypeFilter}
+              onChange={(e) => {
+                setTxTypeFilter(e.target.value)
+                txPager.reset()
+              }}
+              placeholder="All movements"
+              options={Object.entries(STOCK_TX_LABELS).map(([value, label]) => ({ value, label }))}
+            />
+          </div>
+          <CommonTable
+            loading={isTxLoading}
+            rowKey="id"
+            pagination={txPager.props(extractTotal(txRes, transactions.length))}
+            rows={transactions}
+            columns={[
+              {
+                key: 'date',
+                header: 'Date',
+                primary: true,
+                render: (t) => <span className="font-semibold text-text-primary">{formatDateTime(t.date)}</span>,
+              },
+              { key: 'itemName', header: 'Item', render: (t) => <span className="font-bold text-text-primary">{t.itemName}</span> },
+              {
+                key: 'type',
+                header: 'Movement',
+                render: (t) => (
+                  <CommonBadge tone={String(t.type).includes('out') || t.type === 'issue' ? 'error' : 'success'}>
+                    {STOCK_TX_LABELS[t.type] || t.type}
+                  </CommonBadge>
+                ),
+              },
+              { key: 'quantity', header: 'Qty', render: (t) => <span className="font-black">{t.quantity} {t.unit}</span> },
+              {
+                key: 'balanceAfter',
+                header: 'Balance After',
+                render: (t) => t.balanceAfter ?? t.balance ?? '—',
+              },
+              { key: 'performedBy', header: 'By' },
+              { key: 'reason', header: 'Reason / Note', render: (t) => <span className="italic">{t.reason || t.notes || '—'}</span> },
+            ]}
+          />
+        </>
+      )}
+
+      {activeTab === 'requests' && canManage && (
+        <>
+          <div className="w-full sm:w-64">
+            <CommonSelect
+              label="Request Status"
+              value={requestStatus}
+              onChange={(e) => {
+                setRequestStatus(e.target.value)
+                reqPager.reset()
+              }}
+              placeholder="All statuses"
+              options={['pending', 'approved', 'issued', 'rejected'].map((s) => ({
+                value: s,
+                label: s.charAt(0).toUpperCase() + s.slice(1),
+              }))}
+            />
+          </div>
+          <CommonTable
+            loading={isReqLoading}
+            rowKey="id"
+            pagination={reqPager.props(extractTotal(reqRes, requests.length))}
+            rows={requests}
+            onRowClick={(r) => setDetailRequest(r)}
+            columns={[
+              {
+                key: 'requestDate',
+                header: 'Requested',
+                primary: true,
+                render: (r) => <span className="font-semibold text-text-primary">{formatDateTime(r.requestDate)}</span>,
+              },
+              { key: 'requestedByName', header: 'Staff', render: (r) => <span className="font-bold text-text-primary">{r.requestedByName}</span> },
+              { key: 'items', header: 'Items', render: (r) => summarizeLines(r.items) },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (r) => (
+                  <CommonBadge tone={STOCK_REQUEST_STATUS_TONE[r.status] || 'neutral'} dot>
+                    {r.status.toUpperCase()}
+                  </CommonBadge>
+                ),
+              },
+              {
+                key: 'actions',
+                header: 'Review',
+                className: 'text-right',
+                render: (r) => (
+                  <CommonButton
+                    size="sm"
+                    variant={r.status === 'pending' || r.status === 'approved' ? 'primary' : 'outline'}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setDetailRequest(r)
+                    }}
+                  >
+                    {r.status === 'pending' ? 'Review' : r.status === 'approved' ? 'Issue' : 'View'}
+                  </CommonButton>
+                ),
+              },
+            ]}
+          />
+        </>
+      )}
 
       <AddStockItemModal
-        open={showAddModal}
-        onClose={() => setShowAddModal(false)}
+        open={showAddModal || Boolean(editingItem)}
+        item={editingItem}
+        submitting={createItemMutation.isPending || updateItemMutation.isPending}
+        onClose={() => {
+          setShowAddModal(false)
+          setEditingItem(null)
+        }}
         onCreate={handleCreate}
+        onUpdate={handleUpdate}
       />
 
       <StockTransactionModal
         item={selectedStockForTx}
         txType={txType}
+        submitting={receiptMutation.isPending || adjustMutation.isPending}
         onClose={() => setSelectedStockForTx(null)}
         onConfirm={handleTransaction}
+      />
+
+      <StockItemDetailsDrawer
+        item={detailItem}
+        onClose={() => setDetailItem(null)}
+        onEdit={canManage ? openEdit : undefined}
+      />
+
+      <StockRequestDetailsDrawer
+        request={detailRequest}
+        canReview={canManage}
+        onClose={() => setDetailRequest(null)}
       />
     </div>
   )

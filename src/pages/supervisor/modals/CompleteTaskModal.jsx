@@ -7,10 +7,14 @@ import CommonInput from '../../../components/common/CommonInput'
 import CommonModal from '../../../components/common/CommonModal'
 
 const completeTaskSchema = yup.object({
-  completionRemarks: yup.string().trim(),
+  note: yup.string().trim(),
+  submitForVerification: yup.boolean(),
 })
 
-export default function CompleteTaskModal({ open, task, onClose, onConfirmComplete }) {
+const DEFAULT_VALUES = { note: '', submitForVerification: true }
+
+/** Calls onConfirmComplete({ submitForVerification, note }) — the POST /tasks/{id}/complete body. */
+export default function CompleteTaskModal({ open, task, onClose, onConfirmComplete, loading = false }) {
   const {
     control,
     handleSubmit,
@@ -18,18 +22,21 @@ export default function CompleteTaskModal({ open, task, onClose, onConfirmComple
     formState: { errors },
   } = useForm({
     resolver: yupResolver(completeTaskSchema),
-    defaultValues: { completionRemarks: '' },
+    defaultValues: DEFAULT_VALUES,
   })
 
   useEffect(() => {
     if (open) {
-      reset({ completionRemarks: '' })
+      reset(DEFAULT_VALUES)
     }
   }, [open, reset])
 
-  const handleFormSubmit = (data) => {
-    onConfirmComplete(data)
-    onClose()
+  const handleFormSubmit = async (data) => {
+    const ok = await onConfirmComplete({
+      submitForVerification: Boolean(data.submitForVerification),
+      note: data.note || undefined,
+    })
+    if (ok !== false) onClose()
   }
 
   return (
@@ -42,7 +49,7 @@ export default function CompleteTaskModal({ open, task, onClose, onConfirmComple
           <CommonButton variant="secondary" size="md" onClick={onClose}>
             Cancel
           </CommonButton>
-          <CommonButton type="submit" form="complete-task-form" variant="primary" size="md">
+          <CommonButton type="submit" form="complete-task-form" variant="primary" size="md" loading={loading}>
             Submit Completion Proof
           </CommonButton>
         </>
@@ -51,11 +58,14 @@ export default function CompleteTaskModal({ open, task, onClose, onConfirmComple
       <form id="complete-task-form" onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-4">
         <div className="p-3 rounded-lg bg-primary/10 border border-primary/20 text-xs text-text-primary">
           <p className="font-bold">Staff Proof Submission:</p>
-          <p>Submit your task completion note. Task status will transition to <strong>VERIFICATION_PENDING</strong> for supervisor inspection.</p>
+          <p>
+            Submit your task completion note. With verification on, the task moves to{' '}
+            <strong>VERIFICATION_PENDING</strong> for supervisor inspection.
+          </p>
         </div>
 
         <Controller
-          name="completionRemarks"
+          name="note"
           control={control}
           render={({ field }) => (
             <CommonInput
@@ -63,9 +73,25 @@ export default function CompleteTaskModal({ open, task, onClose, onConfirmComple
               multiline
               rows={3}
               {...field}
-              error={errors.completionRemarks?.message}
+              error={errors.note?.message}
               placeholder="e.g. Floor thoroughly mopped and sanitized, waste bin emptied..."
             />
+          )}
+        />
+
+        <Controller
+          name="submitForVerification"
+          control={control}
+          render={({ field }) => (
+            <label className="flex items-center gap-2 text-xs font-semibold text-text-primary cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-border accent-primary"
+                checked={Boolean(field.value)}
+                onChange={(e) => field.onChange(e.target.checked)}
+              />
+              Submit for supervisor verification now
+            </label>
           )}
         />
       </form>
