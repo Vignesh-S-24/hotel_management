@@ -17,8 +17,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { useUsers } from '../../../hooks/users/useUsersHooks'
 import { ROLES } from '../../../utils/constants'
 
-export default function MaintenanceDetails({ ticket, onClose }) {
-  const ticketId = ticket?._id || ticket?.id
+export default function MaintenanceDetails({ ticketId, onClose }) {
   const { data: ticketRes, isLoading } = useMaintenance(ticketId)
   const { user } = useAuth()
   const { data: usersRes } = useUsers(undefined, {
@@ -33,8 +32,8 @@ export default function MaintenanceDetails({ ticket, onClose }) {
   const [editOpen, setEditOpen] = useState(false)
   const [editForm, setEditForm] = useState({ title: '', description: '', priority: 'medium' })
 
-  const detail = ticketRes?.data || ticket
-  if (!detail) return null
+  const detail = ticketRes?.data
+  if (!ticketId) return null
 
   const staffList = Array.isArray(usersRes?.data?.users)
     ? usersRes.data.users
@@ -99,10 +98,10 @@ export default function MaintenanceDetails({ ticket, onClose }) {
   return (
     <>
       <CommonDrawer
-        open={Boolean(ticket)}
+        open={Boolean(ticketId)}
         onClose={onClose}
-        title={detail.title || 'Maintenance Ticket'}
-        description={`${detail.ticketNumber || ''} · ${detail.category || ''}`}
+        title={detail?.title || 'Maintenance Ticket'}
+        description={`${detail?.ticketNumber || ''} · ${detail?.category || ''}`}
         width="sm:max-w-lg"
         footer={
           <div className="flex w-full items-center justify-between">

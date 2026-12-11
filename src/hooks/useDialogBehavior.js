@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react'
 
 const FOCUSABLE = 'a[href],button:not([disabled]),textarea,input:not([disabled]),select,[tabindex]:not([tabindex="-1"])'
 
+// Open dialogs, oldest first. Only the topmost one reacts to Escape / Tab,
+// so a modal opened on top of another closes on its own.
+const openStack = []
+
 // Shared modal/drawer behaviour: Escape to close, body scroll lock,
 // initial focus, focus trap and focus restore.
 export function useDialogBehavior(open, onClose) {
@@ -11,6 +15,8 @@ export function useDialogBehavior(open, onClose) {
 
   useEffect(() => {
     if (!open) return undefined
+    const token = {}
+    openStack.push(token)
     const previous = document.activeElement
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
@@ -20,6 +26,7 @@ export function useDialogBehavior(open, onClose) {
     ;(first ?? panel)?.focus()
 
     const onKey = (e) => {
+      if (openStack[openStack.length - 1] !== token) return
       if (e.key === 'Escape') {
         e.stopPropagation()
         closeRef.current?.()
@@ -40,6 +47,7 @@ export function useDialogBehavior(open, onClose) {
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
+      openStack.splice(openStack.indexOf(token), 1)
       document.body.style.overflow = overflow
       previous?.focus?.()
     }

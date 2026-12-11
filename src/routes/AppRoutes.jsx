@@ -18,6 +18,7 @@ const Dashboard = lazy(() => import('../pages/shared/DashboardPage'))
 const RoomsPage = lazy(() => import('../pages/shared/RoomsPage'))
 const FloorWalkPage = lazy(() => import('../pages/shared/FloorWalkPage'))
 const LaundryPage = lazy(() => import('../pages/shared/LaundryPage'))
+const LaundryDetailPage = lazy(() => import('../pages/shared/LaundryDetailPage'))
 const SuppliesPage = lazy(() => import('../pages/shared/SuppliesPage'))
 const StockPage = lazy(() => import('../pages/shared/StockPage'))
 const ReportsPage = lazy(() => import('../pages/shared/ReportsPage'))
@@ -63,6 +64,7 @@ export default function AppRoutes() {
             <Route path="maintenance" element={<MaintenancePage />} />
             <Route path="supplies" element={<SuppliesPage />} />
             <Route path="laundry" element={<LaundryPage />} />
+            <Route path="laundry/:id" element={<LaundryDetailPage />} />
 
             {/* Owner & Supervisor & FO routes */}
             <Route element={<ProtectedRoute roles={[ROLES.OWNER, ROLES.SUPERVISOR, ROLES.FO]} />}>

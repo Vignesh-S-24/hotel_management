@@ -15,9 +15,9 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { ROLES } from '../../utils/constants'
-import { extractItem, extractList, extractTotal, getId } from '../../utils/apiData'
+import { extractList, extractTotal, getId } from '../../utils/apiData'
 import { formatDate, formatTime } from '../../utils/formatDate'
-import { useCreateFloorWalk, useFloorWalk, useFloorWalks } from '../../hooks/floorWalk/useFloorWalkHooks'
+import { useCreateFloorWalk, useFloorWalks } from '../../hooks/floorWalk/useFloorWalkHooks'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
@@ -28,10 +28,12 @@ import CommonEmptyState from '../../components/common/CommonEmptyState'
 import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import { Skeleton } from '../../components/common/CommonLoader'
 import Tabs from '../../components/shared/Tabs'
+import FloorWalkDetailDrawer from './floor-walk/FloorWalkDetailDrawer'
 import RecordFloorWalkModal from './floor-walk/RecordFloorWalkModal'
 import {
   INSPECTION_TYPES,
   OVERALL_STATUSES,
+  checklistScore,
   floorLabel,
   labelOf,
   normalizeFloorWalk,
@@ -45,17 +47,7 @@ const TILE_TONES = {
   error: 'bg-error-soft text-error',
 }
 
-const checklistScore = (checklist) => {
-  const total = checklist.length
-  const passed = checklist.filter((c) => c.passed).length
-  return { total, passed, percent: total ? Math.round((passed / total) * 100) : null }
-}
 
-const placeOf = (fw) => [floorLabel(fw.floor), fw.location].filter(Boolean).join(' · ') || 'Floor walk'
-
-/* ------------------------------------------------------------------ */
-/* Summary tiles                                                       */
-/* ------------------------------------------------------------------ */
 
 function SummaryTile({ icon: Icon, label, value, hint, tone = 'primary', loading }) {
   return (
@@ -179,189 +171,6 @@ function FloorWalkCardSkeleton() {
 /* Detail drawer body + skeleton                                       */
 /* ------------------------------------------------------------------ */
 
-function SectionTitle({ icon: Icon, children, count }) {
-  return (
-    <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-text-primary">
-      <Icon className="h-3.5 w-3.5 text-primary" aria-hidden />
-      {children}
-      {count !== undefined && <span className="font-normal normal-case text-text-secondary">({count})</span>}
-    </h4>
-  )
-}
-
-function FloorWalkDetail({ fw }) {
-  const tone = statusToneOf(fw.overallStatus)
-  const score = checklistScore(fw.checklist)
-
-  return (
-    <div className="space-y-5">
-      {/* Score hero */}
-      <div className="card flex items-center gap-4 p-4">
-        <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
-          <svg viewBox="0 0 36 36" className="h-16 w-16 -rotate-90" aria-hidden>
-            <circle cx="18" cy="18" r="15.5" fill="none" strokeWidth="3.5" className="stroke-surface-muted" />
-            {score.percent !== null && (
-              <circle
-                cx="18"
-                cy="18"
-                r="15.5"
-                fill="none"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                pathLength="100"
-                strokeDasharray={`${score.percent} 100`}
-                className={tone === 'success' ? 'stroke-success' : tone === 'warning' ? 'stroke-warning' : tone === 'error' ? 'stroke-error' : 'stroke-border'}
-              />
-            )}
-          </svg>
-          <span className="absolute text-sm font-semibold tabular-nums text-text-primary">
-            {score.percent === null ? '—' : `${score.percent}%`}
-          </span>
-        </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <CommonBadge tone={tone} dot>
-            {labelOf(OVERALL_STATUSES, fw.overallStatus)}
-          </CommonBadge>
-          <p className="text-sm font-semibold text-text-primary">
-            {score.percent === null ? 'No checklist recorded' : `${score.passed} of ${score.total} checks passed`}
-          </p>
-          <p className="text-xs text-text-secondary">
-            {labelOf(INSPECTION_TYPES, fw.inspectionType)} inspection
-          </p>
-        </div>
-      </div>
-
-      {/* Facts */}
-      <dl className="grid grid-cols-2 gap-2.5">
-        {[
-          ['Floor', floorLabel(fw.floor) || '—'],
-          ['Location', fw.location || '—'],
-          ['Room', fw.roomNumber ? `Room ${fw.roomNumber}` : '—'],
-          ['Inspected by', fw.inspectedBy],
-          ['Date', fw.inspectedAt ? formatDate(fw.inspectedAt) : '—'],
-          ['Time', fw.inspectedAt ? formatTime(fw.inspectedAt) : '—'],
-        ].map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-xl border border-border bg-surface-muted p-2.5">
-            <dt className="text-[10px] text-text-secondary">{label}</dt>
-            <dd className="mt-0.5 break-words text-xs font-semibold text-text-primary">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {/* Checklist */}
-      {fw.checklist.length > 0 && (
-        <section>
-          <SectionTitle icon={ClipboardCheck} count={fw.checklist.length}>
-            Checklist
-          </SectionTitle>
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-            {fw.checklist.map((c, idx) => (
-              <li key={idx} className="flex items-start gap-2.5 px-3 py-2.5">
-                {c.passed ? (
-                  <CheckCircle2 className="mt-px h-4 w-4 shrink-0 text-success" aria-label="Passed" />
-                ) : (
-                  <XCircle className="mt-px h-4 w-4 shrink-0 text-error" aria-label="Failed" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-text-primary">{c.item}</p>
-                  {c.notes && <p className="mt-0.5 text-[11px] text-text-secondary">{c.notes}</p>}
-                </div>
-                <span className={`shrink-0 text-[11px] font-medium ${c.passed ? 'text-success' : 'text-error'}`}>
-                  {c.passed ? 'Pass' : 'Fail'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Observations */}
-      <section>
-        <SectionTitle icon={FileText}>Observations</SectionTitle>
-        <p className="rounded-xl border border-border bg-surface-muted p-3 text-xs leading-5 text-text-secondary">
-          {fw.observations || 'No observations recorded.'}
-        </p>
-      </section>
-
-      {/* Issues */}
-      {fw.issuesFound.length > 0 && (
-        <section>
-          <SectionTitle icon={AlertTriangle} count={fw.issuesFound.length}>
-            Issues found
-          </SectionTitle>
-          <ul className="space-y-1.5">
-            {fw.issuesFound.map((issue, idx) => (
-              <li key={idx} className="flex items-start gap-2 rounded-lg bg-error-soft px-3 py-2 text-xs text-error">
-                <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span>{issue}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Attachments */}
-      {fw.attachments.length > 0 && (
-        <section>
-          <SectionTitle icon={Paperclip} count={fw.attachments.length}>
-            Attachments
-          </SectionTitle>
-          <div className="grid grid-cols-3 gap-2">
-            {fw.attachments.map((a, idx) =>
-              a.mimeType?.startsWith('image/') ? (
-                <a key={idx} href={a.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-border">
-                  <img src={a.url} alt={a.filename || 'Floor walk attachment'} className="aspect-square w-full object-cover" />
-                </a>
-              ) : (
-                <a
-                  key={idx}
-                  href={a.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-border p-2 text-center text-[11px] text-primary hover:bg-surface-muted"
-                >
-                  <Paperclip className="h-4 w-4" aria-hidden />
-                  <span className="line-clamp-2 break-all">{a.filename || 'File'}</span>
-                </a>
-              ),
-            )}
-          </div>
-        </section>
-      )}
-    </div>
-  )
-}
-
-function FloorWalkDetailSkeleton() {
-  return (
-    <div className="space-y-5" role="status" aria-label="Loading inspection">
-      <div className="card flex items-center gap-4 p-4">
-        <Skeleton className="h-16 w-16 rounded-full" />
-        <div className="flex-1 space-y-2">
-          <Skeleton className="h-5 w-20 rounded-full" />
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-3 w-24" />
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-14 rounded-xl" />
-        ))}
-      </div>
-      <div className="space-y-2">
-        <Skeleton className="h-3 w-24" />
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-10 rounded-lg" />
-        ))}
-      </div>
-      <div className="space-y-2">
-        <Skeleton className="h-3 w-28" />
-        <Skeleton className="h-16 rounded-xl" />
-      </div>
-    </div>
-  )
-}
-
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
@@ -403,7 +212,6 @@ export default function FloorWalkPage() {
 
   const { data: roomsRes } = useRooms()
   const createMutation = useCreateFloorWalk()
-  const detailQuery = useFloorWalk(detailId)
 
   const inspections = useMemo(
     () => extractList(listQuery.data, 'inspections', 'floorWalks', 'floorWalk').map(normalizeFloorWalk),
@@ -435,11 +243,6 @@ export default function FloorWalkPage() {
     const list = [...set].sort((a, b) => a - b)
     return list.length ? list : [1, 2, 3]
   }, [rooms])
-
-  const detail = useMemo(() => {
-    const raw = extractItem(detailQuery.data, 'inspection', 'floorWalk')
-    return raw && getId(raw) ? normalizeFloorWalk(raw) : null
-  }, [detailQuery.data])
 
   const withReset = (setter) => (value) => {
     setter(value)
@@ -624,37 +427,7 @@ export default function FloorWalkPage() {
       )}
 
       {/* Detail drawer — GET /floor-walk/{id} */}
-      <CommonDrawer
-        open={Boolean(detailId)}
-        onClose={() => setDetailId(null)}
-        title={detail ? placeOf(detail) : 'Floor walk inspection'}
-        description={
-          detail?.inspectedAt ? `${formatDate(detail.inspectedAt)} · ${formatTime(detail.inspectedAt)}` : undefined
-        }
-        width="sm:max-w-lg"
-        footer={
-          <CommonButton variant="secondary" onClick={() => setDetailId(null)}>
-            Close
-          </CommonButton>
-        }
-      >
-        {detailQuery.isError ? (
-          <CommonEmptyState
-            variant="error"
-            compact
-            title="Couldn't load this inspection"
-            action={
-              <CommonButton variant="secondary" onClick={() => detailQuery.refetch()}>
-                Retry
-              </CommonButton>
-            }
-          />
-        ) : detailQuery.isLoading || !detail ? (
-          <FloorWalkDetailSkeleton />
-        ) : (
-          <FloorWalkDetail fw={detail} />
-        )}
-      </CommonDrawer>
+      <FloorWalkDetailDrawer detailId={detailId} onClose={() => setDetailId(null)} />
 
       <RecordFloorWalkModal
         open={showLogModal}

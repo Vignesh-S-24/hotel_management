@@ -1,6 +1,5 @@
 import { getId, refName } from '../../../utils/apiData'
 
-// API `inspectionType` values. Confirmed from API data: routine, common_area.
 export const INSPECTION_TYPES = [
   { value: 'routine', label: 'Routine' },
   { value: 'common_area', label: 'Common Area' },
@@ -8,7 +7,6 @@ export const INSPECTION_TYPES = [
   { value: 'follow_up', label: 'Follow-up' },
 ]
 
-// API `overallStatus` enum (confirmed by backend validation): passed | attention_needed | failed.
 export const OVERALL_STATUSES = [
   { value: 'passed', label: 'Passed', tone: 'success' },
   { value: 'attention_needed', label: 'Needs Attention', tone: 'warning' },
@@ -47,5 +45,26 @@ export const normalizeFloorWalk = (fw) => ({
   issuesFound: Array.isArray(fw.issuesFound) ? fw.issuesFound : [],
   attachments: Array.isArray(fw.attachments) ? fw.attachments : [],
   inspectedBy: refName(fw.inspectedBy || fw.createdBy || fw.inspector),
+  // Populated user ref ({ name, employeeId, role }) when the API provides one.
+  inspectorRef: [fw.inspector, fw.inspectedBy, fw.createdBy].find((r) => r && typeof r === 'object') || null,
   inspectedAt: fw.inspectedAt || fw.createdAt,
 })
+
+/** `issuesFound` items may be plain strings or objects ({ description, severity, ... }). */
+export const issueText = (issue) =>
+  typeof issue === 'string' ? issue : issue?.description || issue?.issue || issue?.title || issue?.note || '—'
+
+/** `attachments` items may be plain URLs or objects ({ url, filename, mimeType }). */
+export const attachmentOf = (a) => {
+  const url = typeof a === 'string' ? a : a?.url || a?.path || ''
+  const filename = (typeof a === 'object' && (a?.filename || a?.originalName)) || url.split('/').pop() || 'File'
+  const mimeType = (typeof a === 'object' && a?.mimeType) || ''
+  const isImage = mimeType.startsWith('image/') || /\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(url)
+  return { url, filename, isImage }
+}
+
+export const checklistScore = (checklist) => {
+  const total = checklist.length
+  const passed = checklist.filter((c) => c.passed).length
+  return { total, passed, percent: total ? Math.round((passed / total) * 100) : null }
+}

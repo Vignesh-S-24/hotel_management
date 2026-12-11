@@ -3,9 +3,6 @@ import {
   CheckCircle,
   XCircle,
   Plus,
-  Clock,
-  FileText,
-  AlertTriangle,
   Eye,
   Pencil,
   Trash2,
@@ -51,6 +48,7 @@ import RejectTaskModal from './modals/RejectTaskModal'
 import CompleteTaskModal from './modals/CompleteTaskModal'
 import AssignTaskModal from './modals/AssignTaskModal'
 import TaskProgressModal from './modals/TaskProgressModal'
+import TaskDetailsContent, { TaskDetailsSkeleton } from './TaskDetailsContent'
 
 const STATUS_FILTER_OPTIONS = Object.values(TASK_STATUS).map((s) => ({ value: s, label: TASK_STATUS_LABELS[s] }))
 const PRIORITY_FILTER_OPTIONS = ['low', 'medium', 'high', 'urgent'].map((p) => ({ value: p, label: formatStatusLabel(p) }))
@@ -176,7 +174,11 @@ export default function TaskVerificationPage() {
   const [commentText, setCommentText] = useState('')
 
   // Fresh task details (incl. comments) for the drawer
-  const { data: taskDetailRes, isFetching: isDetailFetching } = useTask(
+  const {
+    data: taskDetailRes,
+    isLoading: isDetailLoading,
+    isFetching: isDetailFetching,
+  } = useTask(
     detailModalOpen ? selectedTask?.id : null,
   )
   const detailTask = useMemo(() => {
@@ -572,9 +574,9 @@ export default function TaskVerificationPage() {
             setDetailModalOpen(false)
             setCommentText('')
           }}
-          title={`Task: ${detailTask.title}`}
-          description={`${formatStatusLabel(detailTask.category)} · Priority: ${detailTask.priority?.toUpperCase() || '—'} · Due: ${detailTask.dueLabel}`}
-          width="sm:max-w-lg"
+          title={detailTask.title || 'Task details'}
+          description={`Task details · Due ${detailTask.dueLabel}`}
+          width="sm:max-w-2xl"
           footer={
             <div className="flex flex-wrap items-center justify-end gap-2 w-full">
               {isSupervisorOrOwner && (
@@ -603,117 +605,11 @@ export default function TaskVerificationPage() {
             </div>
           }
         >
-          <div className="space-y-4 text-xs">
-            {/* KPI Summary Header */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {[
-                { label: 'Status', value: formatStatusLabel(detailTask.status) },
-                { label: 'Assigned Staff', value: detailTask.assignedToName || '—' },
-                { label: 'Category', value: formatStatusLabel(detailTask.category) },
-                { label: 'Due', value: detailTask.dueLabel },
-              ].map((card) => (
-                <div key={card.label} className="min-w-0 p-2.5 rounded-xl border border-border bg-surface-muted">
-                  <span className="text-[10px] text-text-secondary block">{card.label}</span>
-                  <span className="font-bold text-text-primary mt-0.5 block break-words leading-snug" title={card.value}>
-                    {card.value}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {/* Progress */}
-            <div className="p-3 rounded-xl border border-border bg-surface space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-text-primary text-[11px] uppercase tracking-wide">Progress</span>
-                <span className="font-bold text-primary">{detailTask.progressPercent}%</span>
-              </div>
-              <div className="h-2 rounded-full bg-surface-muted overflow-hidden">
-                <div
-                  className="h-full bg-primary rounded-full transition-all"
-                  style={{ width: `${Math.min(100, Math.max(0, detailTask.progressPercent))}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Supervisor Instructions */}
-            <div className="p-3 rounded-xl border border-border bg-surface space-y-1">
-              <span className="font-bold text-text-primary block text-[11px] uppercase tracking-wide flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-primary" />
-                Supervisor Instructions
-              </span>
-              <p className="text-text-secondary leading-relaxed">
-                {detailTask.instructions || 'Standard operation procedure checklist applies. Complete and submit for Level-1 audit.'}
-              </p>
-            </div>
-
-            {/* Staff Work Remarks */}
-            {detailTask.completionRemarks && (
-              <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 space-y-1">
-                <span className="font-bold text-emerald-800 dark:text-emerald-400 block text-[11px] uppercase tracking-wide">
-                  Staff Completion Note
-                </span>
-                <p className="text-text-secondary italic">
-                  &quot;{detailTask.completionRemarks}&quot;
-                </p>
-              </div>
-            )}
-
-            {/* Rejection / Rework Note if present */}
-            {(detailTask.status === TASK_STATUS.REWORK_REQUIRED || detailTask.status === TASK_STATUS.REJECTED) && (
-              <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 space-y-1">
-                <span className="font-bold text-rose-800 dark:text-rose-400 block text-[11px] uppercase tracking-wide flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  Supervisor {detailTask.status === TASK_STATUS.REJECTED ? 'Rejection' : 'Rework Directive'}
-                </span>
-                <p className="text-text-secondary italic">
-                  &quot;{detailTask.reviewNote || 'Work proof rejected by supervisor. Please re-check and resubmit.'}&quot;
-                </p>
-              </div>
-            )}
-
-            {/* Timeline History */}
-            <div>
-              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-primary" />
-                Task Event Timeline
-              </h4>
-              <div className="space-y-2 border-l-2 border-primary/30 pl-3 ml-1.5">
-                <div className="space-y-0.5">
-                  <span className="font-bold text-text-primary block">1. Task Assigned</span>
-                  <span className="text-[11px] text-text-secondary block">
-                    Created and delegated to {detailTask.assignedToName}
-                    {detailTask.assignedRole ? ` (${detailTask.assignedRole.toUpperCase()})` : ''}
-                  </span>
-                </div>
-
-                {detailTask.status !== TASK_STATUS.ASSIGNED && detailTask.status !== TASK_STATUS.PENDING && (
-                  <div className="space-y-0.5">
-                    <span className="font-bold text-text-primary block">2. In Progress</span>
-                    <span className="text-[11px] text-text-secondary block">
-                      Staff started duty. Task status set to IN_PROGRESS.
-                    </span>
-                  </div>
-                )}
-
-                {(detailTask.status === TASK_STATUS.VERIFICATION_PENDING || detailTask.status === TASK_STATUS.VERIFIED) && (
-                  <div className="space-y-0.5">
-                    <span className="font-bold text-amber-600 block">3. Submitted for Verification</span>
-                    <span className="text-[11px] text-text-secondary block">
-                      Completion notes logged. Level-1 supervisor review pending.
-                    </span>
-                  </div>
-                )}
-
-                {detailTask.status === TASK_STATUS.VERIFIED && (
-                  <div className="space-y-0.5">
-                    <span className="font-bold text-emerald-600 block">4. Verified & Closed</span>
-                    <span className="text-[11px] text-text-secondary block">
-                      Supervisor approved work proof. Task marked VERIFIED.
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
+          {isDetailLoading ? (
+            <TaskDetailsSkeleton />
+          ) : (
+          <div className="space-y-5 text-xs">
+            <TaskDetailsContent task={detailTask} userById={userById} />
 
             {/* Comments */}
             <div>
@@ -761,6 +657,7 @@ export default function TaskVerificationPage() {
               </form>
             </div>
           </div>
+          )}
         </CommonDrawer>
       )}
     </div>

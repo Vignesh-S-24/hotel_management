@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Send, RotateCcw, Plus, Eye, Pencil, Trash2, Sparkles } from 'lucide-react'
 import { ROLES } from '../../utils/constants'
-import { extractItem, extractList, extractTotal, getId } from '../../utils/apiData'
-import { formatDateTime } from '../../utils/formatDate'
+import { extractList, extractTotal, getId } from '../../utils/apiData'
 import {
   useCreateLaundryBatch,
   useDeleteLaundryBatch,
-  useLaundryBatch,
   useLaundryBatches,
   useMarkLaundryFresh,
   useReturnLaundryBatch,
@@ -20,10 +19,8 @@ import CommonButton from '../../components/common/CommonButton'
 import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonTable from '../../components/common/CommonTable'
-import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonConfirmDialog from '../../components/common/CommonConfirmDialog'
 import CommonInput from '../../components/common/CommonInput'
-import DetailList from '../../components/shared/DetailList'
 import CollectLaundryModal from './laundry/CollectLaundryModal'
 import DispatchLaundryModal from './laundry/DispatchLaundryModal'
 import ReturnLaundryModal from './laundry/ReturnLaundryModal'
@@ -61,6 +58,7 @@ export default function LaundryPage() {
     ...(activeStatus ? { status: activeStatus } : {}),
   }
   const { user } = useAuth()
+  const navigate = useNavigate()
   const { data: laundryRes, isLoading } = useLaundryBatches(listParams)
   const { data: roomsRes } = useRooms()
   const { data: hkUsersRes } = useUsers(
@@ -104,14 +102,7 @@ export default function LaundryPage() {
   const [deleteBatch, setDeleteBatch] = useState(null)
   const [freshBatch, setFreshBatch] = useState(null)
   const [freshNote, setFreshNote] = useState('')
-  const [detailId, setDetailId] = useState(null)
   const [selectedBatchId, setSelectedBatchId] = useState('')
-
-  const { data: detailRes, isLoading: isDetailLoading } = useLaundryBatch(detailId)
-  const detail = useMemo(() => {
-    const raw = extractItem(detailRes, 'batch', 'laundry', 'laundryBatch')
-    return raw && getId(raw) ? normalizeBatch(raw) : null
-  }, [detailRes])
 
   const sendableBatches = batches.filter(canSend)
   const returnableBatches = batches.filter(canReturn)
@@ -189,7 +180,6 @@ export default function LaundryPage() {
     if (!deleteBatch) return
     try {
       await deleteMutation.mutateAsync(deleteBatch.id)
-      if (detailId === deleteBatch.id) setDetailId(null)
       setDeleteBatch(null)
     } catch {
       /* error toast handled globally by axiosInstance */
@@ -217,41 +207,14 @@ export default function LaundryPage() {
     setShowReturnModal(true)
   }
 
-  const renderActions = (b) => (
-    <div className="flex items-center justify-end gap-1.5 flex-wrap">
-      <CommonButton size="sm" variant="secondary" onClick={() => setDetailId(b.id)} aria-label="View details">
-        <Eye className="w-3.5 h-3.5" />
-      </CommonButton>
-      {canSend(b) && (
-        <CommonButton size="sm" variant="soft" onClick={() => openDispatch(b.id)}>
-          Send
-        </CommonButton>
-      )}
-      {canReturn(b) && (
-        <CommonButton size="sm" variant="success" onClick={() => openReturn(b.id)}>
-          Return
-        </CommonButton>
-      )}
-      {canMarkFresh(b) && (
-        <CommonButton size="sm" variant="success" icon={Sparkles} onClick={() => setFreshBatch(b)}>
-          Mark Fresh
-        </CommonButton>
-      )}
-      <CommonButton size="sm" variant="ghost" onClick={() => setEditBatch(b)} aria-label="Edit batch">
-        <Pencil className="w-3.5 h-3.5" />
-      </CommonButton>
-      <CommonButton size="sm" variant="ghost" onClick={() => setDeleteBatch(b)} aria-label="Delete batch">
-        <Trash2 className="w-3.5 h-3.5 text-error" />
-      </CommonButton>
-    </div>
-  )
+  const openDetails = (b) => navigate(`/laundry/${b.id}`)
 
   const renderRowMenu = (b) => (
     <div className="flex justify-end">
       <CommonActionMenu
         label="Laundry batch actions"
         items={[
-          { label: 'View details', icon: Eye, onClick: () => setDetailId(b.id) },
+          { label: 'View details', icon: Eye, onClick: () => openDetails(b) },
           { label: 'Send for laundry', icon: Send, hidden: !canSend(b), onClick: () => openDispatch(b.id) },
           { label: 'Receive return', icon: RotateCcw, tone: 'success', hidden: !canReturn(b), onClick: () => openReturn(b.id) },
           { label: 'Mark fresh', icon: Sparkles, tone: 'success', hidden: !canMarkFresh(b), onClick: () => setFreshBatch(b) },
@@ -413,68 +376,9 @@ export default function LaundryPage() {
           ]}
           rows={batches}
           rowKey="id"
+          onRowClick={openDetails}
         />
       </div>
-
-      {/* Batch detail drawer — GET /laundry/{id} */}
-      <CommonDrawer
-        open={Boolean(detailId)}
-        onClose={() => setDetailId(null)}
-        title={detail ? `${itemTypeLabel(detail.itemType)} batch` : 'Laundry batch'}
-        description={detail ? `#${detail.id}` : undefined}
-        width="sm:max-w-lg"
-        footer={
-          <CommonButton variant="secondary" onClick={() => setDetailId(null)}>
-            Close
-          </CommonButton>
-        }
-      >
-        {isDetailLoading || !detail ? (
-          <p className="text-sm text-text-secondary">Loading batch…</p>
-        ) : (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center gap-2">
-              <CommonBadge tone={statusTone(detail.status)} dot>
-                {statusLabel(detail.status)}
-              </CommonBadge>
-            </div>
-            <DetailList
-              items={[
-                ['Item type', itemTypeLabel(detail.itemType)],
-                ['Room', detail.roomNumber ? `Room ${detail.roomNumber}` : '—'],
-                ['Collected', `${detail.totalQuantity} pcs`],
-                ['Sent', `${detail.sentQuantity} pcs`],
-                ['Returned', `${detail.returnedQuantity} pcs`],
-                ['Damaged', `${detail.damagedQuantity} pcs`],
-                ['Assigned to', detail.assignedToName],
-                ['Vendor', detail.vendorName || '—'],
-                ['Created', detail.createdAt ? formatDateTime(detail.createdAt) : '—'],
-                ['Updated', detail.updatedAt ? formatDateTime(detail.updatedAt) : '—'],
-                detail.notes ? ['Notes', detail.notes] : null,
-              ]}
-            />
-            {Array.isArray(detail.history) && detail.history.length > 0 && (
-              <div>
-                <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2">Activity</h4>
-                <div className="space-y-2 border-l-2 border-primary/30 pl-3 ml-1.5">
-                  {detail.history.map((h, idx) => (
-                    <div key={getId(h) || idx} className="space-y-0.5">
-                      <div className="font-bold text-text-primary flex items-center justify-between gap-2">
-                        <span>{statusLabel(h.status || h.action)}</span>
-                        <span className="text-[10px] text-text-secondary font-normal">
-                          {h.at || h.createdAt || h.timestamp ? formatDateTime(h.at || h.createdAt || h.timestamp) : ''}
-                        </span>
-                      </div>
-                      {(h.note || h.notes) && <p className="text-[11px] text-text-secondary">{h.note || h.notes}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="pt-2 border-t border-border">{renderActions(detail)}</div>
-          </div>
-        )}
-      </CommonDrawer>
 
       <CollectLaundryModal
         open={showCollectModal}

@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Clock, Pencil, Trash2 } from 'lucide-react'
-import CommonBadge from '../../../components/common/CommonBadge'
+import { Pencil, Trash2 } from 'lucide-react'
 import CommonButton from '../../../components/common/CommonButton'
 import CommonDrawer from '../../../components/common/CommonDrawer'
 import CommonInput from '../../../components/common/CommonInput'
@@ -14,6 +13,8 @@ import {
   useUpdateRoom,
 } from '../../../hooks/rooms/useRoomsHooks'
 import { CLEANING_TYPE_LABELS, ROLES } from '../../../utils/constants'
+import { formatStatusLabel } from '../../../utils/formatStatus'
+import RoomActivityHistory, { RoomActivityHistorySkeleton } from './RoomActivityHistory'
 
 export default function RoomDetails({ room, hkStaffList = [], onClose }) {
   const { user } = useAuth()
@@ -36,12 +37,6 @@ export default function RoomDetails({ room, hkStaffList = [], onClose }) {
   const assignedStaff = hkStaffList.find(
     (u) => (u._id || u.id) === assignedId || u.staffId === assignedId,
   )
-  const historyLogs = Array.isArray(historyRes?.data)
-    ? historyRes.data
-    : Array.isArray(historyRes?.data?.history)
-      ? historyRes.data.history
-      : []
-
   const isOwnerOrSupervisor = user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR
 
   const openEdit = () => {
@@ -87,7 +82,7 @@ export default function RoomDetails({ room, hkStaffList = [], onClose }) {
         onClose={onClose}
         title={`Room ${roomNumber} — Details & History`}
         description={`${roomType} · Floor ${detail.floor}`}
-        width="sm:max-w-lg"
+        width="sm:max-w-xl"
         footer={
           <div className="flex w-full items-center justify-between gap-2">
             {isOwnerOrSupervisor ? (
@@ -109,16 +104,23 @@ export default function RoomDetails({ room, hkStaffList = [], onClose }) {
         }
       >
         {isRoomLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-20 rounded-xl" />
-            <Skeleton className="h-32 rounded-xl" />
+          <div className="space-y-4" role="status" aria-label="Loading room details">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="space-y-1.5 p-2.5 rounded-xl border border-border bg-surface-muted">
+                  <Skeleton className="h-2.5 w-20" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+              ))}
+            </div>
+            <RoomActivityHistorySkeleton withHeading />
           </div>
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
               <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
                 <span className="text-[10px] text-text-secondary block">Current Status</span>
-                <span className="font-bold text-text-primary mt-0.5 block capitalize">{detail.status}</span>
+                <span className="font-bold text-text-primary mt-0.5 block">{formatStatusLabel(detail.status)}</span>
               </div>
               <div className="p-2.5 rounded-xl border border-border bg-surface-muted">
                 <span className="text-[10px] text-text-secondary block">Assigned Housekeeper</span>
@@ -134,39 +136,7 @@ export default function RoomDetails({ room, hkStaffList = [], onClose }) {
               </div>
             </div>
 
-            <div>
-              <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-primary" />
-                Room Activity & Cleaning History
-              </h4>
-              {isHistoryLoading ? (
-                <div className="space-y-2">
-                  <Skeleton className="h-14 rounded-lg" />
-                  <Skeleton className="h-14 rounded-lg" />
-                </div>
-              ) : historyLogs.length === 0 ? (
-                <div className="p-3 rounded-lg border border-border bg-surface-muted text-xs text-text-secondary">
-                  No prior cleaning or verification history recorded yet.
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                  {historyLogs.map((log, idx) => (
-                    <div
-                      key={log._id || log.id || idx}
-                      className="p-2.5 rounded-lg border border-border bg-surface text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between font-semibold text-text-primary">
-                        <CommonBadge variant="info">{log.action || log.status || 'Update'}</CommonBadge>
-                        <span className="text-[10px] text-text-secondary">
-                          {log.createdAt ? new Date(log.createdAt).toLocaleString() : ''}
-                        </span>
-                      </div>
-                      {log.notes && <p className="text-[11px] text-text-secondary">{log.notes}</p>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <RoomActivityHistory historyRes={historyRes} isLoading={isHistoryLoading} />
           </div>
         )}
       </CommonDrawer>
