@@ -14,6 +14,34 @@ const QUICK_ACTIONS = [
 
 export default function SupervisorDashboard() {
   const dashboard = useRoleDashboard(useSupervisorDashboard, 'supervisor')
+  const raw = dashboard.data || {}
+  const cp = raw.cleaningProgress || {}
+
+  const normalizedData = {
+    ...raw,
+    rooms: raw.rooms || {
+      cleaningRequired: cp.cleaningRequired ?? 0,
+      inspectionPending: raw.pendingInspections ?? 0,
+      byStatus: {
+        cleaning_required: cp.cleaningRequired ?? 0,
+        cleaning_assigned: cp.cleaningAssigned ?? 0,
+        cleaning_in_progress: cp.cleaningInProgress ?? 0,
+        re_cleaning_required: cp.reCleaningRequired ?? 0,
+        inspection_pending: raw.pendingInspections ?? 0,
+      },
+    },
+    tasks: raw.tasks ? { ...raw.tasks, byStatus: raw.tasks.byStatus || raw.tasks } : {},
+    maintenance:
+      raw.maintenance ||
+      (raw.maintenanceTickets
+        ? { ...raw.maintenanceTickets, byStatus: raw.maintenanceTickets.byStatus || raw.maintenanceTickets }
+        : {}),
+    stock: raw.stock || { pendingRequests: raw.pendingStockRequests ?? 0 },
+    laundry:
+      raw.laundry ||
+      (raw.laundryStatus ? { ...raw.laundryStatus, byStatus: raw.laundryStatus.byStatus || raw.laundryStatus } : {}),
+  }
+
   return (
     <DashboardShell
       user={dashboard.user}
@@ -24,7 +52,7 @@ export default function SupervisorDashboard() {
       {dashboard.isLoading ? (
         <OpsSkeleton />
       ) : (
-        <OpsOverview d={dashboard.data || {}} quickActions={QUICK_ACTIONS} />
+        <OpsOverview d={normalizedData} quickActions={QUICK_ACTIONS} />
       )}
     </DashboardShell>
   )

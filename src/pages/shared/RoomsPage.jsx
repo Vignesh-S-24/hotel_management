@@ -19,6 +19,7 @@ import {
   useUpdateRoomStatus,
   useAssignRoomHousekeeping,
 } from '../../hooks/rooms/useRoomsHooks'
+import { useVerifyRoom } from '../../hooks/roomVerification/useRoomVerificationHooks'
 import { useUsers } from '../../hooks/users/useUsersHooks'
 import { useDebounce } from '../../hooks/useDebounce'
 import {
@@ -91,9 +92,9 @@ export default function RoomsPage() {
   const createRoomMutation = useCreateRoom()
   const updateRoomStatusMutation = useUpdateRoomStatus()
   const assignRoomHkMutation = useAssignRoomHousekeeping()
+  const verifyRoomMutation = useVerifyRoom()
   const {
     submitRoomCleaning,
-    verifyRoomCleaning,
   } = useData()
 
   const [selectedRoomForAssign, setSelectedRoomForAssign] = useState(null)
@@ -264,9 +265,20 @@ export default function RoomsPage() {
     toast.success(`Room ${room.number} Submitted`)
   }
 
-  const handleVerify = (room, isApproved, remarks) => {
-    verifyRoomCleaning(room.id, isApproved, remarks)
-    toast.info(isApproved ? `Room ${room.number} marked READY` : `Room ${room.number} sent for recleaning`)
+  const handleVerify = async (room, isApproved, remarks) => {
+    const comments = (remarks || '').trim()
+    try {
+      await verifyRoomMutation.mutateAsync({
+        roomId: room._id || room.id,
+        data: {
+          result: isApproved ? 'approved' : 'rejected',
+          ...(comments ? { comments } : {}),
+        },
+      })
+      toast.info(isApproved ? `Room ${room.number} marked READY` : `Room ${room.number} sent for recleaning`)
+    } catch {
+      /* error toast handled globally by axiosInstance */
+    }
   }
 
   return (

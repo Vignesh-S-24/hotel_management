@@ -1,9 +1,4 @@
-// Helpers for unwrapping API responses.
-// axiosInstance resolves to the response body, typically shaped as
-// { data: <payload>, meta: { total, page, limit } } where <payload> is either
-// an array or an object wrapping the array under a resource key.
 
-/** Returns the array inside a list response, checking `data[key]`, `data`, then the response itself. */
 export const extractList = (res, ...keys) => {
   if (!res) return []
   for (const key of keys) {
@@ -16,7 +11,6 @@ export const extractList = (res, ...keys) => {
   return []
 }
 
-/** Returns the single record inside a detail response. */
 export const extractItem = (res, ...keys) => {
   if (!res) return null
   for (const key of keys) {
@@ -25,7 +19,6 @@ export const extractItem = (res, ...keys) => {
   return res?.data ?? res
 }
 
-/** Total record count for server-side pagination. */
 export const extractTotal = (res, fallback = 0) =>
   res?.meta?.total ?? res?.data?.meta?.total ?? res?.data?.total ?? res?.total ?? fallback
 

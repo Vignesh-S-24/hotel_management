@@ -56,10 +56,10 @@ export default function HkOverview({ data, isLoading }) {
   const nextRoom = sortedRooms.find((r) => rank(r.status) < 3)
 
   const kpis = [
-    { label: 'My rooms', value: assignedCount, hint: 'Assigned to me', icon: BedDouble, iconBg: 'bg-blue-50 text-blue-600' },
-    { label: 'To clean', value: pending, hint: 'Not started yet', icon: Hourglass, iconBg: 'bg-amber-50 text-amber-600' },
+    { label: 'My rooms', value: assignedCount, hint: 'Assigned to me', icon: BedDouble, iconBg: 'bg-info-soft text-info' },
+    { label: 'To clean', value: pending, hint: 'Not started yet', icon: Hourglass, iconBg: 'bg-warning-soft text-warning' },
     { label: 'Cleaning now', value: active, hint: 'Timer running', icon: Timer, iconBg: 'bg-violet-soft text-violet' },
-    { label: 'Completed', value: completed, hint: 'Sessions finished', icon: CheckCircle2, iconBg: 'bg-emerald-50 text-emerald-600' },
+    { label: 'Completed', value: completed, hint: 'Sessions finished', icon: CheckCircle2, iconBg: 'bg-success-soft text-success' },
   ]
 
   const workCards = [
@@ -94,22 +94,22 @@ export default function HkOverview({ data, isLoading }) {
       {!isLoading && nextRoom && (
         <Link
           to={`/cleaning-timer?room=${nextRoom._id}`}
-          className="flex items-center gap-4 rounded-2xl bg-gradient-to-br from-[#1B2A56] via-[#203469] to-[#13204A] p-4 text-white shadow-md transition hover:shadow-lg sm:p-5"
+          className="flex items-center gap-4 rounded-2xl bg-gradient-to-br from-primary via-primary to-primary-hover p-4 text-white shadow-md transition hover:shadow-lg sm:p-5"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E3BE6A] text-base font-bold text-[#1B2A56]">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gold text-base font-bold text-surface">
             {nextRoom.roomNumber}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-blue-100/70">Next up</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-white/70">Next up</p>
             <p className="truncate text-base font-semibold">
               {nextRoom.status === ROOM_STATUS.CLEANING_IN_PROGRESS ? 'Continue cleaning' : 'Start cleaning'} Room{' '}
               {nextRoom.roomNumber}
             </p>
-            <p className="truncate text-xs capitalize text-blue-100/80">
+            <p className="truncate text-xs capitalize text-white/80">
               {nextRoom.roomType} · Floor {nextRoom.floor ?? '—'} · {roomStatusLabel(nextRoom.status)}
             </p>
           </div>
-          <span className="hidden items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#1B2A56] sm:inline-flex">
+          <span className="hidden items-center gap-1.5 rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-text-primary sm:inline-flex">
             <Play className="h-4 w-4 fill-current" aria-hidden /> Go
           </span>
           <ArrowRight className="h-5 w-5 sm:hidden" aria-hidden />

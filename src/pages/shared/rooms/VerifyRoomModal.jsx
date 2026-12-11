@@ -12,8 +12,8 @@ export default function VerifyRoomModal({ room, onClose, onVerify }) {
     }
   }, [room])
 
-  const handleDecision = (isApproved) => {
-    onVerify(room, isApproved, remarks)
+  const handleDecision = async (isApproved) => {
+    await onVerify(room, isApproved, remarks)
     onClose()
   }
 

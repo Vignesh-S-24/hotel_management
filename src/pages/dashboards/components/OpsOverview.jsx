@@ -24,11 +24,11 @@ import BarList from '../../../components/shared/BarList'
 import { Skeleton } from '../../../components/common/CommonLoader'
 
 const DONUT_COLORS = {
-  ready: '#10b981',
-  occupied: '#2563eb',
-  cleaning: '#f97316',
-  inspection: '#8b5cf6',
-  other: '#94a3b8',
+  ready: 'rgb(var(--hm-success))',
+  occupied: 'rgb(var(--hm-info))',
+  cleaning: 'rgb(var(--hm-warning))',
+  inspection: 'rgb(var(--hm-violet))',
+  other: 'rgb(var(--hm-text-secondary))',
 }
 
 // Room statuses (rooms.byStatus keys) grouped into the donut's segments.
@@ -78,13 +78,13 @@ function DonutChart({ segments, total }) {
   return (
     <div className="relative flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
       {hoveredSeg && (
-        <div className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-xl bg-slate-900 px-2.5 py-1.5 text-[11px] text-white shadow-lg">
+        <div className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-xl bg-text-primary px-2.5 py-1.5 text-[11px] text-surface shadow-lg">
           <span className="font-bold">{hoveredSeg.label}:</span> <span className="tabular-nums">{hoveredSeg.count}</span>{' '}
-          <span className="text-slate-300">({total > 0 ? Math.round((hoveredSeg.count / total) * 100) : 0}%)</span>
+          <span className="text-surface/70">({total > 0 ? Math.round((hoveredSeg.count / total) * 100) : 0}%)</span>
         </div>
       )}
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="transparent" stroke="#f1f5f9" strokeWidth={strokeWidth} />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="transparent" style={{ stroke: 'rgb(var(--hm-surface-muted))' }} strokeWidth={strokeWidth} />
         {total > 0 &&
           segments.map((seg) => {
             if (seg.count <= 0) return null
@@ -99,7 +99,7 @@ function DonutChart({ segments, total }) {
                 cy={size / 2}
                 r={radius}
                 fill="transparent"
-                stroke={seg.color}
+                style={{ stroke: seg.color }}
                 strokeWidth={hoveredSeg?.key === seg.key ? strokeWidth + 3 : strokeWidth}
                 strokeDasharray={`${dashLength} ${circumference}`}
                 strokeDashoffset={dashOffset}
@@ -120,12 +120,12 @@ function DonutChart({ segments, total }) {
 
 // Colour styles for quick-action tiles, picked per page by `tone`.
 const QUICK_TONES = {
-  blue: { cls: 'bg-blue-50/80 hover:bg-blue-100/80 border-blue-200/50 dark:bg-blue-500/10 dark:hover:bg-blue-500/20 dark:border-blue-500/20', ic: 'text-blue-600 dark:text-blue-400' },
-  sky: { cls: 'bg-sky-50/80 hover:bg-sky-100/80 border-sky-200/50 dark:bg-sky-500/10 dark:hover:bg-sky-500/20 dark:border-sky-500/20', ic: 'text-sky-600 dark:text-sky-400' },
-  purple: { cls: 'bg-purple-50/80 hover:bg-purple-100/80 border-purple-200/50 dark:bg-purple-500/10 dark:hover:bg-purple-500/20 dark:border-purple-500/20', ic: 'text-purple-600 dark:text-purple-400' },
-  emerald: { cls: 'bg-emerald-50/80 hover:bg-emerald-100/80 border-emerald-200/50 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 dark:border-emerald-500/20', ic: 'text-emerald-600 dark:text-emerald-400' },
-  amber: { cls: 'bg-amber-50/80 hover:bg-amber-100/80 border-amber-200/50 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 dark:border-amber-500/20', ic: 'text-amber-600 dark:text-amber-400' },
-  rose: { cls: 'bg-rose-50/80 hover:bg-rose-100/80 border-rose-200/50 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 dark:border-rose-500/20', ic: 'text-rose-600 dark:text-rose-400' },
+  blue: { cls: 'bg-info-soft/70 hover:bg-info-soft border-info/15 hover:border-info/30', ic: 'text-info' },
+  sky: { cls: 'bg-gold-soft/70 hover:bg-gold-soft border-gold/15 hover:border-gold/30', ic: 'text-gold' },
+  purple: { cls: 'bg-violet-soft/70 hover:bg-violet-soft border-violet/15 hover:border-violet/30', ic: 'text-violet' },
+  emerald: { cls: 'bg-success-soft/70 hover:bg-success-soft border-success/15 hover:border-success/30', ic: 'text-success' },
+  amber: { cls: 'bg-warning-soft/70 hover:bg-warning-soft border-warning/15 hover:border-warning/30', ic: 'text-warning' },
+  rose: { cls: 'bg-error-soft/70 hover:bg-error-soft border-error/15 hover:border-error/30', ic: 'text-error' },
 }
 
 /**
@@ -215,7 +215,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
     cleaningRequired > 0 && {
       id: 'assign',
       icon: AlertCircle,
-      iconBg: 'bg-amber-100 text-amber-700',
+      iconBg: 'bg-warning-soft text-warning',
       title: `${cleaningRequired} room${cleaningRequired > 1 ? 's' : ''} need cleaning`,
       subtitle: 'Waiting for a housekeeper',
       to: '/rooms',
@@ -224,7 +224,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
     inspectionPending > 0 && {
       id: 'inspection',
       icon: ClipboardCheck,
-      iconBg: 'bg-purple-50 text-purple-600',
+      iconBg: 'bg-violet-soft text-violet',
       title: `${inspectionPending} room${inspectionPending > 1 ? 's' : ''} need inspection`,
       subtitle: 'Cleaned and waiting for a check',
       to: '/room-verification',
@@ -232,7 +232,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
     recleanRooms > 0 && {
       id: 'reclean',
       icon: RotateCcw,
-      iconBg: 'bg-rose-50 text-rose-600',
+      iconBg: 'bg-error-soft text-error',
       title: `${recleanRooms} room${recleanRooms > 1 ? 's' : ''} need re-cleaning`,
       subtitle: 'Failed inspection, sent back to housekeeping',
       to: '/rooms',
@@ -240,7 +240,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
     tasksToVerify > 0 && {
       id: 'tasks',
       icon: ShieldCheck,
-      iconBg: 'bg-blue-50 text-blue-600',
+      iconBg: 'bg-info-soft text-info',
       title: `${tasksToVerify} task${tasksToVerify > 1 ? 's' : ''} waiting for verification`,
       subtitle: 'Finished by staff, needs approval',
       to: '/tasks',
@@ -248,7 +248,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
     maintenancePending > 0 && {
       id: 'repair',
       icon: Wrench,
-      iconBg: 'bg-red-50 text-red-600',
+      iconBg: 'bg-error-soft text-error',
       title: `${maintenancePending} maintenance request${maintenancePending > 1 ? 's' : ''} pending`,
       subtitle: 'Repairs not started yet',
       to: '/maintenance',
@@ -256,7 +256,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
     stockAlertCount > 0 && {
       id: 'stock',
       icon: Boxes,
-      iconBg: 'bg-amber-50 text-amber-600',
+      iconBg: 'bg-warning-soft text-warning',
       title: `${stockAlertCount} item${stockAlertCount > 1 ? 's' : ''} low on stock`,
       subtitle:
         stockItems
@@ -278,10 +278,10 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
 
 
   const kpis = [
-    { label: 'Total rooms', value: roomBreakdown.total, hint: `${readyPct}% ready`, icon: BedDouble, iconBg: 'bg-blue-50 text-blue-600', wave: ['#dbeafe', '#93c5fd'], to: '/rooms' },
-    { label: 'Ready for guests', value: readyRooms, hint: 'Ready or available', icon: CheckCircle2, iconBg: 'bg-emerald-50 text-emerald-600', wave: ['#d1fae5', '#6ee7b7'], to: '/rooms' },
-    { label: 'Being cleaned', value: cleaningRooms, hint: `${inspectionPending} awaiting inspection`, icon: Paintbrush, iconBg: 'bg-amber-50 text-amber-600', wave: ['#fef3c7', '#fcd34d'], to: '/rooms' },
-    { label: 'Maintenance', value: maintenancePending, hint: 'Pending requests', icon: Wrench, iconBg: 'bg-rose-50 text-rose-500', wave: ['#ffe4e6', '#fda4af'], to: '/maintenance' },
+    { label: 'Total rooms', value: roomBreakdown.total, hint: `${readyPct}% ready`, icon: BedDouble, iconBg: 'bg-info-soft text-info', wave: 'info', to: '/rooms' },
+    { label: 'Ready for guests', value: readyRooms, hint: 'Ready or available', icon: CheckCircle2, iconBg: 'bg-success-soft text-success', wave: 'success', to: '/rooms' },
+    { label: 'Being cleaned', value: cleaningRooms, hint: `${inspectionPending} awaiting inspection`, icon: Paintbrush, iconBg: 'bg-warning-soft text-warning', wave: 'warning', to: '/rooms' },
+    { label: 'Maintenance', value: maintenancePending, hint: 'Pending requests', icon: Wrench, iconBg: 'bg-error-soft text-error', wave: 'error', to: '/maintenance' },
   ]
 
   return (
@@ -311,8 +311,8 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
                 </div>
               </div>
               <svg viewBox="0 0 200 40" preserveAspectRatio="none" className="pointer-events-none absolute bottom-0 left-0 right-0 h-8 w-full">
-                <path d="M0,26 C35,10 70,34 115,18 C150,6 175,22 200,14 L200,40 L0,40 Z" fill={kpi.wave[0]} fillOpacity="0.65" />
-                <path d="M0,26 C35,10 70,34 115,18 C150,6 175,22 200,14" fill="none" stroke={kpi.wave[1]} strokeWidth="1.5" strokeOpacity="0.7" />
+                <path d="M0,26 C35,10 70,34 115,18 C150,6 175,22 200,14 L200,40 L0,40 Z" style={{ fill: `rgb(var(--hm-${kpi.wave}-soft))` }} />
+                <path d="M0,26 C35,10 70,34 115,18 C150,6 175,22 200,14" fill="none" style={{ stroke: `rgb(var(--hm-${kpi.wave}))` }} strokeWidth="1.5" strokeOpacity="0.35" />
               </svg>
             </Link>
           )
@@ -336,13 +336,13 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
           <div className="my-2 flex items-center justify-between gap-4">
             <div className="relative flex h-28 w-28 shrink-0 items-center justify-center" title={`${readyRooms} of ${roomBreakdown.total} rooms ready`}>
               <svg className="h-28 w-28 -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="40" fill="transparent" stroke="#f1f5f9" strokeWidth="10" />
+                <circle cx="50" cy="50" r="40" fill="transparent" style={{ stroke: 'rgb(var(--hm-surface-muted))' }} strokeWidth="10" />
                 <circle
                   cx="50"
                   cy="50"
                   r="40"
                   fill="transparent"
-                  stroke="#10b981"
+                  style={{ stroke: 'rgb(var(--hm-success))' }}
                   strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray={`${(readyPct / 100) * 251.2} 251.2`}
@@ -357,10 +357,10 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
 
             <div className="flex-1 space-y-2.5">
               {[
-                { icon: CheckCircle2, color: 'text-emerald-600', value: readyRooms, label: 'Rooms ready' },
-                { icon: Clock, color: 'text-amber-500', value: tasksInProgress, label: 'Tasks in progress' },
+                { icon: CheckCircle2, color: 'text-success', value: readyRooms, label: 'Rooms ready' },
+                { icon: Clock, color: 'text-warning', value: tasksInProgress, label: 'Tasks in progress' },
                 { icon: Circle, color: 'text-text-secondary', value: tasksPending, label: 'Tasks pending' },
-                { icon: ShieldCheck, color: 'text-blue-600', value: tasksToVerify, label: 'To verify' },
+                { icon: ShieldCheck, color: 'text-info', value: tasksToVerify, label: 'To verify' },
               ].map(({ icon: Icon, color, value, label }) => (
                 <div key={label} className="flex items-center gap-2.5 text-xs sm:text-sm">
                   <Icon className={`h-4 w-4 shrink-0 ${color}`} />
@@ -372,7 +372,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
           </div>
 
           <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
-            <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${readyPct}%` }} />
+            <div className="h-full rounded-full bg-success transition-all duration-500" style={{ width: `${readyPct}%` }} />
           </div>
         </div>
 
@@ -432,10 +432,10 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
       <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="h-4 w-4 text-rose-500" />
+            <AlertCircle className="h-4 w-4 text-error" />
             <h2 className="text-sm font-bold text-text-primary sm:text-base">Needs attention</h2>
           </div>
-          <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+          <span className="rounded-full bg-error-soft px-2.5 py-0.5 text-xs font-bold tabular-nums text-error">
             {attentionItems.length}
           </span>
         </div>
@@ -456,7 +456,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
                   to={item.to}
                   className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 transition-all ${
                     item.cta
-                      ? 'border-amber-200/80 bg-amber-50/70 dark:border-amber-500/25 dark:bg-amber-500/10'
+                      ? 'border-warning/30 bg-warning-soft/70'
                       : 'border-border bg-surface-muted/60 hover:bg-surface-muted/70'
                   }`}
                 >
@@ -470,7 +470,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
                     </div>
                   </div>
                   {item.cta ? (
-                    <span className="shrink-0 rounded-lg bg-slate-900 px-3 py-1 text-xs font-semibold text-white">{item.cta}</span>
+                    <span className="shrink-0 rounded-lg bg-text-primary px-3 py-1 text-xs font-semibold text-surface">{item.cta}</span>
                   ) : (
                     <ChevronRight className="h-4 w-4 shrink-0 text-text-secondary" />
                   )}
@@ -493,7 +493,7 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
               <h2 className="text-sm font-bold text-text-primary sm:text-base">Staff Overview</h2>
             </div>
             <span className="text-xs text-text-secondary">
-              <span className="font-semibold text-emerald-600">{staff.available}</span> of {staff.total} available
+              <span className="font-semibold text-success">{staff.available}</span> of {staff.total} available
             </span>
           </div>
 
@@ -514,17 +514,17 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
                     <div className="flex items-center justify-between text-sm">
                       <span className="font-medium text-text-primary">{STAFF_ROLE_LABELS[r.role] || humanize(r.role)}</span>
                       <span className="text-xs tabular-nums text-text-secondary">
-                        <span className="font-semibold text-emerald-600">{r.available}</span> available
+                        <span className="font-semibold text-success">{r.available}</span> available
                         {r.busy > 0 && (
                           <>
                             {' · '}
-                            <span className="font-semibold text-amber-600">{r.busy}</span> busy
+                            <span className="font-semibold text-warning">{r.busy}</span> busy
                           </>
                         )}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-amber-200 dark:bg-amber-500/30">
-                      <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                    <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-warning/30">
+                      <div className="h-full bg-success" style={{ width: `${pct}%` }} />
                     </div>
                   </li>
                 )
@@ -534,10 +534,10 @@ export default function OpsOverview({ d, isLoading, isOwner = false, quickAction
           {staff.list.length > 0 && (
             <div className="mt-4 flex items-center gap-4 text-[11px] text-text-secondary">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Available
+                <span className="h-2 w-2 rounded-full bg-success" /> Available
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-amber-300" /> Busy / away
+                <span className="h-2 w-2 rounded-full bg-warning/30" /> Busy / away
               </span>
             </div>
           )}

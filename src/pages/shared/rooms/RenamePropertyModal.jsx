@@ -12,12 +12,22 @@ const schema = yup.object({
   propertyName: yup.string().trim().required('Property name is required'),
 })
 
+const DEFAULT_FLOORS = ['1', '2', '3', '4']
+
 export default function RenamePropertyModal({
   open,
   onClose,
-  onSubmitRename,
-  getFloorLabel,
+  onSubmit,
+  floors = [],
+  propertyNames = {},
 }) {
+  const floorList = (floors.length ? floors : DEFAULT_FLOORS)
+    .filter((f) => f !== undefined && f !== null && f !== '' && f !== 'undefined' && f !== 'null')
+    .map(String)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  const getFloorLabel = (floor) => propertyNames[String(floor)] || `Floor ${floor}`
+  const firstFloor = floorList[0] ?? ''
+
   const {
     register,
     control,
@@ -27,17 +37,19 @@ export default function RenamePropertyModal({
     formState: { errors },
   } = useForm({
     resolver: yupResolver(schema),
-    defaultValues: { targetFloor: '1', propertyName: '' },
+    defaultValues: { targetFloor: '', propertyName: '' },
   })
 
+  // Reset only when the modal opens, so typing isn't wiped by parent re-renders.
   useEffect(() => {
     if (open) {
-      reset({ targetFloor: '1', propertyName: getFloorLabel(1) })
+      reset({ targetFloor: firstFloor, propertyName: firstFloor ? getFloorLabel(firstFloor) : '' })
     }
-  }, [open, getFloorLabel, reset])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   const handleFormSubmit = (data) => {
-    onSubmitRename(data)
+    onSubmit?.(data)
     onClose()
   }
 
@@ -63,12 +75,7 @@ export default function RenamePropertyModal({
                 setValue('propertyName', getFloorLabel(val))
               }}
               error={errors.targetFloor?.message}
-              options={[
-                { value: '1', label: getFloorLabel(1) },
-                { value: '2', label: getFloorLabel(2) },
-                { value: '3', label: getFloorLabel(3) },
-                { value: '4', label: getFloorLabel(4) },
-              ]}
+              options={floorList.map((f) => ({ value: f, label: getFloorLabel(f) }))}
             />
           )}
         />

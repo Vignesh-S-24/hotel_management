@@ -16,7 +16,7 @@ export default function DashboardShell({ user, subtitle, roleLabel, dashboard, c
   return (
     <div className="space-y-3 pb-6">
       <div className="relative flex min-h-[88px] items-center overflow-hidden rounded-2xl bg-primary text-white shadow-md">
-        <div className="absolute bottom-0 left-0 top-0 w-2 rounded-r-full bg-gradient-to-b from-amber-400 via-amber-500 to-orange-500" />
+        <div className="absolute bottom-0 left-0 top-0 w-2 rounded-r-full bg-gradient-to-b from-gold via-gold to-warning" />
         <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -24,12 +24,12 @@ export default function DashboardShell({ user, subtitle, roleLabel, dashboard, c
                 Welcome back{user?.name ? `, ${user.name}` : ''}!
               </h1>
               {roleLabel && (
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-blue-50">{roleLabel}</span>
+                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white">{roleLabel}</span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-blue-100/90">{subtitle}</p>
-            <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-blue-100/80">
-              <Calendar className="h-3 w-3 text-blue-200" />
+            <p className="mt-0.5 text-xs text-white/85">{subtitle}</p>
+            <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-white/75">
+              <Calendar className="h-3 w-3 text-white/70" />
               <span>{formattedDate}</span>
             </div>
           </div>
