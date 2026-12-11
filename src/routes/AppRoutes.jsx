@@ -33,6 +33,7 @@ const OwnerPortal = lazy(() => import('../pages/owner/OwnerPortal'))
 const TaskVerificationPage = lazy(() => import('../pages/supervisor/TaskVerificationPage'))
 const RoomVerificationPage = lazy(() => import('../pages/fo/RoomVerificationPage'))
 const CleaningTimerChecklist = lazy(() => import('../pages/hk/CleaningTimerChecklist'))
+const CleaningHistoryPage = lazy(() => import('../pages/hk/CleaningHistoryPage'))
 const MyStockRequests = lazy(() => import('../pages/hk/MyStockRequests'))
 
 export default function AppRoutes() {
@@ -83,6 +84,7 @@ export default function AppRoutes() {
             {/* Housekeeping only */}
             <Route element={<ProtectedRoute roles={[ROLES.HK, ROLES.SUPERVISOR, ROLES.OWNER]} />}>
               <Route path="cleaning-timer" element={<CleaningTimerChecklist />} />
+              <Route path="cleaning-history" element={<CleaningHistoryPage />} />
               <Route path="my-stock" element={<MyStockRequests />} />
             </Route>
 

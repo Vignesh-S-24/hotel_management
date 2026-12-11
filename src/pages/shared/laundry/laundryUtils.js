@@ -3,10 +3,12 @@ import { getId, refName } from '../../../utils/apiData'
 // API `itemType` values (api-docs example: "bedsheet").
 export const LAUNDRY_ITEM_TYPES = [
   { value: 'bedsheet', label: 'Bedsheet' },
-  { value: 'towel', label: 'Towel' },
-  { value: 'pillow_cover', label: 'Pillow Cover' },
+  { value: 'pillowcase', label: 'Pillowcase' },
+  { value: 'bath_towel', label: 'Bath Towel' },
+  { value: 'hand_towel', label: 'Hand Towel' },
   { value: 'duvet_cover', label: 'Duvet Cover' },
-  { value: 'bath_mat', label: 'Bath / Floor Mat' },
+  { value: 'bathrobe', label: 'Bathrobe' },
+  { value: 'tablecloth', label: 'Tablecloth' },
   { value: 'other', label: 'Other' },
 ]
 

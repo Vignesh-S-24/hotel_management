@@ -42,6 +42,7 @@ import CommonSelect from '../../components/common/CommonSelect'
 import CommonConfirmDialog from '../../components/common/CommonConfirmDialog'
 import { formatStatusLabel } from '../../utils/formatStatus'
 import CommonDrawer from '../../components/common/CommonDrawer'
+import CommonEmptyState from '../../components/common/CommonEmptyState'
 import CommonTable from '../../components/common/CommonTable'
 import CreateTaskModal from './modals/CreateTaskModal'
 import RejectTaskModal from './modals/RejectTaskModal'
@@ -174,17 +175,18 @@ export default function TaskVerificationPage() {
   const [commentText, setCommentText] = useState('')
 
   // Fresh task details (incl. comments) for the drawer
+  // GET /tasks/:id — the drawer shows only this response, never the list row.
   const {
     data: taskDetailRes,
     isLoading: isDetailLoading,
     isFetching: isDetailFetching,
-  } = useTask(
-    detailModalOpen ? selectedTask?.id : null,
-  )
+    isError: isDetailError,
+    refetch: refetchDetail,
+  } = useTask(detailModalOpen || editModalOpen ? selectedTask?.id : null)
   const detailTask = useMemo(() => {
     const fresh = extractItem(taskDetailRes, 'task')
-    return fresh && getId(fresh) ? normalizeTask(fresh, userById) : selectedTask
-  }, [taskDetailRes, selectedTask, userById])
+    return fresh && getId(fresh) ? normalizeTask(fresh, userById) : null
+  }, [taskDetailRes, userById])
 
   const resetPage = (setter) => (value) => {
     setter(value)
@@ -516,7 +518,7 @@ export default function TaskVerificationPage() {
       {/* Edit Task Modal */}
       <CreateTaskModal
         open={editModalOpen}
-        task={editModalOpen ? detailTask : null}
+        task={editModalOpen ? detailTask || selectedTask : null}
         onClose={() => setEditModalOpen(false)}
         rooms={rooms}
         onSubmit={handleUpdateTask}
@@ -567,19 +569,19 @@ export default function TaskVerificationPage() {
       />
 
       {/* Task Details & Audit History Drawer (APK: TaskScreen / Detail) */}
-      {detailModalOpen && detailTask && (
+      {detailModalOpen && (
         <CommonDrawer
           open={detailModalOpen}
           onClose={() => {
             setDetailModalOpen(false)
             setCommentText('')
           }}
-          title={detailTask.title || 'Task details'}
-          description={`Task details · Due ${detailTask.dueLabel}`}
+          title={detailTask?.title || 'Task details'}
+          description={detailTask ? `Task details · Due ${detailTask.dueLabel}` : 'Loading task…'}
           width="sm:max-w-2xl"
           footer={
             <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-              {isSupervisorOrOwner && (
+              {isSupervisorOrOwner && detailTask && (
                 <>
                   <CommonButton variant="outline" size="sm" icon={Pencil} onClick={() => setEditModalOpen(true)}>
                     Edit
@@ -605,7 +607,19 @@ export default function TaskVerificationPage() {
             </div>
           }
         >
-          {isDetailLoading ? (
+          {isDetailError ? (
+            <CommonEmptyState
+              variant="error"
+              compact
+              title="Couldn't load this task"
+              description="Check your connection and try again."
+              action={
+                <CommonButton variant="secondary" onClick={() => refetchDetail()}>
+                  Retry
+                </CommonButton>
+              }
+            />
+          ) : isDetailLoading || !detailTask ? (
             <TaskDetailsSkeleton />
           ) : (
           <div className="space-y-5 text-xs">

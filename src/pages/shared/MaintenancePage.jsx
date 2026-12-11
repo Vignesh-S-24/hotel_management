@@ -13,7 +13,6 @@ import {
   useCreateMaintenance,
   useMaintenanceList,
   useStartMaintenance,
-  useVerifyMaintenance,
 } from '../../hooks/maintenance/useMaintenanceHooks'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
 import {
@@ -28,6 +27,8 @@ import CommonBadge from '../../components/common/CommonBadge'
 import CommonTable from '../../components/common/CommonTable'
 import AddMaintenanceModal from './maintenance/AddMaintenanceModal'
 import MaintenanceDetails from './maintenance/MaintenanceDetails'
+import MaintenanceActionModal from './maintenance/MaintenanceActionModal'
+import { canComplete, canReview, canStart } from './maintenance/maintenanceUtils'
 
 export default function MaintenancePage() {
   const { user } = useAuth()
@@ -38,7 +39,6 @@ export default function MaintenancePage() {
   const { data: roomsRes } = useRooms()
   const createMaintMutation = useCreateMaintenance()
   const startMaintMutation = useStartMaintenance()
-  const verifyMaintMutation = useVerifyMaintenance()
 
   const maintenanceRequests = useMemo(() => {
     const raw = Array.isArray(maintRes?.data?.tickets)
@@ -81,6 +81,14 @@ export default function MaintenancePage() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [showDetailModal, setShowDetailModal] = useState(false)
   const [selectedReq, setSelectedReq] = useState(null)
+  // { mode: 'complete' | 'verify' | 'reopen', ticket }
+  const [action, setAction] = useState(null)
+  const isManager = user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR
+
+  const openDetails = (m) => {
+    setSelectedReq(m)
+    setShowDetailModal(true)
+  }
 
   // Filter lists
   const openRequests = maintenanceRequests.filter(
@@ -131,18 +139,6 @@ export default function MaintenancePage() {
     }
   }
 
-
-
-  const handleVerify = async (req) => {
-    try {
-      await verifyMaintMutation.mutateAsync({
-        id: req._id || req.id,
-        data: { approved: true },
-      })
-    } catch {
-      /* error toast handled globally by axiosInstance */
-    }
-  }
 
 
   return (
@@ -385,18 +381,11 @@ export default function MaintenancePage() {
                     <CommonActionMenu
                       label={`Actions for ${m.title}`}
                       items={[
-                        {
-                          label: 'View details',
-                          icon: Eye,
-                          onClick: () => {
-                            setSelectedReq(m)
-                            setShowDetailModal(true)
-                          },
-                        },
+                        { label: 'View details', icon: Eye, onClick: () => openDetails(m) },
                         {
                           label: 'Start work',
                           icon: PlayCircle,
-                          hidden: m.status === 'in_progress',
+                          hidden: !canStart(m),
                           loading: startMaintMutation.isPending && startMaintMutation.variables?.id === m.id,
                           onClick: () => handleStartWork(m),
                         },
@@ -404,9 +393,8 @@ export default function MaintenancePage() {
                           label: 'Mark completed',
                           icon: CheckCircle2,
                           tone: 'success',
-                          onClick: () => {
-                            setSelectedReq(m)
-                          },
+                          hidden: !canComplete(m),
+                          onClick: () => setAction({ mode: 'complete', ticket: m }),
                         },
                       ]}
                     />
@@ -416,6 +404,7 @@ export default function MaintenancePage() {
             ]}
             rows={openRequests}
             rowKey="id"
+            onRowClick={openDetails}
           />
         </div>
       )}
@@ -482,30 +471,21 @@ export default function MaintenancePage() {
                     <CommonActionMenu
                       label={`Actions for ${m.title}`}
                       items={[
-                        {
-                          label: 'View details',
-                          icon: Eye,
-                          onClick: () => {
-                            setSelectedReq(m)
-                            setShowDetailModal(true)
-                          },
-                        },
+                        { label: 'View details', icon: Eye, onClick: () => openDetails(m) },
                         {
                           label: 'Approve (verify)',
                           icon: CheckCircle2,
                           tone: 'success',
-                          hidden: m.status === 'verified' || !(user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR),
-                          loading: verifyMaintMutation.isPending && verifyMaintMutation.variables?.id === m.id,
-                          onClick: () => handleVerify(m),
+                          hidden: !isManager || !canReview(m),
+                          onClick: () => setAction({ mode: 'verify', ticket: m }),
                         },
                         {
                           label: 'Reopen',
                           icon: RotateCcw,
                           tone: 'danger',
                           divider: true,
-                          onClick: () => {
-                            setSelectedReq(m)
-                          },
+                          hidden: !isManager || !canReview(m),
+                          onClick: () => setAction({ mode: 'reopen', ticket: m }),
                         },
                       ]}
                     />
@@ -515,17 +495,22 @@ export default function MaintenancePage() {
             ]}
             rows={completedRequests}
             rowKey="id"
+            onRowClick={openDetails}
           />
         </div>
       )}
 
-      <MaintenanceDetails
-        ticketId={showDetailModal ? (selectedReq?._id || selectedReq?.id) : null}
-        onClose={() => {
-          setShowDetailModal(false)
-          setSelectedReq(null)
-        }}
-      />
+      {showDetailModal && selectedReq && (
+        <MaintenanceDetails
+          ticketId={selectedReq._id || selectedReq.id}
+          onClose={() => {
+            setShowDetailModal(false)
+            setSelectedReq(null)
+          }}
+        />
+      )}
+
+      <MaintenanceActionModal mode={action?.mode} ticket={action?.ticket} onClose={() => setAction(null)} />
 
       <AddMaintenanceModal
         open={showAddModal}

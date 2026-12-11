@@ -21,12 +21,15 @@ const ROLE_NAMES = { owner: 'Owner', supervisor: 'Supervisor', fo: 'Front Office
 
 export const roleLabel = (role) => (role ? ROLE_NAMES[String(role).toLowerCase()] || humanize(role) : '')
 
-export const humanize = (value = '') =>
-  String(value)
+export const humanize = (value = '') => {
+  const str = String(value)
+  // SCREAMING_CASE (e.g. LOGIN_SUCCESS) → lower first so it reads "Login Success".
+  return (/[a-z]/.test(str) ? str : str.toLowerCase())
     .replace(/[._-]+/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .trim()
     .replace(/\b\w/g, (c) => c.toUpperCase())
+}
 
 export function readLogList(res) {
   const d = res?.data
@@ -58,18 +61,22 @@ export function normalizeLog(raw = {}) {
     actorName: actorName || 'System',
     actorRole: pick(actor?.role, raw.actorRole, raw.role),
     actorEmail: actor?.email,
+    actorEmployeeId: actor?.employeeId,
     module: pick(raw.module, raw.resource, raw.entityType, entity?.type) || 'system',
     action: pick(raw.action, raw.event, raw.type) || 'activity',
     description: pick(raw.description, raw.message, raw.details, raw.summary),
     entityType: pick(raw.entityType, entity?.type, raw.resourceType),
     entityId: pick(raw.entityId, entity?._id, entity?.id, raw.resourceId),
     entityLabel: pick(entity?.name, entity?.roomNumber, raw.entityName),
-    before: pick(raw.before, raw.oldValue, raw.previous, raw.changes?.before, raw.changes?.from),
-    after: pick(raw.after, raw.newValue, raw.current, raw.changes?.after, raw.changes?.to),
+    before: pick(raw.previousData, raw.before, raw.oldValue, raw.previous, raw.changes?.before, raw.changes?.from),
+    after: pick(raw.updatedData, raw.after, raw.newValue, raw.current, raw.changes?.after, raw.changes?.to),
     changes: Array.isArray(raw.changes) ? raw.changes : null,
     metadata: asObject(raw.metadata) || asObject(raw.meta) || null,
     ip: pick(raw.ip, raw.ipAddress, raw.metadata?.ip),
     userAgent: pick(raw.userAgent, raw.metadata?.userAgent),
+    method: pick(raw.method, raw.metadata?.method),
+    path: pick(raw.path, raw.metadata?.path, raw.metadata?.url),
+    requestId: pick(raw.requestId, raw.metadata?.requestId),
     raw,
   }
 }
@@ -189,4 +196,47 @@ export function logsToCsv(logs) {
       .join(','),
   )
   return [header.map(csvCell).join(','), ...lines].join('\n')
+}
+
+/** "Chrome 158 · Windows 10/11 · Desktop" from a user-agent string. */
+export function parseUserAgent(ua = '') {
+  if (!ua) return null
+  const browsers = [
+    ['Edge', /Edg(?:e|A|iOS)?\/(\d+)/],
+    ['Opera', /OPR\/(\d+)/],
+    ['Samsung Internet', /SamsungBrowser\/(\d+)/],
+    ['Chrome', /(?:Chrome|CriOS)\/(\d+)/],
+    ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/],
+    ['Safari', /Version\/(\d+).*Safari/],
+  ]
+  const hit = browsers.find(([, re]) => re.test(ua))
+  const browser = hit ? `${hit[0]} ${ua.match(hit[1])[1]}` : /PostmanRuntime/i.test(ua) ? 'Postman' : /okhttp|Dart|axios|curl/i.test(ua) ? 'API client' : 'Unknown browser'
+
+  let os = 'Unknown OS'
+  if (/Windows NT 10/.test(ua)) os = 'Windows 10/11'
+  else if (/Windows NT/.test(ua)) os = 'Windows'
+  else if (/Android ([\d.]+)/.test(ua)) os = `Android ${ua.match(/Android ([\d.]+)/)[1].split('.')[0]}`
+  else if (/(iPhone|iPad).*OS (\d+)/.test(ua)) os = `iOS ${ua.match(/OS (\d+)/)[1]}`
+  else if (/Mac OS X/.test(ua)) os = 'macOS'
+  else if (/Linux/.test(ua)) os = 'Linux'
+
+  const device = /iPad|Tablet/.test(ua) ? 'Tablet' : /Mobi|Android|iPhone/.test(ua) ? 'Mobile' : 'Desktop'
+  return { browser, os, device }
+}
+
+/** Plain-language sentence for an entry, used when the API sends no description. */
+export function describeLog(log) {
+  const who = log.actorName || 'Someone'
+  const action = String(log.action || '').toUpperCase()
+  const KNOWN = {
+    LOGIN_SUCCESS: 'signed in successfully',
+    LOGIN_FAILED: 'failed to sign in',
+    LOGIN_FAILURE: 'failed to sign in',
+    LOGOUT: 'signed out',
+    PASSWORD_RESET: 'reset their password',
+    PASSWORD_CHANGED: 'changed their password',
+  }
+  if (KNOWN[action]) return `${who} ${KNOWN[action]}.`
+  const target = log.entityType ? ` on ${humanize(log.entityType)}${log.entityLabel ? ` ${log.entityLabel}` : ''}` : ''
+  return `${who} performed “${humanize(log.action)}”${target}.`
 }

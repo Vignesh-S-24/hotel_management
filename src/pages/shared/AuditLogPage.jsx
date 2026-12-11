@@ -247,11 +247,6 @@ export default function AuditLogPage() {
           <h2 className="text-sm font-semibold text-text-primary">
             Records{total !== null && <span className="font-normal text-text-secondary"> · {total}</span>}
           </h2>
-          {logsQuery.isFetching && !logsQuery.isLoading && (
-            <span className="inline-flex items-center gap-1 text-xs text-text-secondary">
-              <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Updating…
-            </span>
-          )}
         </div>
 
         {logsQuery.isError ? (
@@ -263,7 +258,7 @@ export default function AuditLogPage() {
           </div>
         ) : (
           <CommonTable
-            loading={logsQuery.isLoading}
+            loading={logsQuery.isFetching}
             rows={logs}
             rowKey="id"
             onRowClick={setSelected}

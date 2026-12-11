@@ -38,8 +38,8 @@ import {
 
 const STATUS_FILTERS = [
   { value: '', label: 'All' },
-  { value: 'collected', label: 'Collected' },
-  { value: 'sent', label: 'Sent' },
+  { value: 'dirty', label: 'Dirty' },
+  { value: 'sent_for_laundry', label: 'Sent for Laundry' },
   { value: 'partially_returned', label: 'Partially Returned' },
   { value: 'returned', label: 'Returned' },
   { value: 'fresh', label: 'Fresh' },
@@ -276,7 +276,7 @@ export default function LaundryPage() {
 
       {/* Laundry Batches Table */}
       <div className="space-y-3">
-        <div className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="pb-3 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-4 w-1 rounded-full bg-gold" aria-hidden />
             <h2 className="text-sm font-bold text-text-primary">Laundry batches</h2>
@@ -289,10 +289,10 @@ export default function LaundryPage() {
                   setActiveStatus(s.value)
                   setPage(1)
                 }}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap ${
+                className={`px-3 py-1 rounded-full border text-xs font-medium whitespace-nowrap transition-colors ${
                   activeStatus === s.value
-                    ? 'bg-primary-soft text-primary'
-                    : 'text-text-secondary hover:text-text-primary'
+                    ? 'border-primary/30 bg-primary-soft text-primary font-semibold'
+                    : 'border-border bg-surface text-text-secondary hover:bg-surface-muted hover:text-text-primary'
                 }`}
               >
                 {s.label}

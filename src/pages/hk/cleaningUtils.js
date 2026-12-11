@@ -58,6 +58,18 @@ export const formatDuration = (totalSec) => {
   return hrs > 0 ? `${hrs}:${mmss}` : mmss
 }
 
+/** Readable duration for history views: "45s", "1m 15s", "1h 05m". (formatDuration stays timer-style.) */
+export const formatDurationText = (totalSec) => {
+  if (totalSec === null || totalSec === undefined || Number.isNaN(totalSec)) return '—'
+  const sec = Math.max(0, Math.round(totalSec))
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  const s = sec % 60
+  if (h) return `${h}h ${String(m).padStart(2, '0')}m`
+  if (m) return s ? `${m}m ${s}s` : `${m}m`
+  return `${s}s`
+}
+
 export const sessionDurationSeconds = (s) => {
   const direct = [s?.activeDurationSeconds, s?.durationSeconds, s?.totalDurationSeconds, s?.elapsedSeconds].find(
     (v) => typeof v === 'number',

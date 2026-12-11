@@ -98,43 +98,38 @@ function FloorWalkCard({ fw, onOpen, selected }) {
       type="button"
       onClick={() => onOpen(fw.id)}
       aria-pressed={selected}
-      className={`group flex h-full w-full flex-col rounded-2xl border bg-surface p-5 text-left transition sm:p-6 focus-visible:outline-2 focus-visible:outline-offset-2 ${
-        selected ? 'border-primary shadow-md ring-1 ring-primary/30' : 'border-border hover:border-primary/40 hover:shadow-md'
+      className={`group flex h-full w-full flex-col rounded-xl border bg-surface p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 ${
+        selected ? 'border-primary shadow-md ring-1 ring-primary/30' : 'border-border hover:border-primary/40 hover:shadow-sm'
       }`}
     >
-      {/* Icon + title */}
-      <div className="flex items-start gap-4">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-soft text-violet">
-          {fw.roomNumber ? <DoorOpen className="h-6 w-6" aria-hidden /> : <Building2 className="h-6 w-6" aria-hidden />}
+      {/* Icon + title + status */}
+      <div className="flex items-start gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-soft text-violet">
+          {fw.roomNumber ? <DoorOpen className="h-[18px] w-[18px]" aria-hidden /> : <Building2 className="h-[18px] w-[18px]" aria-hidden />}
         </span>
-        <div className="min-w-0 flex-1 pt-0.5">
-          <h3 className="line-clamp-2 text-base font-semibold leading-snug text-text-primary">{fw.location || 'Floor walk'}</h3>
-          {subtitle && <p className="mt-0.5 truncate text-sm font-medium text-text-secondary">{subtitle}</p>}
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-semibold leading-5 text-text-primary">{fw.location || 'Floor walk'}</h3>
+          {subtitle && <p className="truncate text-xs text-text-secondary">{subtitle}</p>}
         </div>
+        <StatusIcon className={`h-[18px] w-[18px] shrink-0 ${statusClass}`} aria-label={labelOf(OVERALL_STATUSES, fw.overallStatus)} />
       </div>
 
-      {/* Description */}
-      <p className="mt-4 line-clamp-3 text-sm leading-6 text-text-secondary">
+      {/* Observations */}
+      <p className="mt-2.5 line-clamp-2 text-xs leading-5 text-text-secondary">
         {fw.observations || 'No observations recorded.'}
       </p>
-      {facts.length > 0 && (
-        <p className={`mt-1.5 text-xs font-medium ${fw.issuesFound.length > 0 ? 'text-error' : 'text-text-secondary'}`}>
-          {facts.join(' · ')}
-        </p>
-      )}
-
-      <span className="mt-4 text-sm font-medium text-primary group-hover:underline">View inspection</span>
 
       {/* Footer */}
-      <div className="mt-auto flex items-center justify-between gap-3 pt-5">
-        <span className="min-w-0 truncate text-xs text-text-secondary">
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2.5 text-[11px]">
+        <span className="min-w-0 truncate text-text-secondary">
           {fw.inspectedBy}
           {fw.inspectedAt ? ` · ${formatDate(fw.inspectedAt)}, ${formatTime(fw.inspectedAt)}` : ''}
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-text-primary">
-          {labelOf(OVERALL_STATUSES, fw.overallStatus)}
-          <StatusIcon className={`h-5 w-5 ${statusClass}`} aria-hidden />
-        </span>
+        {facts.length > 0 && (
+          <span className={`shrink-0 font-medium ${fw.issuesFound.length > 0 ? 'text-error' : 'text-text-secondary'}`}>
+            {facts.join(' · ')}
+          </span>
+        )}
       </div>
     </button>
   )
@@ -142,26 +137,22 @@ function FloorWalkCard({ fw, onOpen, selected }) {
 
 function FloorWalkCardSkeleton() {
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-5 sm:p-6" aria-hidden>
-      <div className="flex items-start gap-4">
-        <Skeleton className="h-12 w-12 rounded-xl" />
-        <div className="flex-1 space-y-2 pt-1">
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-3.5 w-1/2" />
+    <div className="flex flex-col rounded-xl border border-border bg-surface p-3.5" aria-hidden>
+      <div className="flex items-start gap-2.5">
+        <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
+        <div className="flex-1 space-y-1.5 pt-0.5">
+          <Skeleton className="h-3.5 w-2/3" />
+          <Skeleton className="h-3 w-1/2" />
         </div>
+        <Skeleton className="h-[18px] w-[18px] rounded-full" />
       </div>
-      <div className="mt-5 space-y-2">
-        <Skeleton className="h-3.5 w-full" />
-        <Skeleton className="h-3.5 w-11/12" />
-        <Skeleton className="h-3.5 w-2/3" />
+      <div className="mt-3 space-y-1.5">
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-3/4" />
       </div>
-      <Skeleton className="mt-5 h-3.5 w-28" />
-      <div className="mt-6 flex items-center justify-between">
-        <Skeleton className="h-3 w-32" />
-        <div className="flex items-center gap-1.5">
-          <Skeleton className="h-3.5 w-16" />
-          <Skeleton className="h-5 w-5 rounded-full" />
-        </div>
+      <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5">
+        <Skeleton className="h-3 w-36" />
+        <Skeleton className="h-3 w-20" />
       </div>
     </div>
   )
@@ -366,7 +357,7 @@ export default function FloorWalkPage() {
 
       {/* List */}
       {showSkeleton ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Loading floor walks">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" role="status" aria-label="Loading floor walks">
           {Array.from({ length: 6 }, (_, i) => (
             <FloorWalkCardSkeleton key={i} />
           ))}
@@ -405,7 +396,7 @@ export default function FloorWalkPage() {
         </div>
       ) : (
         <div
-          className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${isRefetching ? 'opacity-60' : ''}`}
+          className={`grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 ${isRefetching ? 'opacity-60' : ''}`}
         >
           {inspections.map((fw) => (
             <FloorWalkCard key={fw.id} fw={fw} onOpen={setDetailId} selected={detailId === fw.id} />

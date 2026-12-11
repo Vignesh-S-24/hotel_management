@@ -36,7 +36,6 @@ import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
-import CleaningHistory from './CleaningHistory'
 import ReportMaintenanceModal from './modals/ReportMaintenanceModal'
 import {
   CHECKLIST_SECTIONS,
@@ -721,8 +720,6 @@ export default function CleaningTimerChecklist() {
           </CommonButton>
         </div>
       </div>
-
-      <CleaningHistory roomId={selectedRoomId} roomNumber={activeRoom?.number} />
 
       <ReportMaintenanceModal
         open={showMaintModal}

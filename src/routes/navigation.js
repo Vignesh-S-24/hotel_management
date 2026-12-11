@@ -10,7 +10,7 @@ import {
   MaintenanceIcon,
   BreakfastIcon,
 } from '../components/icons/NavIcons'
-import { Users } from 'lucide-react'
+import { History, Users } from 'lucide-react'
 import { ROLES } from '../utils/constants'
 
 export const getNavItems = (role) => {
@@ -66,6 +66,7 @@ export const getNavItems = (role) => {
       return [
         { label: 'Overview', to: '/dashboard', icon: DashboardIcon, section: 'Overview' },
         { label: 'Cleaning timer', to: '/cleaning-timer', icon: TasksIcon, section: 'Operations' },
+        { label: 'Cleaning history', to: '/cleaning-history', icon: History, section: 'Operations' },
         { label: 'Room cleaning', to: '/rooms', icon: RoomIcon, section: 'Operations' },
         { label: 'My tasks', to: '/tasks', icon: TasksIcon, section: 'Operations' },
         { label: 'Laundry', to: '/laundry', icon: LaundryIcon, section: 'Operations' },

@@ -48,9 +48,13 @@ export default function RenamePropertyModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  const handleFormSubmit = (data) => {
-    onSubmit?.(data)
-    onClose()
+  const handleFormSubmit = async (data) => {
+    try {
+      await onSubmit?.(data)
+      onClose()
+    } catch {
+      /* keep modal open when API call fails */
+    }
   }
 
   return (
