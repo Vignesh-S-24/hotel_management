@@ -59,7 +59,11 @@ instance.interceptors.response.use(
       response.status === 200 ||
       response.status === 201
     ) {
-      if (response.data?.message && response.config.method !== "get") {
+      if (
+        response.data?.message &&
+        response.config.method !== "get" &&
+        !response.config.url?.includes("/auth/refresh")
+      ) {
         toast.success(response.data.message);
       }
       return response.data;

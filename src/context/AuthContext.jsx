@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useRef } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import LogoutOverlay from '../components/common/LogoutOverlay'
 import { publicUser } from '../data/users'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { STORAGE_KEYS } from '../utils/constants'
@@ -25,6 +26,8 @@ export function AuthProvider({ children }) {
   const [users, setUsers] = useLocalStorage(STORAGE_KEYS.users, [])
   const [session, setSession] = useLocalStorage(STORAGE_KEYS.auth, null)
   const resetTokens = useRef(new Map())
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const logoutInFlight = useRef(false)
 
   const { mutateAsync: loginMutate } = useLogin()
   const { mutateAsync: logoutMutate } = useLogout()
@@ -71,6 +74,9 @@ export function AuthProvider({ children }) {
   )
 
   const logout = useCallback(async () => {
+    if (logoutInFlight.current) return
+    logoutInFlight.current = true
+    setIsLoggingOut(true)
     const refreshToken = localStorage.getItem('refreshToken')
     try {
       if (refreshToken) {
@@ -80,6 +86,8 @@ export function AuthProvider({ children }) {
       /* ignore network errors on logout */
     } finally {
       setSession(null)
+      setIsLoggingOut(false)
+      logoutInFlight.current = false
     }
   }, [logoutMutate, setSession])
 
@@ -204,6 +212,7 @@ export function AuthProvider({ children }) {
       user,
       users: users.map(publicUser),
       isAuthenticated: Boolean(user),
+      isLoggingOut,
       login,
       logout,
       switchRole,
@@ -221,6 +230,7 @@ export function AuthProvider({ children }) {
     [
       user,
       users,
+      isLoggingOut,
       login,
       logout,
       switchRole,
@@ -237,7 +247,12 @@ export function AuthProvider({ children }) {
     ]
   )
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {isLoggingOut && <LogoutOverlay />}
+    </AuthContext.Provider>
+  )
 }
 
 export function useAuth() {

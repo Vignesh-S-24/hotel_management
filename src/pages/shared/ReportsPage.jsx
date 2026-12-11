@@ -573,11 +573,11 @@ export default function ReportsPage() {
         {/* Recent Activity */}
         <div className="lg:col-span-7 rounded-2xl border border-border bg-surface p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold text-text flex items-center gap-2">
-              <Clock className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-bold text-text-primary flex items-center gap-2">
+              <Clock className="h-4 w-4 text-info" />
               Recent Activity
             </h2>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-info">
               View All <ArrowRight className="h-3.5 w-3.5" />
             </span>
           </div>
@@ -587,16 +587,16 @@ export default function ReportsPage() {
               const Icon = idx === 0 ? CheckCircle2 : idx === 1 ? ClipboardCheck : Wrench
               const iconColor =
                 idx === 0
-                  ? 'bg-emerald-50 text-emerald-600'
+                  ? 'bg-success-soft text-success'
                   : idx === 1
-                  ? 'bg-violet-50 text-violet-600'
-                  : 'bg-amber-50 text-amber-600'
+                  ? 'bg-violet-soft text-violet'
+                  : 'bg-warning-soft text-warning'
               const badgeStyle =
                 item.status === 'Completed'
                   ? idx === 0
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-violet-50 text-violet-700'
-                  : 'bg-amber-50 text-amber-700'
+                    ? 'bg-success-soft text-success'
+                    : 'bg-violet-soft text-violet'
+                  : 'bg-warning-soft text-warning'
 
               return (
                 <div
@@ -608,8 +608,8 @@ export default function ReportsPage() {
                       <Icon className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-text">{item.title}</p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="truncate text-xs font-semibold text-text-primary">{item.title}</p>
+                      <p className="text-[11px] text-text-secondary">
                         {item.time} • {item.category}
                       </p>
                     </div>

@@ -1,5 +1,3 @@
-import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import CommonDrawer from '../../../components/common/CommonDrawer'
 import CommonBadge from '../../../components/common/CommonBadge'
 import { useAuditLog } from '../../../hooks/auditLogs/useAuditLogsHooks'
@@ -34,7 +32,6 @@ export default function AuditLogDetailDrawer({ log, onClose }) {
 }
 
 function DetailBody({ log, refreshing }) {
-  const [showRaw, setShowRaw] = useState(false)
   const mod = moduleMeta(log.module)
   const ModIcon = mod.icon
   const changes = diffFields(log)
@@ -120,22 +117,6 @@ function DetailBody({ log, refreshing }) {
         </section>
       )}
 
-      <section>
-        <button
-          type="button"
-          onClick={() => setShowRaw((s) => !s)}
-          className="inline-flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-text-primary"
-          aria-expanded={showRaw}
-        >
-          <ChevronDown className={`h-3.5 w-3.5 transition ${showRaw ? 'rotate-180' : ''}`} aria-hidden />
-          {showRaw ? 'Hide' : 'Show'} raw record
-        </button>
-        {showRaw && (
-          <pre className="mt-2 max-h-72 overflow-auto rounded-xl bg-surface-muted p-3 text-[11px] leading-relaxed text-text-primary">
-            {JSON.stringify(log.raw, null, 2)}
-          </pre>
-        )}
-      </section>
     </div>
   )
 }

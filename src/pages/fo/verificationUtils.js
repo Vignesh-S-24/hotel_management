@@ -1,7 +1,5 @@
 import { ROOM_STATUS, ROOM_STATUS_LABELS } from '../../utils/constants'
 
-// What the front office checks before a room goes to Ready
-// (sent as checklist[].item to POST /room-verification/{roomId}/verify).
 export const INSPECTION_ITEMS = [
   'Bed made & linen fresh',
   'Bathroom clean',

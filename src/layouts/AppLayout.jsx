@@ -23,8 +23,8 @@ export default function AppLayout() {
         onToggleCollapse={() => setCollapsed((c) => !c)}
       />
       <div
-        className={`flex flex-col min-h-screen transition-all duration-300 ease-in-out ${
-          collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
+        className={`flex flex-col min-h-screen transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+          collapsed ? 'lg:pl-[76px]' : 'lg:pl-64'
         }`}
       >
         <AppHeader

@@ -20,7 +20,9 @@ const schema = yup.object({
 
 export default function ResetPassword() {
   const [params] = useSearchParams()
-  const token = params.get('token')
+  const rawToken = params.get('token')?.trim()
+  // A link built from a missing token ends up as "?token=undefined"; treat that as no token.
+  const token = rawToken && rawToken !== 'undefined' && rawToken !== 'null' ? rawToken : null
   const resetPasswordMutation = useResetPassword()
   const navigate = useNavigate()
   const {
@@ -43,11 +45,14 @@ export default function ResetPassword() {
 
   const onSubmit = async ({ password }) => {
     try {
-      await resetPasswordMutation.mutateAsync({ token, password })
+      await resetPasswordMutation.mutateAsync({ token, newPassword: password })
       toast.success('Password updated')
       navigate('/login', { replace: true })
     } catch (err) {
-      setError('root', { message: err?.response?.data?.message || 'Failed to reset password' })
+      const body = err?.response?.data
+      const details = body?.error?.details
+      const detailMsg = Array.isArray(details) ? details.map((d) => d.message).filter(Boolean).join(', ') : ''
+      setError('root', { message: detailMsg || body?.message || 'Failed to reset password' })
     }
   }
 

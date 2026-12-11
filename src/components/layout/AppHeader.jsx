@@ -52,10 +52,10 @@ const navigate = useNavigate()
     })
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMenuOpen(false)
-    logout()
-    navigate('/login')
+    await logout()
+    navigate('/login', { replace: true })
   }
 
   return (

@@ -23,13 +23,16 @@ export default function ForgotPassword() {
   const onSubmit = async ({ identifier }) => {
     try {
       const res = await forgotPasswordMutation.mutateAsync({ identifier })
-      setResult(res?.data || res || { email: identifier })
+      const payload = res?.data || res || {}
+      setResult({ ...payload, email: payload.email || identifier })
     } catch (err) {
       setError('identifier', { message: err?.response?.data?.message || 'Failed to send reset link' })
     }
   }
 
   if (result) {
+    // The API may return the token directly (dev) or only email it (production).
+    const resetToken = result.token || result.resetToken || result.data?.token || result.data?.resetToken
     return (
       <div>
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-success-soft text-success">
@@ -37,13 +40,15 @@ export default function ForgotPassword() {
         </span>
         <h2 className="mt-4 text-2xl font-bold tracking-tight text-text-primary">Reset request sent</h2>
         <p className="mt-2 text-sm text-text-secondary">
-          Use the link below to set a new password for{' '}
+          {resetToken ? 'Use the link below to set a new password for' : 'Check your email for a link to reset the password for'}{' '}
           <strong className="text-text-primary">{result.email}</strong>.
         </p>
         <div className="mt-6 space-y-3">
-          <CommonButton to={`/reset-password?token=${result.token}`} fullWidth size="lg">
-            Open reset link
-          </CommonButton>
+          {resetToken && (
+            <CommonButton to={`/reset-password?token=${encodeURIComponent(resetToken)}`} fullWidth size="lg">
+              Open reset link
+            </CommonButton>
+          )}
           <CommonButton to="/login" variant="secondary" fullWidth size="lg" icon={ArrowLeft}>
             Back to sign in
           </CommonButton>

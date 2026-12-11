@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { X } from 'lucide-react'
 import thaiLogo from '../../assets/logo/ThaiLogo.svg'
@@ -25,7 +26,41 @@ function ZohoCollapseIcon({ collapsed }) {
   )
 }
 
-export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse }) {
+// Matches Tailwind's `lg` breakpoint, where the sidebar is docked instead of a drawer.
+const DESKTOP_QUERY = '(min-width: 1024px)'
+const SWAP_DELAY_MS = 150
+
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_QUERY).matches)
+  useEffect(() => {
+    const mql = window.matchMedia(DESKTOP_QUERY)
+    const onChange = (e) => setIsDesktop(e.matches)
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener('change', onChange)
+  }, [])
+  return isDesktop
+}
+
+export default function AppSidebar({ open, onClose, collapsed: collapsedPref, onToggleCollapse }) {
+  const isDesktop = useIsDesktop()
+  // Collapsing only applies to the docked desktop sidebar; the mobile drawer is always full.
+  const targetCollapsed = collapsedPref && isDesktop
+
+  // The width animates right away; the content fades out, swaps layout halfway
+  // through, then fades back in, so the two layouts never jump into each other.
+  const [collapsed, setCollapsed] = useState(targetCollapsed)
+  const [fading, setFading] = useState(false)
+  useEffect(() => {
+    if (collapsed === targetCollapsed) return undefined
+    setFading(true)
+    const swap = setTimeout(() => {
+      setCollapsed(targetCollapsed)
+      setFading(false)
+    }, SWAP_DELAY_MS)
+    return () => clearTimeout(swap)
+  }, [targetCollapsed, collapsed])
+  const fadeCls = `transition-opacity duration-150 ease-out ${fading ? 'opacity-0' : 'opacity-100'}`
+
   const { user } = useAuth()
   const navItems = getNavItems(user?.role)
 
@@ -43,22 +78,23 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
 
   return (
     <>
-      {/* Mobile backdrop */}
-      {open && (
-        <div
-          onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
-        />
-      )}
+      {/* Mobile backdrop: always mounted so it can fade in and out */}
+      <div
+        onClick={onClose}
+        aria-hidden
+        className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300 ease-out lg:hidden ${
+          open ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      />
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col border-r border-[#152344] bg-[#0E1A38] text-white transition-all duration-300 ease-in-out ${
-          collapsed ? 'lg:w-[76px]' : 'lg:w-64'
-        } ${open ? 'w-64 translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+        className={`fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col overflow-x-hidden border-r border-[#152344] bg-[#0E1A38] text-white transition-[width,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] will-change-transform ${
+          targetCollapsed ? 'lg:w-[76px]' : 'lg:w-64'
+        } ${open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         {/* Brand Header */}
-        <div className={`flex h-16 items-center border-b border-[#1A2B55] ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
-          <div className="flex items-center gap-3 overflow-hidden">
+        <div className={`flex h-16 shrink-0 items-center border-b border-[#1A2B55] ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+          <div className={`flex items-center gap-3 overflow-hidden ${fadeCls}`}>
             <img
               src={thaiLogo}
               alt="Thai Residency Logo"
@@ -87,7 +123,7 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
 
         {/* Current user role banner (expanded only, clean dark badge) */}
         {!collapsed && (
-          <div className="px-4 py-2 bg-[#122045]/60 border-b border-[#1A2B55]/60 flex items-center justify-between text-[11px]">
+          <div className={`px-4 py-2 bg-[#122045]/60 border-b border-[#1A2B55]/60 flex items-center justify-between whitespace-nowrap text-[11px] ${fadeCls}`}>
             <span className="text-white/80 font-medium">Logged as:</span>
             <span className="text-[#E0AE55] font-semibold truncate max-w-[140px]">
               {ROLE_LABELS[user?.role] || user?.role}
@@ -96,7 +132,7 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
         )}
 
         {/* Navigation list */}
-        <nav className={`flex-1 overflow-y-auto py-3 no-scrollbar ${collapsed ? 'px-1 space-y-1' : 'px-3 space-y-4'}`}>
+        <nav className={`flex-1 overflow-y-auto overflow-x-hidden py-3 no-scrollbar ${fadeCls} ${collapsed ? 'px-1 space-y-1' : 'px-3 space-y-4'}`}>
           {collapsed ? (
             /* Collapsed View */
             <div className="space-y-1">
@@ -192,7 +228,7 @@ export default function AppSidebar({ open, onClose, collapsed, onToggleCollapse 
           >
             <ZohoCollapseIcon collapsed={collapsed} />
             {!collapsed && (
-              <span className="text-xs font-medium tracking-wide">
+              <span className={`whitespace-nowrap text-xs font-medium tracking-wide ${fadeCls}`}>
                 Collapse Sidebar
               </span>
             )}
