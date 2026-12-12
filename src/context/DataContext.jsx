@@ -1,190 +1,30 @@
 import { createContext, useCallback, useContext, useMemo } from 'react'
-import {
-  floorsSeed,
-  roomsSeed,
-  floorInspectionsSeed,
-  dailyTasksSeed,
-  laundryItemsSeed,
-  laundryTransactionsSeed,
-  dailySuppliesSeed,
-  centralStockSeed,
-  trainingModulesSeed,
-  housekeeperStockSeed,
-  stockRequestsSeed,
-  wastageRecordsSeed,
-  standardConsumptionSeed,
-} from '../data/thaiResidencyData'
-import { maintenanceSeed } from '../data/maintenance'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { STORAGE_KEYS, ROOM_STATUS, TASK_STATUS, ROLES, MAINTENANCE_STATUS } from '../utils/constants'
 import { useAuth } from './AuthContext'
 
 const DataContext = createContext(null)
 
-const defaultMaintenanceRequests = maintenanceSeed.map((m, i) => ({
-  id: m.id || `m-300${i + 1}`,
-  roomNumber: m.roomId ? m.roomId.replace('r-', '') : '',
-  commonArea: m.location || '',
-  floor: m.roomId ? Number(m.roomId.replace('r-', '')[0]) || 1 : 1,
-  category: m.category || 'Plumbing',
-  title: m.title || '',
-  description: m.description || '',
-  priority: m.priority || 'medium',
-  roomBlocked: m.priority === 'high' || m.priority === 'critical',
-  beforePhotos: ['https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=500'],
-  afterPhotos: m.status === 'completed' ? ['https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=500'] : [],
-  reportedBy: m.reportedBy || 'Rajesh Kumar',
-  reportedDate: new Date(Date.now() - 86400000).toISOString(),
-  assignedTo: m.assigneeId || 'Murugan Velu',
-  expectedCompletionDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-  status: m.status === 'completed' ? MAINTENANCE_STATUS.VERIFIED : m.status === 'in_progress' ? MAINTENANCE_STATUS.IN_PROGRESS : MAINTENANCE_STATUS.PENDING,
-  workDoneRemarks: m.resolution || '',
-  materialsUsed: '',
-  reopenedReason: '',
-}))
-
-const defaultBreakfastRecords = [
-  {
-    id: 'bf-1',
-    date: new Date().toISOString().split('T')[0],
-    customersServed: 42,
-    recordedBy: 'Ananya Sharma (FO)',
-    remarks: 'Peak check-in breakfast service on Sunday',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'bf-2',
-    date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
-    customersServed: 38,
-    recordedBy: 'Rajesh Kumar (Supervisor)',
-    remarks: 'Buffet completed normally',
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-  },
-]
-
-const defaultTeaCoffeeRecords = [
-  {
-    id: 'tc-1',
-    date: new Date().toISOString().split('T')[0],
-    teaCount: 56,
-    coffeeCount: 38,
-    total: 94,
-    serviceTime: '07:00 - 10:30 AM',
-    recordedBy: 'Ananya Sharma (FO)',
-    remarks: 'Morning executive lounge & room delivery',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'tc-2',
-    date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
-    teaCount: 48,
-    coffeeCount: 34,
-    total: 82,
-    serviceTime: '07:00 - 10:30 AM',
-    recordedBy: 'Rajesh Kumar (Supervisor)',
-    remarks: 'Regular morning service',
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-  },
-]
-
-const defaultBreakfastWastage = [
-  {
-    id: 'bfw-1',
-    date: new Date().toISOString().split('T')[0],
-    item: 'Breakfast',
-    quantity: 4,
-    unit: 'portions',
-    reason: 'Excess Prepared',
-    recordedBy: 'Ananya Sharma (FO)',
-    remarks: 'Remaining Idli/Vada platter unconsumed after 10:30 AM buffet',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'bfw-2',
-    date: new Date().toISOString().split('T')[0],
-    item: 'Coffee',
-    quantity: 3,
-    unit: 'cups',
-    reason: 'Spilled / Damaged',
-    recordedBy: 'Murugan Velu (HK)',
-    remarks: 'Flask slipped during transit to 2nd floor service pantry',
-    createdAt: new Date().toISOString(),
-  },
-]
-
 const buildSeed = () => ({
-  floors: floorsSeed,
-  rooms: roomsSeed,
-  floorInspections: floorInspectionsSeed,
-  tasks: dailyTasksSeed,
-  laundryItems: laundryItemsSeed,
-  laundryTransactions: laundryTransactionsSeed,
-  supplies: dailySuppliesSeed,
-  stockItems: centralStockSeed,
-  trainingModules: trainingModulesSeed,
-  housekeeperStock: housekeeperStockSeed,
-  stockRequests: stockRequestsSeed,
-  wastageRecords: wastageRecordsSeed,
-  standardConsumptions: standardConsumptionSeed,
-  maintenanceRequests: defaultMaintenanceRequests,
-  breakfastRecords: defaultBreakfastRecords,
-  teaCoffeeRecords: defaultTeaCoffeeRecords,
-  breakfastWastage: defaultBreakfastWastage,
-  notifications: [
-    {
-      id: 'notif-1',
-      title: 'Room 202 Needs FO Verification',
-      message: 'Housekeeping Murugan Velu submitted cleaning proof photos for Room 202.',
-      type: 'room',
-      audience: [ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER],
-      link: '/rooms',
-      createdAt: new Date(Date.now() - 600000).toISOString(),
-      readBy: [],
-    },
-    {
-      id: 'notif-2',
-      title: 'Task Assigned: Deep Sanitization',
-      message: 'Supervisor Rajesh assigned 1st Floor Elevator Sanitization to HK staff.',
-      type: 'housekeeping',
-      audience: ['s-hk1', ROLES.SUPERVISOR, ROLES.OWNER],
-      link: '/tasks',
-      createdAt: new Date(Date.now() - 3600000).toISOString(),
-      readBy: ['s-hk1'],
-    },
-    {
-      id: 'notif-3',
-      title: 'Low Stock Alert: Disinfectant Chemical',
-      message: 'Disinfectant Multi-Surface Chemical has reached 7 cans (minimum threshold: 8 cans).',
-      type: 'inventory',
-      audience: [ROLES.SUPERVISOR, ROLES.OWNER],
-      link: '/stock',
-      createdAt: new Date(Date.now() - 7200000).toISOString(),
-      readBy: [],
-    },
-  ],
-  activityLogs: [
-    {
-      id: 'log-1',
-      action: 'Room Cleaned & Submitted',
-      details: 'Room 202 Full Change cleaning submitted by Murugan Velu for FO verification',
-      timestamp: new Date(Date.now() - 600000).toISOString(),
-      user: 'Murugan Velu (HK)',
-    },
-    {
-      id: 'log-2',
-      action: 'Floor Walk Completed',
-      details: 'Morning floor walk completed for 1st Floor - Executive Suites',
-      timestamp: new Date(Date.now() - 14400000).toISOString(),
-      user: 'Rajesh Kumar (Supervisor)',
-    },
-    {
-      id: 'log-3',
-      action: 'Laundry Returned',
-      details: '40 Bath Towels returned from Royal Cleaners (2 damaged, 1 missing)',
-      timestamp: new Date(Date.now() - 28800000).toISOString(),
-      user: 'Selvi Mani (HK)',
-    },
-  ],
+  floors: [],
+  rooms: [],
+  floorInspections: [],
+  tasks: [],
+  laundryItems: [],
+  laundryTransactions: [],
+  supplies: [],
+  stockItems: [],
+  trainingModules: [],
+  housekeeperStock: [],
+  stockRequests: [],
+  wastageRecords: [],
+  standardConsumptions: [],
+  maintenanceRequests: [],
+  breakfastRecords: [],
+  teaCoffeeRecords: [],
+  breakfastWastage: [],
+  notifications: [],
+  activityLogs: [],
 })
 
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
@@ -196,7 +36,6 @@ export function DataProvider({ children }) {
   // Fast lookups
   const roomByNumber = useMemo(() => Object.fromEntries(data.rooms.map((r) => [r.number, r])), [data.rooms])
 
-  // Compatible with old NotificationDrawer: myNotifications and unreadCount
   const myNotifications = useMemo(() => {
     return (data.notifications || []).filter((n) => {
       if (!n.audience || n.audience === 'all') return true
@@ -431,14 +270,12 @@ export function DataProvider({ children }) {
     (roomId, assignedHkId, cleaningType, reassignmentReason = '') => {
       let roomNumber = ''
       let isReassignment = false
-      let previousStaffId = null
       mutate((d) => {
         d.rooms = d.rooms.map((r) => {
           if (r.id !== roomId) return r
           roomNumber = r.number
           if (r.assignedHkId && r.assignedHkId !== assignedHkId) {
             isReassignment = true
-            previousStaffId = r.assignedHkId
           }
           return {
             ...r,

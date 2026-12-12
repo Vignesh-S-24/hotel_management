@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   adjustStockBalance,
   approveStockRequest,
@@ -25,19 +26,25 @@ export const useStockAlerts = (params, options = {}) =>
     ...options,
   })
 
-export const useStockTransactions = (params, options = {}) =>
-  useQuery({
-    queryKey: ['stock', 'transactions', params],
-    queryFn: () => getStockTransactions(params),
+/** GET /stock/transactions — filters: see QUERY_FILTERS.stockTransactions in hooks/queryFilters.js */
+export const useStockTransactions = (params, options = {}) => {
+  const query = cleanParams('stockTransactions', params)
+  return useQuery({
+    queryKey: ['stock', 'transactions', query],
+    queryFn: () => getStockTransactions(query),
     ...options,
   })
+}
 
-export const useStockItems = (params, options = {}) =>
-  useQuery({
-    queryKey: ['stock', params],
-    queryFn: () => getStockItems(params),
+/** GET /stock — filters: see QUERY_FILTERS.stock in hooks/queryFilters.js */
+export const useStockItems = (params, options = {}) => {
+  const query = cleanParams('stock', params)
+  return useQuery({
+    queryKey: ['stock', query],
+    queryFn: () => getStockItems(query),
     ...options,
   })
+}
 
 export const useStockItem = (id, options = {}) =>
   useQuery({
@@ -80,19 +87,25 @@ export const useAdjustStockBalance = () => {
 }
 
 // Stock Requests
-export const useMyStock = (params, options = {}) =>
-  useQuery({
-    queryKey: ['stock', 'my-stock', params],
-    queryFn: () => getMyStock(params),
+/** GET /stock/my-stock — filters: see QUERY_FILTERS.myStock in hooks/queryFilters.js */
+export const useMyStock = (params, options = {}) => {
+  const query = cleanParams('myStock', params)
+  return useQuery({
+    queryKey: ['stock', 'my-stock', query],
+    queryFn: () => getMyStock(query),
     ...options,
   })
+}
 
-export const useStockRequests = (params, options = {}) =>
-  useQuery({
-    queryKey: ['stock', 'requests', params],
-    queryFn: () => getStockRequests(params),
+/** GET /stock/requests — filters: see QUERY_FILTERS.stockRequests in hooks/queryFilters.js */
+export const useStockRequests = (params, options = {}) => {
+  const query = cleanParams('stockRequests', params)
+  return useQuery({
+    queryKey: ['stock', 'requests', query],
+    queryFn: () => getStockRequests(query),
     ...options,
   })
+}
 
 export const useStockRequest = (id, options = {}) =>
   useQuery({

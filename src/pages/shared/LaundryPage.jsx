@@ -14,6 +14,7 @@ import {
 } from '../../hooks/laundry/useLaundryHooks'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES } from '../../utils/permissions'
 import { useUsers } from '../../hooks/users/useUsersHooks'
 import CommonButton from '../../components/common/CommonButton'
 import CommonActionMenu from '../../components/common/CommonActionMenu'
@@ -21,6 +22,7 @@ import CommonBadge from '../../components/common/CommonBadge'
 import CommonTable from '../../components/common/CommonTable'
 import CommonConfirmDialog from '../../components/common/CommonConfirmDialog'
 import CommonInput from '../../components/common/CommonInput'
+import CommonSelect from '../../components/common/CommonSelect'
 import CollectLaundryModal from './laundry/CollectLaundryModal'
 import DispatchLaundryModal from './laundry/DispatchLaundryModal'
 import ReturnLaundryModal from './laundry/ReturnLaundryModal'
@@ -50,20 +52,26 @@ export default function LaundryPage() {
   const [pageSize, setPageSize] = useState(10)
   const [activeType, setActiveType] = useState('')
   const [activeStatus, setActiveStatus] = useState('')
+  const [assigneeFilter, setAssigneeFilter] = useState('')
+  const [roomFilter, setRoomFilter] = useState('')
+  const { user } = useAuth()
+  const isManager = user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR
 
+  // GET /laundry?page&limit&status&itemType&assignedTo&roomId
   const listParams = {
     page,
     limit: pageSize,
-    ...(activeType ? { itemType: activeType } : {}),
-    ...(activeStatus ? { status: activeStatus } : {}),
+    itemType: activeType,
+    status: activeStatus,
+    assignedTo: isManager ? assigneeFilter : '',
+    roomId: roomFilter,
   }
-  const { user } = useAuth()
   const navigate = useNavigate()
   const { data: laundryRes, isLoading } = useLaundryBatches(listParams)
   const { data: roomsRes } = useRooms()
   const { data: hkUsersRes } = useUsers(
     { role: ROLES.HK },
-    { enabled: user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR },
+    { enabled: isManager },
   )
 
   const createMutation = useCreateLaundryBatch()
@@ -237,25 +245,32 @@ export default function LaundryPage() {
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <CommonButton
-            variant="secondary"
-            icon={Plus}
-            className="text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200"
-            onClick={() => setShowCollectModal(true)}
-          >
-            Collect Dirty
-          </CommonButton>
-          <CommonButton variant="primary" icon={Send} onClick={() => openDispatch()}>
-            Send for Laundry
-          </CommonButton>
-          <CommonButton variant="success" icon={RotateCcw} onClick={() => openReturn()}>
-            Receive Return
-          </CommonButton>
+          {can(user, MODULES.LAUNDRY, 'create') && (
+            <CommonButton
+              variant="secondary"
+              icon={Plus}
+              className="text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200"
+              onClick={() => setShowCollectModal(true)}
+            >
+              Collect Dirty
+            </CommonButton>
+          )}
+          {can(user, MODULES.LAUNDRY, 'update') && (
+            <>
+              <CommonButton variant="primary" icon={Send} onClick={() => openDispatch()}>
+                Send for Laundry
+              </CommonButton>
+              <CommonButton variant="success" icon={RotateCcw} onClick={() => openReturn()}>
+                Receive Return
+              </CommonButton>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Item type filter */}
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-border pb-3">
+      {/* Item type filter + room / assignee */}
+      <div className="flex flex-col gap-2 border-b border-border pb-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex items-center gap-2 overflow-x-auto">
         {[{ value: '', label: 'All' }, ...LAUNDRY_ITEM_TYPES].map((t) => (
           <button
             key={t.value || 'all'}
@@ -272,6 +287,35 @@ export default function LaundryPage() {
             {t.label}
           </button>
         ))}
+      </div>
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center">
+          <CommonSelect
+            aria-label="Filter by room"
+            value={roomFilter}
+            onChange={(e) => {
+              setRoomFilter(e.target.value)
+              setPage(1)
+            }}
+            placeholder="All rooms"
+            options={[...rooms]
+              .sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }))
+              .map((r) => ({ value: r.id, label: `Room ${r.number}` }))}
+            className="lg:w-36"
+          />
+          {isManager && (
+            <CommonSelect
+              aria-label="Filter by assignee"
+              value={assigneeFilter}
+              onChange={(e) => {
+                setAssigneeFilter(e.target.value)
+                setPage(1)
+              }}
+              placeholder="All staff"
+              options={staff.map((u) => ({ value: u.id, label: `${u.name}${u.employeeId ? ` · ${u.employeeId}` : ''}` }))}
+              className="lg:w-44"
+            />
+          )}
+        </div>
       </div>
 
       {/* Laundry Batches Table */}

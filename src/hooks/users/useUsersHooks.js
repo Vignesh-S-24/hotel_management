@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   assignUserRole,
   createUser,
@@ -9,12 +10,15 @@ import {
   updateUserAvailability,
 } from '../../services/users/usersService'
 
-export const useUsers = (params, options = {}) =>
-  useQuery({
-    queryKey: ['users', params],
-    queryFn: () => getUsers(params),
+/** GET /users — filters: see QUERY_FILTERS.users in hooks/queryFilters.js */
+export const useUsers = (params, options = {}) => {
+  const query = cleanParams('users', params)
+  return useQuery({
+    queryKey: ['users', query],
+    queryFn: () => getUsers(query),
     ...options,
   })
+}
 
 export const useUser = (id, options = {}) =>
   useQuery({

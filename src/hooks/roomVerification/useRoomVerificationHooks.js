@@ -1,15 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   getRoomVerifications,
   verifyRoom,
 } from '../../services/roomVerification/roomVerificationService'
 
-export const useRoomVerifications = (params, options = {}) =>
-  useQuery({
-    queryKey: ['roomVerification', params],
-    queryFn: () => getRoomVerifications(params),
+/** GET /room-verification — filters: see QUERY_FILTERS.roomVerification in hooks/queryFilters.js */
+export const useRoomVerifications = (params, options = {}) => {
+  const query = cleanParams('roomVerification', params)
+  return useQuery({
+    queryKey: ['roomVerification', query],
+    queryFn: () => getRoomVerifications(query),
     ...options,
   })
+}
 
 export const useVerifyRoom = () => {
   const queryClient = useQueryClient()

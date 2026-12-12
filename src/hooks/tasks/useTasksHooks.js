@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   addTaskComment,
   assignTask,
@@ -14,12 +15,15 @@ import {
   verifyTask,
 } from '../../services/tasks/tasksService'
 
-export const useTasks = (params, options = {}) =>
-  useQuery({
-    queryKey: ['tasks', params],
-    queryFn: () => getTasks(params),
+/** GET /tasks — filters: see QUERY_FILTERS.tasks in hooks/queryFilters.js */
+export const useTasks = (params, options = {}) => {
+  const query = cleanParams('tasks', params)
+  return useQuery({
+    queryKey: ['tasks', query],
+    queryFn: () => getTasks(query),
     ...options,
   })
+}
 
 export const useTask = (id, options = {}) =>
   useQuery({

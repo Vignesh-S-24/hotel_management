@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   addMaintenanceComment,
   assignMaintenance,
@@ -11,12 +12,15 @@ import {
   verifyMaintenance,
 } from '../../services/maintenance/maintenanceService'
 
-export const useMaintenanceList = (params, options = {}) =>
-  useQuery({
-    queryKey: ['maintenance', params],
-    queryFn: () => getMaintenanceList(params),
+/** GET /maintenance — filters: see QUERY_FILTERS.maintenance in hooks/queryFilters.js */
+export const useMaintenanceList = (params, options = {}) => {
+  const query = cleanParams('maintenance', params)
+  return useQuery({
+    queryKey: ['maintenance', query],
+    queryFn: () => getMaintenanceList(query),
     ...options,
   })
+}
 
 export const useMaintenance = (id, options = {}) =>
   useQuery({

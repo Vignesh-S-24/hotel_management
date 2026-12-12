@@ -100,17 +100,33 @@ export default function TaskVerificationPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')
+  const [assigneeFilter, setAssigneeFilter] = useState('')
+  const [roomFilter, setRoomFilter] = useState('')
+  const [sort, setSort] = useState('createdAt:desc')
   const debouncedSearch = useDebounce(search, 400)
+  const [sortBy, sortOrder] = sort.split(':')
 
+  // GET /tasks?page&limit&sortBy&sortOrder&search&status&priority&assignedTo&roomId
+  // Staff only ever see their own tasks; managers can filter by assignee and room.
   const listParams = {
     page,
     limit: pageSize,
-    sortBy: 'createdAt',
-    sortOrder: 'desc',
-    ...(debouncedSearch ? { search: debouncedSearch } : {}),
-    ...(statusFilter ? { status: statusFilter } : {}),
-    ...(priorityFilter ? { priority: priorityFilter } : {}),
-    ...(!isSupervisorOrOwner && user?.id ? { assignedTo: user.id } : {}),
+    sortBy,
+    sortOrder,
+    search: debouncedSearch,
+    status: statusFilter,
+    priority: priorityFilter,
+    assignedTo: isSupervisorOrOwner ? assigneeFilter : user?.id,
+    roomId: isSupervisorOrOwner ? roomFilter : '',
+  }
+  const hasFilters = Boolean(search || statusFilter || priorityFilter || assigneeFilter || roomFilter)
+  const clearFilters = () => {
+    setSearch('')
+    setStatusFilter('')
+    setPriorityFilter('')
+    setAssigneeFilter('')
+    setRoomFilter('')
+    setPage(1)
   }
 
   const { data: tasksRes, isLoading: isTasksLoading } = useTasks(listParams, { enabled: Boolean(user) })
@@ -359,8 +375,8 @@ export default function TaskVerificationPage() {
       )}
 
       {/* Filters */}
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <CommonSearch value={search} onChange={resetPage(setSearch)} placeholder="Search tasks…" />
+      <div className={`mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 ${isSupervisorOrOwner ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}`}>
+        <CommonSearch value={search} onChange={resetPage(setSearch)} placeholder="Search tasks…" label="Search tasks" />
         <CommonSelect
           value={statusFilter}
           onChange={(e) => resetPage(setStatusFilter)(e.target.value)}
@@ -375,7 +391,45 @@ export default function TaskVerificationPage() {
           options={PRIORITY_FILTER_OPTIONS}
           aria-label="Filter by priority"
         />
+        {isSupervisorOrOwner && (
+          <>
+            <CommonSelect
+              value={assigneeFilter}
+              onChange={(e) => resetPage(setAssigneeFilter)(e.target.value)}
+              placeholder="All assignees"
+              options={assignableUsers.map((u) => ({ value: u.id, label: `${u.name}${u.employeeId ? ` · ${u.employeeId}` : ''}` }))}
+              aria-label="Filter by assignee"
+            />
+            <CommonSelect
+              value={roomFilter}
+              onChange={(e) => resetPage(setRoomFilter)(e.target.value)}
+              placeholder="All rooms"
+              options={[...rooms]
+                .sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }))
+                .map((r) => ({ value: r.id, label: `Room ${r.number}` }))}
+              aria-label="Filter by room"
+            />
+          </>
+        )}
+        <CommonSelect
+          value={sort}
+          onChange={(e) => resetPage(setSort)(e.target.value)}
+          options={[
+            { value: 'createdAt:desc', label: 'Newest first' },
+            { value: 'createdAt:asc', label: 'Oldest first' },
+            { value: 'dueDate:asc', label: 'Due soonest' },
+            { value: 'priority:desc', label: 'Priority' },
+          ]}
+          aria-label="Sort tasks"
+        />
       </div>
+      {hasFilters && (
+        <div className="mt-2 flex justify-end">
+          <CommonButton variant="ghost" size="sm" onClick={clearFilters}>
+            Clear filters
+          </CommonButton>
+        </div>
+      )}
 
       {/* All Tasks Table with CommonTable */}
       <div>

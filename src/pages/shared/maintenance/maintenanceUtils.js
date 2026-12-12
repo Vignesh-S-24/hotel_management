@@ -24,7 +24,7 @@ export const categoryLabel = (value) =>
 
 /** Which actions make sense for a ticket in a given status. */
 export const canAssign = (t) => ['pending', 'assigned', 'reopened'].includes(t.status)
-export const canStart = (t) => ['pending', 'assigned', 'reopened'].includes(t.status)
+export const canStart = (t) => ['assigned', 'reopened'].includes(t.status)
 export const canComplete = (t) => t.status === 'in_progress'
 export const canReview = (t) => t.status === 'completed'
 

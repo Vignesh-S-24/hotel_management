@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   getCleaningReport,
   getDiningReport,
@@ -11,65 +12,92 @@ import {
   getTasksReport,
 } from '../../services/reports/reportsService'
 
-export const useRoomsReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'rooms', params],
-    queryFn: () => getRoomsReport(params),
+/** GET /reports/rooms — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useRoomsReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'rooms', query],
+    queryFn: () => getRoomsReport(query),
     ...options,
   })
+}
 
-export const useCleaningReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'cleaning', params],
-    queryFn: () => getCleaningReport(params),
+/** GET /reports/cleaning — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useCleaningReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'cleaning', query],
+    queryFn: () => getCleaningReport(query),
     ...options,
   })
+}
 
-export const useTasksReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'tasks', params],
-    queryFn: () => getTasksReport(params),
+/** GET /reports/tasks — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useTasksReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'tasks', query],
+    queryFn: () => getTasksReport(query),
     ...options,
   })
+}
 
-export const useMaintenanceReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'maintenance', params],
-    queryFn: () => getMaintenanceReport(params),
+/** GET /reports/maintenance — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useMaintenanceReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'maintenance', query],
+    queryFn: () => getMaintenanceReport(query),
     ...options,
   })
+}
 
-export const useLaundryReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'laundry', params],
-    queryFn: () => getLaundryReport(params),
+/** GET /reports/laundry — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useLaundryReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'laundry', query],
+    queryFn: () => getLaundryReport(query),
     ...options,
   })
+}
 
-export const useSuppliesReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'supplies', params],
-    queryFn: () => getSuppliesReport(params),
+/** GET /reports/supplies — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useSuppliesReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'supplies', query],
+    queryFn: () => getSuppliesReport(query),
     ...options,
   })
+}
 
-export const useStockReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'stock', params],
-    queryFn: () => getStockReport(params),
+/** GET /reports/stock — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useStockReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'stock', query],
+    queryFn: () => getStockReport(query),
     ...options,
   })
+}
 
-export const useStockIssuanceReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'stock-issuance', params],
-    queryFn: () => getStockIssuanceReport(params),
+/** GET /reports/stock-issuance — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useStockIssuanceReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'stock-issuance', query],
+    queryFn: () => getStockIssuanceReport(query),
     ...options,
   })
+}
 
-export const useDiningReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['reports', 'dining', params],
-    queryFn: () => getDiningReport(params),
+/** GET /reports/dining — filters: see QUERY_FILTERS.reports in hooks/queryFilters.js */
+export const useDiningReport = (params, options = {}) => {
+  const query = cleanParams('reports', params)
+  return useQuery({
+    queryKey: ['reports', 'dining', query],
+    queryFn: () => getDiningReport(query),
     ...options,
   })
+}

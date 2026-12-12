@@ -37,8 +37,8 @@ export default function ReportsPage() {
     ...getPresetRange('thisMonth'),
   }))
   const reportParams = {
-    ...(dateFilter.from ? { startDate: dateFilter.from } : {}),
-    ...(dateFilter.to ? { endDate: dateFilter.to } : {}),
+    ...(dateFilter.start ? { fromDate: dateFilter.start } : {}),
+    ...(dateFilter.end ? { toDate: dateFilter.end } : {}),
   }
   const { data: roomsReportRes } = useRoomsReport(reportParams)
   useCleaningReport(reportParams)

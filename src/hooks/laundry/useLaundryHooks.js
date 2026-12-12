@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   createLaundryBatch,
   deleteLaundryBatch,
@@ -10,12 +11,15 @@ import {
   updateLaundryBatch,
 } from '../../services/laundry/laundryService'
 
-export const useLaundryBatches = (params, options = {}) =>
-  useQuery({
-    queryKey: ['laundry', params],
-    queryFn: () => getLaundryBatches(params),
+/** GET /laundry — filters: see QUERY_FILTERS.laundry in hooks/queryFilters.js */
+export const useLaundryBatches = (params, options = {}) => {
+  const query = cleanParams('laundry', params)
+  return useQuery({
+    queryKey: ['laundry', query],
+    queryFn: () => getLaundryBatches(query),
     ...options,
   })
+}
 
 export const useLaundryBatch = (id, options = {}) =>
   useQuery({

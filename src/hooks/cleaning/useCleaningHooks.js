@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   completeCleaning,
   getCleaningById,
@@ -9,12 +10,15 @@ import {
   updateCleaningChecklist,
 } from '../../services/cleaning/cleaningService'
 
-export const useCleaningHistory = (params, options = {}) =>
-  useQuery({
-    queryKey: ['cleaning', 'history', params],
-    queryFn: () => getCleaningHistory(params),
+/** GET /cleaning/history — filters: see QUERY_FILTERS.cleaningHistory in hooks/queryFilters.js */
+export const useCleaningHistory = (params, options = {}) => {
+  const query = cleanParams('cleaningHistory', params)
+  return useQuery({
+    queryKey: ['cleaning', 'history', query],
+    queryFn: () => getCleaningHistory(query),
     ...options,
   })
+}
 
 export const useCleaningSession = (id, options = {}) =>
   useQuery({

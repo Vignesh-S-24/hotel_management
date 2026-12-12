@@ -278,15 +278,17 @@ function VerificationCard({ record }) {
         <ul className="mt-3 space-y-1">
           {checklist.map((item, i) => {
             const ok = item.passed ?? item.completed ?? item.ok
+            const label = item.label || item.item || humanize(item.code || '')
+            const note = item.notes || item.remarks
             return (
-              <li key={item.code || item.label || i} className="flex items-center gap-1.5 text-xs">
+              <li key={item.code || item.label || item.item || i} className="flex items-center gap-1.5 text-xs">
                 {ok ? (
                   <CircleCheck className="h-3.5 w-3.5 text-success" aria-hidden />
                 ) : (
                   <ShieldX className="h-3.5 w-3.5 text-error" aria-hidden />
                 )}
-                <span className="text-text-primary">{item.label || humanize(item.code || '')}</span>
-                {item.notes && <span className="text-text-secondary">— {item.notes}</span>}
+                <span className="text-text-primary">{label}</span>
+                {note && <span className="text-text-secondary">— {note}</span>}
               </li>
             )
           })}

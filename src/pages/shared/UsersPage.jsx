@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDebounce } from '../../hooks/useDebounce'
 import {
   Users as UsersIcon,
   UserPlus,
@@ -25,10 +26,10 @@ import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
-import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonModal from '../../components/common/CommonModal'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
+import CommonSearch from '../../components/common/CommonSearch'
 import CommonTable from '../../components/common/CommonTable'
 import CommonPagination from '../../components/common/CommonPagination'
 import { Skeleton } from '../../components/common/CommonLoader'
@@ -45,11 +46,37 @@ export default function UsersPage() {
   const [deletingUser, setDeletingUser] = useState(null)
   const [selectedStaffForDetail, setSelectedStaffForDetail] = useState(null)
   const [filterRole, setFilterRole] = useState('all')
+  const [search, setSearch] = useState('')
+  const [filterAvailability, setFilterAvailability] = useState('')
+  const [filterActive, setFilterActive] = useState('')
+  const [sort, setSort] = useState('createdAt:desc')
+  const debouncedSearch = useDebounce(search, 400)
+  const [sortBy, sortOrder] = sort.split(':')
 
+  // Any filter change goes back to page 1.
+  const withReset = (setter) => (value) => {
+    setter(value)
+    setPage(1)
+  }
+  const hasFilters = Boolean(search || filterAvailability || filterActive || filterRole !== 'all')
+  const clearFilters = () => {
+    setSearch('')
+    setFilterAvailability('')
+    setFilterActive('')
+    setFilterRole('all')
+    setPage(1)
+  }
+
+  // GET /users?page&limit&sortBy&sortOrder&search&role&isActive&availabilityStatus
   const { data: usersRes, isLoading } = useUsers({
     page,
     limit: pageSize,
-    ...(filterRole !== 'all' ? { role: filterRole } : {}),
+    sortBy,
+    sortOrder,
+    search: debouncedSearch,
+    role: filterRole !== 'all' ? filterRole : '',
+    isActive: filterActive,
+    availabilityStatus: filterAvailability,
   })
   const users = Array.isArray(usersRes?.data?.users)
     ? usersRes.data.users
@@ -133,10 +160,8 @@ export default function UsersPage() {
     }
   }
 
-  const filteredUsers = users.filter((u) => {
-    if (filterRole === 'all') return true
-    return u.role === filterRole
-  })
+  // Filtering happens on the server; the rows are already the filtered page.
+  const filteredUsers = users
 
   return (
     <div className="space-y-6">
@@ -191,31 +216,85 @@ export default function UsersPage() {
       {/* Role Filter Tabs */}
       <div className="flex flex-wrap gap-2">
         <button
-          onClick={() => setFilterRole('all')}
+          onClick={() => withReset(setFilterRole)('all')}
           className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
             filterRole === 'all'
               ? 'bg-primary text-white font-semibold'
               : 'bg-muted text-muted-foreground hover:bg-muted/80'
           }`}
         >
-          All Users ({users.length})
+          All Users{filterRole === 'all' ? ` (${totalUsers})` : ''}
         </button>
         {Object.entries(ROLE_LABELS).map(([rKey, rLabel]) => {
-          const count = users.filter((u) => u.role === rKey).length
           return (
             <button
               key={rKey}
-              onClick={() => setFilterRole(rKey)}
+              onClick={() => withReset(setFilterRole)(rKey)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
                 filterRole === rKey
                   ? 'bg-primary text-white font-semibold'
                   : 'bg-muted text-muted-foreground hover:bg-muted/80'
               }`}
             >
-              {rLabel} ({count})
+              {rLabel}{filterRole === rKey ? ` (${totalUsers})` : ''}
             </button>
           )
         })}
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+        <CommonSearch
+          value={search}
+          onChange={withReset(setSearch)}
+          placeholder="Search name, email, employee ID…"
+          label="Search users"
+          className="lg:max-w-xs lg:flex-1"
+        />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:items-center">
+          <CommonSelect
+            aria-label="Availability"
+            value={filterAvailability}
+            onChange={(e) => withReset(setFilterAvailability)(e.target.value)}
+            placeholder="All availability"
+            options={[
+              { value: 'available', label: 'Available' },
+              { value: 'busy', label: 'Busy' },
+              { value: 'off_duty', label: 'Off Duty' },
+              { value: 'on_leave', label: 'On Leave' },
+            ]}
+            className="lg:w-44"
+          />
+          <CommonSelect
+            aria-label="Account status"
+            value={filterActive}
+            onChange={(e) => withReset(setFilterActive)(e.target.value)}
+            placeholder="Active & inactive"
+            options={[
+              { value: 'true', label: 'Active only' },
+              { value: 'false', label: 'Inactive only' },
+            ]}
+            className="lg:w-44"
+          />
+          <CommonSelect
+            aria-label="Sort users"
+            value={sort}
+            onChange={(e) => withReset(setSort)(e.target.value)}
+            options={[
+              { value: 'createdAt:desc', label: 'Newest first' },
+              { value: 'createdAt:asc', label: 'Oldest first' },
+              { value: 'name:asc', label: 'Name A–Z' },
+              { value: 'name:desc', label: 'Name Z–A' },
+              { value: 'employeeId:asc', label: 'Employee ID' },
+            ]}
+            className="col-span-2 sm:col-span-1 lg:w-40"
+          />
+        </div>
+        {hasFilters && (
+          <CommonButton variant="ghost" size="sm" onClick={clearFilters} className="lg:ml-auto">
+            Clear filters
+          </CommonButton>
+        )}
       </div>
 
       {/* User Table or Grid View */}

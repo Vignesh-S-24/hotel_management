@@ -66,9 +66,19 @@ export default function RecordFloorWalkModal({ open, onClose, floors = [], rooms
       open={open}
       onClose={onClose}
       title="Record Daily Floor Walk"
-      description="Submit a floor inspection with checklist results and observations."
+      description="Log a floor inspection."
+      footer={
+        <>
+          <CommonButton variant="secondary" onClick={onClose}>
+            Cancel
+          </CommonButton>
+          <CommonButton type="submit" form="record-floor-walk-form" variant="primary" loading={isSubmitting}>
+            Submit Inspection Report
+          </CommonButton>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-4">
+      <form id="record-floor-walk-form" onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <Controller
             name="inspectionType"
@@ -206,15 +216,6 @@ export default function RecordFloorWalkModal({ open, onClose, floors = [], rooms
               </div>
             )}
           />
-        </div>
-
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-          <CommonButton variant="secondary" onClick={onClose}>
-            Cancel
-          </CommonButton>
-          <CommonButton type="submit" variant="primary" loading={isSubmitting}>
-            Submit Inspection Report
-          </CommonButton>
         </div>
       </form>
     </CommonModal>

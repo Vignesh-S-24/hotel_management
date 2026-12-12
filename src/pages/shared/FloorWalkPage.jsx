@@ -349,7 +349,7 @@ export default function FloorWalkPage() {
           )}
           {!showSkeleton && (
             <p className="ml-auto text-xs text-text-secondary" aria-live="polite">
-              {isRefetching ? 'Updating…' : `${total} inspection${total === 1 ? '' : 's'}`}
+              {`${total} inspection${total === 1 ? '' : 's'}`}
             </p>
           )}
         </div>

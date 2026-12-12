@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   createDiningRecord,
   deleteDiningRecord,
@@ -9,26 +10,35 @@ import {
   updateDiningRecord,
 } from '../../services/dining/diningService'
 
-export const useDiningDailySummary = (params, options = {}) =>
-  useQuery({
-    queryKey: ['dining', 'summary', 'daily', params],
-    queryFn: () => getDiningDailySummary(params),
+/** GET /dining/summary/daily — filters: see QUERY_FILTERS.diningDaily in hooks/queryFilters.js */
+export const useDiningDailySummary = (params, options = {}) => {
+  const query = cleanParams('diningDaily', params)
+  return useQuery({
+    queryKey: ['dining', 'summary', 'daily', query],
+    queryFn: () => getDiningDailySummary(query),
     ...options,
   })
+}
 
-export const useDiningMonthlySummary = (params, options = {}) =>
-  useQuery({
-    queryKey: ['dining', 'summary', 'monthly', params],
-    queryFn: () => getDiningMonthlySummary(params),
+/** GET /dining/summary/monthly — filters: see QUERY_FILTERS.diningMonthly in hooks/queryFilters.js */
+export const useDiningMonthlySummary = (params, options = {}) => {
+  const query = cleanParams('diningMonthly', params)
+  return useQuery({
+    queryKey: ['dining', 'summary', 'monthly', query],
+    queryFn: () => getDiningMonthlySummary(query),
     ...options,
   })
+}
 
-export const useDiningRecords = (params, options = {}) =>
-  useQuery({
-    queryKey: ['dining', params],
-    queryFn: () => getDiningRecords(params),
+/** GET /dining — filters: see QUERY_FILTERS.dining in hooks/queryFilters.js */
+export const useDiningRecords = (params, options = {}) => {
+  const query = cleanParams('dining', params)
+  return useQuery({
+    queryKey: ['dining', query],
+    queryFn: () => getDiningRecords(query),
     ...options,
   })
+}
 
 export const useDiningRecord = (id, options = {}) =>
   useQuery({

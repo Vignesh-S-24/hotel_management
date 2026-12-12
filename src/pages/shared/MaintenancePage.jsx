@@ -7,6 +7,7 @@ import {
   Building,
   Eye,
   PlayCircle,
+  UserPlus,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -15,6 +16,7 @@ import {
   useStartMaintenance,
 } from '../../hooks/maintenance/useMaintenanceHooks'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
+import { useUsers } from '../../hooks/users/useUsersHooks'
 import {
   MAINTENANCE_STATUS,
   MAINTENANCE_STATUS_LABELS,
@@ -24,17 +26,69 @@ import {
 import CommonButton from '../../components/common/CommonButton'
 import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonBadge from '../../components/common/CommonBadge'
+import { useDebounce } from '../../hooks/useDebounce'
+import CommonSearch from '../../components/common/CommonSearch'
+import CommonSelect from '../../components/common/CommonSelect'
 import CommonTable from '../../components/common/CommonTable'
 import AddMaintenanceModal from './maintenance/AddMaintenanceModal'
 import MaintenanceDetails from './maintenance/MaintenanceDetails'
 import MaintenanceActionModal from './maintenance/MaintenanceActionModal'
-import { canComplete, canReview, canStart } from './maintenance/maintenanceUtils'
+import { canAssign, canComplete, canReview, canStart } from './maintenance/maintenanceUtils'
+
+// API values for GET /maintenance?priority= / ?category=
+const MAINTENANCE_PRIORITY_OPTIONS = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'urgent', label: 'Urgent' },
+]
+const MAINTENANCE_CATEGORY_OPTIONS = [
+  { value: 'electrical', label: 'Electrical / EB' },
+  { value: 'plumbing', label: 'Plumbing' },
+  { value: 'carpentry', label: 'Carpentry' },
+  { value: 'hvac', label: 'AC / HVAC' },
+  { value: 'appliance', label: 'Appliances & electronics' },
+  { value: 'general', label: 'General / civil' },
+]
 
 export default function MaintenancePage() {
   const { user } = useAuth()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const { data: maintRes, isLoading: isMaintLoading } = useMaintenanceList({ page, limit: pageSize })
+  const [searchTerm, setSearchTerm] = useState('')
+  const debouncedSearch = useDebounce(searchTerm, 400)
+  const [filterStatus, setFilterStatus] = useState('')
+  const [filterPriority, setFilterPriority] = useState('')
+  const [filterCategory, setFilterCategory] = useState('')
+  const [filterRoomId, setFilterRoomId] = useState('')
+  const [sort, setSort] = useState('createdAt:desc')
+  const [sortBy, sortOrder] = sort.split(':')
+
+  const withReset = (setter) => (value) => {
+    setter(value)
+    setPage(1)
+  }
+  const hasFilters = Boolean(searchTerm || filterStatus || filterPriority || filterCategory || filterRoomId)
+  const clearFilters = () => {
+    setSearchTerm('')
+    setFilterStatus('')
+    setFilterPriority('')
+    setFilterCategory('')
+    setFilterRoomId('')
+    setPage(1)
+  }
+
+  const { data: maintRes, isLoading: isMaintLoading } = useMaintenanceList({
+    page,
+    limit: pageSize,
+    sortBy,
+    sortOrder,
+    search: debouncedSearch,
+    status: filterStatus,
+    priority: filterPriority,
+    category: filterCategory,
+    roomId: filterRoomId,
+  })
   const totalTickets = maintRes?.meta?.total ?? 0
   const { data: roomsRes } = useRooms()
   const createMaintMutation = useCreateMaintenance()
@@ -74,6 +128,13 @@ export default function MaintenancePage() {
       type: r.roomType || r.type,
     }))
   }, [roomsRes])
+  const roomOptions = useMemo(
+    () =>
+      rooms
+        .map((r) => ({ value: r.id, label: `Room ${r.number}` }))
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
+    [rooms],
+  )
 // Tabs: 'rooms', 'pending', 'completed'
   const [activeTab, setActiveTab] = useState('rooms')
 
@@ -84,6 +145,19 @@ export default function MaintenancePage() {
   // { mode: 'complete' | 'verify' | 'reopen', ticket }
   const [action, setAction] = useState(null)
   const isManager = user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR
+  const { data: usersRes } = useUsers({}, { enabled: isManager })
+  const staffOptions = useMemo(() => {
+    const raw = Array.isArray(usersRes?.data?.users)
+      ? usersRes.data.users
+      : Array.isArray(usersRes?.users)
+        ? usersRes.users
+        : Array.isArray(usersRes?.data)
+          ? usersRes.data
+          : Array.isArray(usersRes)
+            ? usersRes
+            : []
+    return raw
+  }, [usersRes])
 
   const openDetails = (m) => {
     setSelectedReq(m)
@@ -112,6 +186,17 @@ export default function MaintenancePage() {
         m.status === MAINTENANCE_STATUS.REOPENED)
   )
 
+const CATEGORY_API_MAP = {
+  'Electrical / EB': 'electrical',
+  Plumbing: 'plumbing',
+  Carpentry: 'carpentry',
+  AC: 'hvac',
+  'TV / Electronics': 'appliance',
+  'Painting / Civil': 'general',
+  'Housekeeping Equipment': 'appliance',
+  Other: 'general',
+}
+
   const handleCreate = async (data, targetType) => {
     try {
       const matchedRoom =
@@ -120,7 +205,7 @@ export default function MaintenancePage() {
         ...(matchedRoom ? { roomId: matchedRoom.id } : {}),
         ...(targetType === 'common' ? { location: data.commonArea } : {}),
         floor: Number(data.floor),
-        category: data.category?.toLowerCase(),
+        category: CATEGORY_API_MAP[data.category] || 'general',
         title: data.title,
         description: data.description,
         priority: data.priority?.toLowerCase(),
@@ -218,6 +303,68 @@ export default function MaintenancePage() {
         >
           3. Maintenance Completed ({completedRequests.length})
         </CommonButton>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+        <CommonSearch
+          value={searchTerm}
+          onChange={withReset(setSearchTerm)}
+          placeholder="Search maintenance tickets..."
+          label="Search maintenance tickets"
+          className="xl:max-w-xs xl:flex-1"
+        />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:flex xl:items-center">
+          <CommonSelect
+            aria-label="Status"
+            value={filterStatus}
+            onChange={(e) => withReset(setFilterStatus)(e.target.value)}
+            placeholder="All statuses"
+            options={Object.values(MAINTENANCE_STATUS).map((v) => ({ value: v, label: MAINTENANCE_STATUS_LABELS[v] || v }))}
+            className="xl:w-36"
+          />
+          <CommonSelect
+            aria-label="Priority"
+            value={filterPriority}
+            onChange={(e) => withReset(setFilterPriority)(e.target.value)}
+            placeholder="All priorities"
+            options={MAINTENANCE_PRIORITY_OPTIONS}
+            className="xl:w-36"
+          />
+          <CommonSelect
+            aria-label="Category"
+            value={filterCategory}
+            onChange={(e) => withReset(setFilterCategory)(e.target.value)}
+            placeholder="All categories"
+            options={MAINTENANCE_CATEGORY_OPTIONS}
+            className="xl:w-40"
+          />
+          <CommonSelect
+            aria-label="Room"
+            value={filterRoomId}
+            onChange={(e) => withReset(setFilterRoomId)(e.target.value)}
+            placeholder="All rooms"
+            options={roomOptions}
+            className="xl:w-32"
+          />
+          <CommonSelect
+            aria-label="Sort tickets"
+            value={sort}
+            onChange={(e) => withReset(setSort)(e.target.value)}
+            options={[
+              { value: 'createdAt:desc', label: 'Newest first' },
+              { value: 'createdAt:asc', label: 'Oldest first' },
+              { value: 'priority:desc', label: 'Priority' },
+              { value: 'updatedAt:desc', label: 'Recently updated' },
+            ]}
+            className="col-span-2 sm:col-span-1 xl:w-40"
+          />
+        </div>
+        {hasFilters && (
+          <CommonButton variant="ghost" size="sm" onClick={clearFilters} className="xl:ml-auto">
+            Clear filters
+          </CommonButton>
+        )}
       </div>
 
       {/* Tab 1: Maintenance Rooms */}
@@ -383,6 +530,12 @@ export default function MaintenancePage() {
                       items={[
                         { label: 'View details', icon: Eye, onClick: () => openDetails(m) },
                         {
+                          label: 'Assign staff',
+                          icon: UserPlus,
+                          hidden: !isManager || !canAssign(m),
+                          onClick: () => setAction({ mode: 'assign', ticket: m }),
+                        },
+                        {
                           label: 'Start work',
                           icon: PlayCircle,
                           hidden: !canStart(m),
@@ -510,7 +663,7 @@ export default function MaintenancePage() {
         />
       )}
 
-      <MaintenanceActionModal mode={action?.mode} ticket={action?.ticket} onClose={() => setAction(null)} />
+      <MaintenanceActionModal mode={action?.mode} ticket={action?.ticket} staff={staffOptions} onClose={() => setAction(null)} />
 
       <AddMaintenanceModal
         open={showAddModal}

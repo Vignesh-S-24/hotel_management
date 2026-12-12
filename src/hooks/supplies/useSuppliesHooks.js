@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   createSupplyItem,
   deleteSupplyItem,
@@ -10,12 +11,15 @@ import {
   updateSupplyItem,
 } from '../../services/supplies/suppliesService'
 
-export const useSupplyItems = (params, options = {}) =>
-  useQuery({
-    queryKey: ['supplies', params],
-    queryFn: () => getSupplyItems(params),
+/** GET /supplies — filters: see QUERY_FILTERS.supplies in hooks/queryFilters.js */
+export const useSupplyItems = (params, options = {}) => {
+  const query = cleanParams('supplies', params)
+  return useQuery({
+    queryKey: ['supplies', query],
+    queryFn: () => getSupplyItems(query),
     ...options,
   })
+}
 
 export const useSupplyItem = (id, options = {}) =>
   useQuery({
@@ -25,19 +29,25 @@ export const useSupplyItem = (id, options = {}) =>
     ...options,
   })
 
-export const useSupplyUsageLogs = (params, options = {}) =>
-  useQuery({
-    queryKey: ['supplies', 'usage', params],
-    queryFn: () => getSupplyUsageLogs(params),
+/** GET /supplies/usage — filters: see QUERY_FILTERS.suppliesUsage in hooks/queryFilters.js */
+export const useSupplyUsageLogs = (params, options = {}) => {
+  const query = cleanParams('suppliesUsage', params)
+  return useQuery({
+    queryKey: ['supplies', 'usage', query],
+    queryFn: () => getSupplyUsageLogs(query),
     ...options,
   })
+}
 
-export const useSupplyUsageReport = (params, options = {}) =>
-  useQuery({
-    queryKey: ['supplies', 'usage', 'report', params],
-    queryFn: () => getSupplyUsageReport(params),
+/** GET /supplies/usage/report — filters: see QUERY_FILTERS.suppliesUsageReport in hooks/queryFilters.js */
+export const useSupplyUsageReport = (params, options = {}) => {
+  const query = cleanParams('suppliesUsageReport', params)
+  return useQuery({
+    queryKey: ['supplies', 'usage', 'report', query],
+    queryFn: () => getSupplyUsageReport(query),
     ...options,
   })
+}
 
 export const useCreateSupplyItem = () => {
   const queryClient = useQueryClient()

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   assignRoomHousekeeping,
   createRoom,
@@ -10,12 +11,15 @@ import {
   updateRoomStatus,
 } from '../../services/rooms/roomsService'
 
-export const useRooms = (params, options = {}) =>
-  useQuery({
-    queryKey: ['rooms', params],
-    queryFn: () => getRooms(params),
+/** GET /rooms — filters: see QUERY_FILTERS.rooms in hooks/queryFilters.js */
+export const useRooms = (params, options = {}) => {
+  const query = cleanParams('rooms', params)
+  return useQuery({
+    queryKey: ['rooms', query],
+    queryFn: () => getRooms(query),
     ...options,
   })
+}
 
 export const useRoom = (id, options = {}) =>
   useQuery({

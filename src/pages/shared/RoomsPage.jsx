@@ -5,9 +5,11 @@ import {
   Eye,
   LogIn,
   LogOut,
+  Pencil,
   PlayCircle,
   Search,
   ShieldCheck,
+  Trash2,
   UserCheck,
   Wrench,
 } from 'lucide-react'
@@ -16,6 +18,8 @@ import { useData } from '../../context/DataContext'
 import {
   useRooms,
   useCreateRoom,
+  useUpdateRoom,
+  useDeleteRoom,
   useUpdateRoomStatus,
   useAssignRoomHousekeeping,
 } from '../../hooks/rooms/useRoomsHooks'
@@ -38,6 +42,7 @@ import CommonSelect from '../../components/common/CommonSelect'
 import CommonTable from '../../components/common/CommonTable'
 import { Skeleton } from '../../components/common/CommonLoader'
 import AddRoomModal from './rooms/AddRoomModal'
+import EditRoomModal from './rooms/EditRoomModal'
 import AddRoomTypeModal from './rooms/AddRoomTypeModal'
 import AssignRoomModal from './rooms/AssignRoomModal'
 import RenamePropertyModal from './rooms/RenamePropertyModal'
@@ -90,6 +95,8 @@ export default function RoomsPage() {
         ? hkUsersRes
         : []
   const createRoomMutation = useCreateRoom()
+  const updateRoomMutation = useUpdateRoom()
+  const deleteRoomMutation = useDeleteRoom()
   const updateRoomStatusMutation = useUpdateRoomStatus()
   const assignRoomHkMutation = useAssignRoomHousekeeping()
   const verifyRoomMutation = useVerifyRoom()
@@ -111,6 +118,8 @@ export default function RoomsPage() {
 
   // FO Verification modal
   const [selectedRoomForVerify, setSelectedRoomForVerify] = useState(null)
+  const [selectedRoomForEdit, setSelectedRoomForEdit] = useState(null)
+  const [selectedRoomForDelete, setSelectedRoomForDelete] = useState(null)
   const [statusModal, setStatusModal] = useState(null)
 
   const isSupervisorOrOwner = user?.role === ROLES.SUPERVISOR || user?.role === ROLES.OWNER
@@ -169,6 +178,34 @@ export default function RoomsPage() {
     } catch {
       /* error toast handled globally by axiosInstance */
       return false
+    }
+  }
+
+  const handleEditRoom = async (room, data) => {
+    try {
+      await updateRoomMutation.mutateAsync({
+        id: room._id || room.id,
+        data: {
+          roomNumber: data.number,
+          floor: Number(data.floor),
+          roomType: data.type,
+          status: data.status,
+        },
+      })
+      return true
+    } catch {
+      /* error toast handled globally by axiosInstance */
+      return false
+    }
+  }
+
+  const handleDeleteRoom = async () => {
+    if (!selectedRoomForDelete) return
+    try {
+      await deleteRoomMutation.mutateAsync(selectedRoomForDelete._id || selectedRoomForDelete.id)
+      setSelectedRoomForDelete(null)
+    } catch {
+      /* error toast handled globally by axiosInstance */
     }
   }
 
@@ -464,6 +501,20 @@ export default function RoomsPage() {
                           hidden: !(isFO && isReadyOrAvailable),
                           onClick: () => setStatusModal({ room, status: ROOM_STATUS.NOT_AVAILABLE, notes: '' }),
                         },
+                        {
+                          label: 'Edit room',
+                          icon: Pencil,
+                          divider: true,
+                          hidden: !isSupervisorOrOwner,
+                          onClick: () => setSelectedRoomForEdit(room),
+                        },
+                        {
+                          label: 'Delete room',
+                          icon: Trash2,
+                          tone: 'danger',
+                          hidden: !isSupervisorOrOwner,
+                          onClick: () => setSelectedRoomForDelete(room),
+                        },
                       ]}
                     />
                   </div>
@@ -520,6 +571,35 @@ export default function RoomsPage() {
         loading={createRoomMutation.isPending}
         onSubmitRoom={handleAddRoom}
       />
+
+      <EditRoomModal
+        room={selectedRoomForEdit}
+        onClose={() => setSelectedRoomForEdit(null)}
+        roomTypes={roomTypes}
+        getFloorLabel={getFloorLabel}
+        loading={updateRoomMutation.isPending}
+        onSubmitRoom={handleEditRoom}
+      />
+
+      <CommonModal
+        open={Boolean(selectedRoomForDelete)}
+        onClose={() => setSelectedRoomForDelete(null)}
+        title={selectedRoomForDelete ? `Delete room ${selectedRoomForDelete.number}?` : 'Delete room?'}
+        description="This action cannot be undone. The room will be permanently removed from the property board."
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <CommonButton variant="secondary" onClick={() => setSelectedRoomForDelete(null)}>
+            Cancel
+          </CommonButton>
+          <CommonButton
+            variant="danger"
+            loading={deleteRoomMutation.isPending}
+            onClick={handleDeleteRoom}
+          >
+            Delete room
+          </CommonButton>
+        </div>
+      </CommonModal>
 
       <AddRoomTypeModal
         open={addRoomTypeOpen}

@@ -1,12 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import { getAuditLogById, getAuditLogs } from '../../services/auditLogs/auditLogsService'
 
-export const useAuditLogs = (params, options = {}) =>
-  useQuery({
-    queryKey: ['auditLogs', params],
-    queryFn: () => getAuditLogs(params),
+/** GET /audit-logs — filters: see QUERY_FILTERS.auditLogs in hooks/queryFilters.js */
+export const useAuditLogs = (params, options = {}) => {
+  const query = cleanParams('auditLogs', params)
+  return useQuery({
+    queryKey: ['auditLogs', query],
+    queryFn: () => getAuditLogs(query),
     ...options,
   })
+}
 
 export const useAuditLog = (id, options = {}) =>
   useQuery({

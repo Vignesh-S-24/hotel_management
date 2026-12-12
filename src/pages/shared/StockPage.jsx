@@ -12,8 +12,9 @@ import {
   useUpdateStockItem,
 } from '../../hooks/stock/useStockHooks'
 import { useDebounce } from '../../hooks/useDebounce'
+import { useUsers } from '../../hooks/users/useUsersHooks'
 import { STOCK_CATEGORIES, ROLES } from '../../utils/constants'
-import { extractList, extractTotal } from '../../utils/apiData'
+import { extractList, extractTotal, getId } from '../../utils/apiData'
 import { formatDateTime } from '../../utils/formatDate'
 import CommonButton from '../../components/common/CommonButton'
 import CommonActionMenu from '../../components/common/CommonActionMenu'
@@ -22,6 +23,7 @@ import CommonTable from '../../components/common/CommonTable'
 import CommonSearch from '../../components/common/CommonSearch'
 import CommonSelect from '../../components/common/CommonSelect'
 import Tabs from '../../components/shared/Tabs'
+import CommonDateRangeFilter, { getPresetRange } from '../../components/common/CommonDateRangeFilter'
 import AddStockItemModal from './stock/AddStockItemModal'
 import StockTransactionModal from './stock/StockTransactionModal'
 import StockItemDetailsDrawer from './stock/StockItemDetailsDrawer'
@@ -58,10 +60,14 @@ export default function StockPage() {
 
   const [activeTab, setActiveTab] = useState('items')
   const [activeCategory, setActiveCategory] = useState('All')
+  const [lowStockOnly, setLowStockOnly] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const debouncedSearch = useDebounce(searchTerm, 400)
   const [txTypeFilter, setTxTypeFilter] = useState('')
+  const [txItemFilter, setTxItemFilter] = useState('')
+  const [txRange, setTxRange] = useState(() => ({ preset: 'thisMonth', ...getPresetRange('thisMonth') }))
   const [requestStatus, setRequestStatus] = useState('pending')
+  const [requestedByFilter, setRequestedByFilter] = useState('')
 
   const itemsPager = usePager()
   const txPager = usePager()
@@ -73,23 +79,49 @@ export default function StockPage() {
     limit: itemsPager.pageSize,
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
     ...(activeCategory !== 'All' ? { category: activeCategory } : {}),
+    ...(lowStockOnly ? { lowStock: true } : {}),
   })
   const { data: alertsRes, isLoading: isAlertsLoading } = useStockAlerts()
+  // GET /stock/transactions?page&limit&stockItemId&transactionType&fromDate&toDate
   const { data: txRes, isLoading: isTxLoading } = useStockTransactions(
     {
       page: txPager.page,
       limit: txPager.pageSize,
-      ...(txTypeFilter ? { transactionType: txTypeFilter } : {}),
+      stockItemId: txItemFilter,
+      transactionType: txTypeFilter,
+      fromDate: txRange.start,
+      toDate: txRange.end,
     },
     { enabled: activeTab === 'transactions' },
   )
+  // Item picker for the transactions filter (whole catalogue, not the paged items tab)
+  const { data: txCatalogueRes } = useStockItems({ page: 1, limit: 100 }, { enabled: activeTab === 'transactions' })
+  const txItemOptions = useMemo(
+    () =>
+      extractList(txCatalogueRes, 'items', 'stockItems', 'stock')
+        .map((i) => ({ value: getId(i), label: i.name || i.itemName || '—' }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [txCatalogueRes],
+  )
+
+  // GET /stock/requests?page&limit&status&requestedBy
   const { data: reqRes, isLoading: isReqLoading } = useStockRequests(
     {
       page: reqPager.page,
       limit: reqPager.pageSize,
-      ...(requestStatus ? { status: requestStatus } : {}),
+      status: requestStatus,
+      requestedBy: requestedByFilter,
     },
     { enabled: canManage },
+  )
+  const { data: requestersRes } = useUsers({ limit: 100 }, { enabled: canManage && activeTab === 'requests' })
+  const requesterOptions = useMemo(
+    () =>
+      extractList(requestersRes, 'users').map((u) => ({
+        value: getId(u),
+        label: `${u.name}${u.employeeId ? ` · ${u.employeeId}` : ''}`,
+      })),
+    [requestersRes],
   )
 
   // --- Mutations ---
@@ -269,6 +301,20 @@ export default function StockPage() {
                   {cat}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setLowStockOnly((prev) => !prev)
+                  itemsPager.reset()
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
+                  lowStockOnly
+                    ? 'bg-warning text-white'
+                    : 'bg-surface border border-border text-text-muted hover:text-text'
+                }`}
+              >
+                Low Stock
+              </button>
             </div>
 
             <div className="w-full sm:w-64">
@@ -304,7 +350,7 @@ export default function StockPage() {
 
       {activeTab === 'transactions' && (
         <>
-          <div className="w-full sm:w-64">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <CommonSelect
               label="Movement Type"
               value={txTypeFilter}
@@ -314,7 +360,28 @@ export default function StockPage() {
               }}
               placeholder="All movements"
               options={Object.entries(STOCK_TX_LABELS).map(([value, label]) => ({ value, label }))}
+              className="sm:w-56"
             />
+            <CommonSelect
+              label="Item"
+              value={txItemFilter}
+              onChange={(e) => {
+                setTxItemFilter(e.target.value)
+                txPager.reset()
+              }}
+              placeholder="All items"
+              options={txItemOptions}
+              className="sm:w-56"
+            />
+            <div className="sm:ml-auto">
+              <CommonDateRangeFilter
+                value={txRange}
+                onChange={(v) => {
+                  setTxRange(v)
+                  txPager.reset()
+                }}
+              />
+            </div>
           </div>
           <CommonTable
             loading={isTxLoading}
@@ -353,8 +420,9 @@ export default function StockPage() {
 
       {activeTab === 'requests' && canManage && (
         <>
-          <div className="w-full sm:w-64">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <CommonSelect
+              className="sm:w-56"
               label="Request Status"
               value={requestStatus}
               onChange={(e) => {
@@ -366,6 +434,17 @@ export default function StockPage() {
                 value: s,
                 label: s.charAt(0).toUpperCase() + s.slice(1),
               }))}
+            />
+            <CommonSelect
+              className="sm:w-56"
+              label="Requested By"
+              value={requestedByFilter}
+              onChange={(e) => {
+                setRequestedByFilter(e.target.value)
+                reqPager.reset()
+              }}
+              placeholder="All staff"
+              options={requesterOptions}
             />
           </div>
           <CommonTable

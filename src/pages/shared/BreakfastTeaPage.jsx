@@ -11,7 +11,9 @@ import {
   Eye,
   Pencil,
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
+import { can, MODULES } from '../../utils/permissions'
 import {
   useCreateDiningRecord,
   useDeleteDiningRecord,
@@ -20,7 +22,9 @@ import {
   useDiningRecords,
   useUpdateDiningRecord,
 } from '../../hooks/dining/useDiningHooks'
-import { extractList, extractTotal, getId, refName } from '../../utils/apiData'
+import { toInputDate } from '../../utils/formatDate'
+import { Skeleton } from '../../components/common/CommonLoader'
+import { mapDailySummary, mapDiningList, mapMonthlySummary } from './breakfast-tea/diningMappers'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonActionMenu from '../../components/common/CommonActionMenu'
@@ -34,46 +38,16 @@ import RecordWastageModal from './breakfast-tea/RecordWastageModal'
 import DiningRecordDetails from './breakfast-tea/DiningRecordDetails'
 
 const MEAL_TABS = { all_meals: '', breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner' }
-const MEAL_KEYS = ['breakfast', 'lunch', 'dinner']
 
-const titleCase = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '')
-const toNum = (v) => {
-  const n = Number(v)
-  return Number.isFinite(n) ? n : 0
-}
-const guestsOf = (v) => (v && typeof v === 'object' ? toNum(v.guestCount ?? v.totalGuests ?? v.total ?? v.count) : toNum(v))
+const MEAL_CARDS = [
+  { key: 'breakfast', label: 'Breakfast', icon: Sun, iconClass: 'text-amber-500', valueClass: 'text-amber-600', bar: 'bg-amber-500' },
+  { key: 'lunch', label: 'Lunch', icon: Sunset, iconClass: 'text-blue-500', valueClass: 'text-blue-600', bar: 'bg-blue-500' },
+  { key: 'dinner', label: 'Dinner', icon: Moon, iconClass: 'text-indigo-500', valueClass: 'text-indigo-600', bar: 'bg-indigo-500' },
+]
 
-/**
- * Normalises a daily/monthly dining summary into { breakfast, lunch, dinner, total }.
- * Accepts either a list of { mealType, guestCount } rows or an object keyed by meal type.
- */
-const summarizeByMeal = (res) => {
-  const out = { breakfast: 0, lunch: 0, dinner: 0, total: 0 }
-  const payload = res?.data ?? res
-  if (!payload || typeof payload !== 'object') return out
-  const rows = Array.isArray(payload)
-    ? payload
-    : ['meals', 'summary', 'byMealType', 'items'].map((k) => payload[k]).find(Array.isArray)
-  if (rows) {
-    rows.forEach((r) => {
-      const key = String(r.mealType || r._id || '').toLowerCase()
-      if (MEAL_KEYS.includes(key)) out[key] += guestsOf(r)
-    })
-  } else {
-    const src = [payload.byMealType, payload.meals, payload.summary].find((v) => v && typeof v === 'object') || payload
-    MEAL_KEYS.forEach((k) => {
-      out[k] = guestsOf(src[k])
-    })
-  }
-  const explicitTotal = payload.totalGuests ?? payload.guestCount ?? (typeof payload.total === 'number' ? payload.total : undefined)
-  out.total = explicitTotal !== undefined ? toNum(explicitTotal) : out.breakfast + out.lunch + out.dinner
-  return out
-}
-
-const currentMonthValue = () => new Date().toISOString().slice(0, 7)
+const currentMonthValue = () => toInputDate().slice(0, 7)
 
 export default function BreakfastTeaPage() {
-  // Tea/coffee and wastage have no endpoints in the API docs, so they stay on local DataContext.
   const {
     teaCoffeeRecords = [],
     breakfastWastage = [],
@@ -81,11 +55,9 @@ export default function BreakfastTeaPage() {
     recordBreakfastWastage,
   } = useData()
 
-  // Active view: 'all_meals' | 'breakfast' | 'lunch' | 'dinner' | 'tea_coffee' | 'wastage'
   const [activeTab, setActiveTab] = useState('all_meals')
   const isMealTab = activeTab in MEAL_TABS
 
-  // GET /dining (paginated, filtered)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [range, setRange] = useState(() => ({ preset: 'thisMonth', ...getPresetRange('thisMonth') }))
@@ -100,11 +72,9 @@ export default function BreakfastTeaPage() {
     },
     { enabled: isMealTab },
   )
-  const totalMeals = extractTotal(diningRes)
 
-  // GET /dining/summary/daily (today) and /dining/summary/monthly (selected month)
-  const todayStr = new Date().toISOString().split('T')[0]
-  const { data: dailyRes } = useDiningDailySummary({ date: todayStr })
+  const todayStr = toInputDate()
+  const { data: dailyRes, isLoading: isDailyLoading } = useDiningDailySummary({ date: todayStr })
   const [monthValue, setMonthValue] = useState(currentMonthValue)
   const [yearNum, monthNum] = monthValue.split('-').map(Number)
   const { data: monthlyRes, isLoading: isMonthlyLoading } = useDiningMonthlySummary(
@@ -112,26 +82,15 @@ export default function BreakfastTeaPage() {
     { enabled: Boolean(yearNum && monthNum) },
   )
 
+  const { user } = useAuth()
   const createDiningMutation = useCreateDiningRecord()
   const updateDiningMutation = useUpdateDiningRecord()
   const deleteDiningMutation = useDeleteDiningRecord()
 
-  const meals = useMemo(
-    () =>
-      extractList(diningRes, 'records', 'dining').map((r) => ({
-        ...r,
-        id: getId(r),
-        date: (r.serviceDate || '').slice(0, 10),
-        mealType: titleCase(r.mealType),
-        customersServed: r.guestCount ?? 0,
-        remarks: r.notes,
-        recordedBy: refName(r.recordedBy || r.createdBy),
-      })),
-    [diningRes],
-  )
-
-  const today = useMemo(() => summarizeByMeal(dailyRes), [dailyRes])
-  const monthly = useMemo(() => summarizeByMeal(monthlyRes), [monthlyRes])
+  // Each endpoint has its own response shape — see breakfast-tea/diningMappers.js
+  const { rows: meals, total: totalMeals } = useMemo(() => mapDiningList(diningRes), [diningRes])
+  const today = useMemo(() => mapDailySummary(dailyRes), [dailyRes])
+  const monthly = useMemo(() => mapMonthlySummary(monthlyRes), [monthlyRes])
 
   // Modals
   const [showMealModal, setShowMealModal] = useState(false)
@@ -141,11 +100,6 @@ export default function BreakfastTeaPage() {
   const [deleteMeal, setDeleteMeal] = useState(null)
   const [showTeaCoffeeModal, setShowTeaCoffeeModal] = useState(false)
   const [showWastageModal, setShowWastageModal] = useState(false)
-
-  // Metrics for Today
-  const todayBreakfast = today.breakfast
-  const todayLunch = today.lunch
-  const todayDinner = today.dinner
 
   const todayTeaCoffee = teaCoffeeRecords.find((r) => r.date === todayStr)?.total || 0
   const todayWastage = breakfastWastage
@@ -288,35 +242,31 @@ export default function BreakfastTeaPage() {
 
       {/* KPI Cards: Breakfast, Lunch, Dinner, Beverages, Wastage */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        {/* Breakfast */}
-        <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-text-secondary font-medium">
-            <span>Breakfast</span>
-            <Sun className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-amber-600 mt-1">{todayBreakfast}</div>
-          <span className="text-[11px] text-text-secondary">Morning guests served</span>
-        </div>
-
-        {/* Lunch */}
-        <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-text-secondary font-medium">
-            <span>Lunch</span>
-            <Sunset className="w-4 h-4 text-blue-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-blue-600 mt-1">{todayLunch}</div>
-          <span className="text-[11px] text-text-secondary">Afternoon guests served</span>
-        </div>
-
-        {/* Dinner */}
-        <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-text-secondary font-medium">
-            <span>Dinner</span>
-            <Moon className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-indigo-600 mt-1">{todayDinner}</div>
-          <span className="text-[11px] text-text-secondary">Evening guests served</span>
-        </div>
+        {/* Breakfast / Lunch / Dinner — GET /dining/summary/daily (today) */}
+        {MEAL_CARDS.map(({ key, label, icon: Icon, iconClass, valueClass }) => {
+          const m = today.meals[key]
+          return (
+            <div key={key} className="bg-surface rounded-xl border border-border p-4 shadow-sm">
+              <div className="flex items-center justify-between text-xs text-text-secondary font-medium">
+                <span>{label} · today</span>
+                <Icon className={`w-4 h-4 ${iconClass}`} />
+              </div>
+              {isDailyLoading ? (
+                <div className="mt-2 space-y-2">
+                  <Skeleton className="h-7 w-12" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              ) : (
+                <>
+                  <div className={`text-xl sm:text-2xl font-black mt-1 tabular-nums ${valueClass}`}>{m.guests}</div>
+                  <span className="text-[11px] text-text-secondary">
+                    {m.entries ? `${m.roomGuests} in-house · ${m.walkIns} walk-in` : 'Not recorded yet'}
+                  </span>
+                </>
+              )}
+            </div>
+          )
+        })}
 
         {/* Tea & Coffee */}
         <div className="bg-surface rounded-xl border border-border p-4 shadow-sm">
@@ -355,21 +305,56 @@ export default function BreakfastTeaPage() {
             aria-label="Summary month"
           />
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 text-xs">
-          {[
-            { label: 'Breakfast', value: monthly.breakfast },
-            { label: 'Lunch', value: monthly.lunch },
-            { label: 'Dinner', value: monthly.dinner },
-            { label: 'Total guests', value: monthly.total },
-          ].map((m) => (
-            <div key={m.label} className="p-2.5 rounded-xl border border-border bg-surface-muted">
-              <span className="text-[10px] text-text-secondary block">{m.label}</span>
-              <span className="font-black text-text-primary text-lg mt-0.5 block">
-                {isMonthlyLoading ? '…' : m.value}
-              </span>
+        {isMonthlyLoading ? (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="p-3 rounded-xl border border-border bg-surface-muted space-y-2">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-6 w-12" />
+                <Skeleton className="h-1.5 w-full rounded-full" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-3 w-3/4" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 text-xs">
+            {MEAL_CARDS.map(({ key, label, icon: Icon, iconClass, bar }) => {
+              const m = monthly.meals[key]
+              const share = monthly.totalGuests ? Math.round((m.guests / monthly.totalGuests) * 100) : 0
+              return (
+                <div key={key} className="p-3 rounded-xl border border-border bg-surface-muted">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-text-secondary">{label}</span>
+                    <Icon className={`w-3.5 h-3.5 ${iconClass}`} />
+                  </div>
+                  <span className="font-black text-text-primary text-lg mt-0.5 block tabular-nums">{m.guests}</span>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-border" aria-hidden>
+                    <div className={`h-full rounded-full ${bar}`} style={{ width: `${share}%` }} />
+                  </div>
+                  {m.daysRecorded ? (
+                    <div className="mt-2 space-y-0.5 text-[11px] text-text-secondary">
+                      <p>{m.roomGuests} in-house · {m.walkIns} walk-in</p>
+                      <p>
+                        {m.daysRecorded} day{m.daysRecorded === 1 ? '' : 's'} · avg {m.averageGuests}/day
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-text-secondary">No records this month</p>
+                  )}
+                </div>
+              )
+            })}
+            <div className="p-3 rounded-xl border border-primary/20 bg-primary-soft">
+              <span className="text-[11px] text-text-secondary block">Total guests</span>
+              <span className="font-black text-primary text-lg mt-0.5 block tabular-nums">{monthly.totalGuests}</span>
+              <div className="mt-2 space-y-0.5 text-[11px] text-text-secondary">
+                <p>{monthly.totalRoomGuests} in-house</p>
+                <p>{monthly.totalWalkIns} walk-in</p>
+              </div>
             </div>
-          ))}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Tab Navigation */}
@@ -516,8 +501,8 @@ export default function BreakfastTeaPage() {
                       label="Meal record actions"
                       items={[
                         { label: 'View record', icon: Eye, onClick: () => setViewMealId(r.id) },
-                        { label: 'Edit record', icon: Pencil, onClick: () => handleOpenEditMeal(r) },
-                        { label: 'Delete record', icon: Trash2, tone: 'danger', divider: true, onClick: () => setDeleteMeal(r) },
+                        { label: 'Edit record', icon: Pencil, hidden: !can(user, MODULES.DINING, 'update'), onClick: () => handleOpenEditMeal(r) },
+                        { label: 'Delete record', icon: Trash2, tone: 'danger', divider: true, hidden: !can(user, MODULES.DINING, 'delete'), onClick: () => setDeleteMeal(r) },
                       ]}
                     />
                   </div>

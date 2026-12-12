@@ -30,11 +30,7 @@ const mealSchema = yup.object({
 
 const todayIso = () => new Date().toISOString().split('T')[0]
 
-/**
- * Create (record = null) or edit (record given) a dining record.
- * Service date and meal session cannot be changed on edit (PATCH /dining/:id does not accept them).
- * onSave(data) may be async; return false to keep the modal open.
- */
+
 export default function RecordMealModal({ open, onClose, defaultMealType = 'Breakfast', onSave, record = null, loading = false }) {
   const isEdit = Boolean(record)
 

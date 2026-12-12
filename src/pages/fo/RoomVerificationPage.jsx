@@ -19,11 +19,13 @@ import { useAuth } from '../../context/AuthContext'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
 import { useRoomVerifications, useVerifyRoom } from '../../hooks/roomVerification/useRoomVerificationHooks'
 import { useDebounce } from '../../hooks/useDebounce'
-import { ROOM_STATUS } from '../../utils/constants'
+import { useUsers } from '../../hooks/users/useUsersHooks'
+import { ROLES, ROOM_STATUS } from '../../utils/constants'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
 import CommonTable from '../../components/common/CommonTable'
 import CommonDrawer from '../../components/common/CommonDrawer'
+import CommonSelect from '../../components/common/CommonSelect'
 import { Skeleton } from '../../components/common/CommonLoader'
 import ShiftHandoverModal from './modals/ShiftHandoverModal'
 import VerifyRoomDrawer from './modals/VerifyRoomDrawer'
@@ -418,12 +420,42 @@ function VerificationHistory() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [selected, setSelected] = useState(null)
+  const [roomId, setRoomId] = useState('')
+  const [inspectorId, setInspectorId] = useState('')
+  const { user } = useAuth()
+  const isManager = user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR
 
+  // GET /room-verification?page&limit&roomId&inspectorId&result
   const { data, isLoading } = useRoomVerifications({
     page,
     limit: pageSize,
-    result: result || undefined,
+    result,
+    roomId,
+    inspectorId,
   })
+
+  // Filter options: every room, and (for managers, who can list users) the inspectors
+  const { data: roomsRes } = useRooms({ limit: 500, sortBy: 'roomNumber', sortOrder: 'asc' })
+  const roomOptions = useMemo(
+    () =>
+      readList(roomsRes)
+        .map(normalizeRoom)
+        .map((r) => ({ value: r.id, label: `Room ${r.number}` }))
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
+    [roomsRes],
+  )
+  const { data: inspectorsRes } = useUsers({ limit: 100 }, { enabled: isManager })
+  const inspectorOptions = useMemo(
+    () =>
+      readList(inspectorsRes)
+        .filter((u) => [ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER].includes(u.role))
+        .map((u) => ({ value: u._id || u.id, label: `${u.name}${u.employeeId ? ` · ${u.employeeId}` : ''}` })),
+    [inspectorsRes],
+  )
+  const changeFilter = (setter) => (e) => {
+    setter(e.target.value)
+    setPage(1)
+  }
   const rows = readList(data).map((v) => ({ ...v, id: v._id || v.id }))
   const meta = readMeta(data)
 
@@ -433,14 +465,36 @@ function VerificationHistory() {
         <h2 className="text-base font-semibold text-text-primary">Verification history</h2>
         {meta?.total !== undefined && <span className="text-xs text-text-secondary">{meta.total} records</span>}
       </div>
-      <FilterChips
-        options={RESULT_FILTERS}
-        value={result}
-        onChange={(v) => {
-          setResult(v)
-          setPage(1)
-        }}
-      />
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <FilterChips
+          options={RESULT_FILTERS}
+          value={result}
+          onChange={(v) => {
+            setResult(v)
+            setPage(1)
+          }}
+        />
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center">
+          <CommonSelect
+            aria-label="Filter by room"
+            value={roomId}
+            onChange={changeFilter(setRoomId)}
+            placeholder="All rooms"
+            options={roomOptions}
+            className="lg:w-36"
+          />
+          {isManager && (
+            <CommonSelect
+              aria-label="Filter by inspector"
+              value={inspectorId}
+              onChange={changeFilter(setInspectorId)}
+              placeholder="All inspectors"
+              options={inspectorOptions}
+              className="lg:w-44"
+            />
+          )}
+        </div>
+      </div>
 
       <CommonTable
         loading={isLoading}

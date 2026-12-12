@@ -1,16 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cleanParams } from '../queryFilters'
 import {
   createFloorWalk,
   getFloorWalkById,
   getFloorWalks,
 } from '../../services/floorWalk/floorWalkService'
 
-export const useFloorWalks = (params, options = {}) =>
-  useQuery({
-    queryKey: ['floorWalk', params],
-    queryFn: () => getFloorWalks(params),
+/** GET /floor-walk — filters: see QUERY_FILTERS.floorWalk in hooks/queryFilters.js */
+export const useFloorWalks = (params, options = {}) => {
+  const query = cleanParams('floorWalk', params)
+  return useQuery({
+    queryKey: ['floorWalk', query],
+    queryFn: () => getFloorWalks(query),
     ...options,
   })
+}
 
 export const useFloorWalk = (id, options = {}) =>
   useQuery({
