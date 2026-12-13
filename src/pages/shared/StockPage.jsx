@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Eye, PackagePlus, Pencil, Plus, SlidersHorizontal } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { can, canAny, MODULES, ACTIONS } from '../../utils/permissions'
 import {
   useAdjustStockBalance,
   useCreateStockItem,
@@ -56,7 +57,15 @@ const usePager = (initialSize = 10) => {
 
 export default function StockPage() {
   const { user } = useAuth()
-  const canManage = user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR
+  const canCreate = can(user, MODULES.STOCK, ACTIONS.CREATE)
+  const canUpdate = can(user, MODULES.STOCK, ACTIONS.UPDATE)
+  const canAdjust = can(user, MODULES.STOCK, ACTIONS.ADJUST)
+  const canManageRequests = canAny(user, [
+    `${MODULES.STOCK_REQUESTS}.${ACTIONS.APPROVE}`,
+    `${MODULES.STOCK_REQUESTS}.${ACTIONS.REJECT}`,
+    `${MODULES.STOCK_REQUESTS}.${ACTIONS.ISSUE}`,
+  ])
+  const canManage = canCreate || canUpdate || canAdjust || canManageRequests
 
   const [activeTab, setActiveTab] = useState('items')
   const [activeCategory, setActiveCategory] = useState('All')
@@ -244,9 +253,9 @@ export default function StockPage() {
             label={`Actions for ${item.name}`}
             items={[
               { label: 'View details', icon: Eye, onClick: () => setDetailItem(item) },
-              { label: 'Receive stock', icon: PackagePlus, tone: 'success', hidden: !canManage, divider: true, onClick: () => openTx(item, 'receipt') },
-              { label: 'Adjust balance', icon: SlidersHorizontal, hidden: !canManage, onClick: () => openTx(item, 'adjust') },
-              { label: 'Edit item', icon: Pencil, hidden: !canManage, divider: true, onClick: () => openEdit(item) },
+              { label: 'Receive stock', icon: PackagePlus, tone: 'success', hidden: !canUpdate, divider: true, onClick: () => openTx(item, 'receipt') },
+              { label: 'Adjust balance', icon: SlidersHorizontal, hidden: !canAdjust, onClick: () => openTx(item, 'adjust') },
+              { label: 'Edit item', icon: Pencil, hidden: !canUpdate, divider: true, onClick: () => openEdit(item) },
             ]}
           />
         </div>
@@ -271,7 +280,7 @@ export default function StockPage() {
           </h1>
         </div>
 
-        {canManage && (
+        {canCreate && (
           <CommonButton variant="primary" icon={Plus} onClick={() => setShowAddModal(true)}>
             Add Stock Item
           </CommonButton>

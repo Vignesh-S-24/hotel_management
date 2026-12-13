@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AlertTriangle, PlusCircle } from 'lucide-react'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import {
   useCreateStockRequest,
   useMyStock,
@@ -119,15 +120,17 @@ export default function MyStockRequests() {
             Housekeeper Personal Stock & Replenishment
           </h1>
         </div>
-        <CommonButton
-          icon={PlusCircle}
-          onClick={() => {
-            setSelectedStockItem(null)
-            setShowRequestModal(true)
-          }}
-        >
-          New Stock Request
-        </CommonButton>
+        {can(user, MODULES.STOCK_REQUESTS, ACTIONS.CREATE) && (
+          <CommonButton
+            icon={PlusCircle}
+            onClick={() => {
+              setSelectedStockItem(null)
+              setShowRequestModal(true)
+            }}
+          >
+            New Stock Request
+          </CommonButton>
+        )}
       </div>
 
       {/* Zero Balance Business Rule Callout */}
@@ -213,14 +216,16 @@ export default function MyStockRequests() {
                 const isZero = Number(item.currentStock) === 0
                 return (
                   <div className="flex items-center justify-end gap-2">
-                    <CommonButton
-                      size="sm"
-                      onClick={() => handleOpenRequest(item)}
-                      disabled={!isZero}
-                      title={!isZero ? 'Stock Request is disabled because balance is greater than zero' : 'Request replenishment'}
-                    >
-                      Request Stock
-                    </CommonButton>
+                    {can(user, MODULES.STOCK_REQUESTS, ACTIONS.CREATE) && (
+                      <CommonButton
+                        size="sm"
+                        onClick={() => handleOpenRequest(item)}
+                        disabled={!isZero}
+                        title={!isZero ? 'Stock Request is disabled because balance is greater than zero' : 'Request replenishment'}
+                      >
+                        Request Stock
+                      </CommonButton>
+                    )}
                     <CommonButton
                       size="sm"
                       variant="secondary"

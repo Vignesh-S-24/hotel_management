@@ -16,6 +16,7 @@ import {
 import { toast } from 'react-toastify'
 import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
 import { useRoomVerifications, useVerifyRoom } from '../../hooks/roomVerification/useRoomVerificationHooks'
 import { useDebounce } from '../../hooks/useDebounce'
@@ -309,16 +310,18 @@ function PendingRoomCard({ room, approving, disabled, onInspect, onApprove }) {
         <CommonButton variant="secondary" icon={ClipboardCheck} onClick={onInspect} disabled={disabled} className="flex-1">
           Inspect
         </CommonButton>
-        <CommonButton
-          variant="success"
-          icon={CheckCircle2}
-          onClick={onApprove}
-          loading={approving}
-          disabled={disabled && !approving}
-          className="flex-1"
-        >
-          Approve
-        </CommonButton>
+        {can(useAuth().user, MODULES.ROOM_VERIFICATION, ACTIONS.VERIFY) && (
+          <CommonButton
+            variant="success"
+            icon={CheckCircle2}
+            onClick={onApprove}
+            loading={approving}
+            disabled={disabled && !approving}
+            className="flex-1"
+          >
+            Approve
+          </CommonButton>
+        )}
       </div>
     </div>
   )

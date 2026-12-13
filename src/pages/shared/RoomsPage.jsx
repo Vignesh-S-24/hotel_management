@@ -14,6 +14,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import { useData } from '../../context/DataContext'
 import {
   useRooms,
@@ -329,15 +330,21 @@ export default function RoomsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <CommonButton variant="primary" onClick={() => setAddRoomOpen(true)}>
-            Add room
-          </CommonButton>
-          <CommonButton variant="secondary" onClick={() => setAddRoomTypeOpen(true)}>
-            Add room type
-          </CommonButton>
-          <CommonButton variant="secondary" onClick={() => setRenamePropertyOpen(true)}>
-            Rename property
-          </CommonButton>
+          {can(user, MODULES.ROOMS, ACTIONS.CREATE) && (
+            <>
+              <CommonButton variant="primary" onClick={() => setAddRoomOpen(true)}>
+                Add room
+              </CommonButton>
+              <CommonButton variant="secondary" onClick={() => setAddRoomTypeOpen(true)}>
+                Add room type
+              </CommonButton>
+            </>
+          )}
+          {can(user, MODULES.ROOMS, ACTIONS.UPDATE) && (
+            <CommonButton variant="secondary" onClick={() => setRenamePropertyOpen(true)}>
+              Rename property
+            </CommonButton>
+          )}
         </div>
       </div>
 
@@ -464,19 +471,20 @@ export default function RoomsPage() {
                           label: 'Check out',
                           icon: LogOut,
                           divider: true,
-                          hidden: !(isFO && isOccupied),
+                          hidden: !(can(user, MODULES.ROOMS, ACTIONS.UPDATE) && isFO && isOccupied),
                           onClick: () => setStatusModal({ room, status: ROOM_STATUS.CLEANING_REQUIRED, notes: '' }),
                         },
                         {
                           label: 'Assign housekeeper',
                           icon: UserCheck,
-                          hidden: !(isSupervisorOrOwner && isNeedsCleaning),
+                          hidden: !(can(user, MODULES.ROOMS, ACTIONS.UPDATE) && isSupervisorOrOwner && isNeedsCleaning),
                           onClick: () => setSelectedRoomForAssign(room),
                         },
                         {
                           label: 'Start cleaning',
                           icon: PlayCircle,
                           hidden: !(
+                            (can(user, MODULES.CLEANING, ACTIONS.CREATE) || can(user, MODULES.CLEANING, ACTIONS.UPDATE)) &&
                             (isAssignedToMe || isSupervisorOrOwner) &&
                             (room.status === ROOM_STATUS.CLEANING_ASSIGNED || room.status === ROOM_STATUS.RE_CLEANING_REQUIRED)
                           ),
@@ -485,34 +493,34 @@ export default function RoomsPage() {
                         {
                           label: 'Submit proof',
                           icon: Camera,
-                          hidden: !((isAssignedToMe || isSupervisorOrOwner) && room.status === ROOM_STATUS.CLEANING_IN_PROGRESS),
+                          hidden: !(can(user, MODULES.CLEANING, ACTIONS.UPDATE) && (isAssignedToMe || isSupervisorOrOwner) && room.status === ROOM_STATUS.CLEANING_IN_PROGRESS),
                           onClick: () => setSelectedRoomForClean(room),
                         },
                         {
                           label: 'Verify room',
                           icon: ShieldCheck,
                           tone: 'success',
-                          hidden: !(isFO && isVerifyPending),
+                          hidden: !(can(user, MODULES.ROOM_VERIFICATION, ACTIONS.VERIFY) && isFO && isVerifyPending),
                           onClick: () => setSelectedRoomForVerify(room),
                         },
                         {
                           label: 'Check in',
                           icon: LogIn,
-                          hidden: !(isFO && isReadyOrAvailable),
+                          hidden: !(can(user, MODULES.ROOMS, ACTIONS.UPDATE) && isFO && isReadyOrAvailable),
                           onClick: () => setStatusModal({ room, status: ROOM_STATUS.NOT_AVAILABLE, notes: '' }),
                         },
                         {
                           label: 'Edit room',
                           icon: Pencil,
                           divider: true,
-                          hidden: !isSupervisorOrOwner,
+                          hidden: !can(user, MODULES.ROOMS, ACTIONS.UPDATE),
                           onClick: () => setSelectedRoomForEdit(room),
                         },
                         {
                           label: 'Delete room',
                           icon: Trash2,
                           tone: 'danger',
-                          hidden: !isSupervisorOrOwner,
+                          hidden: !can(user, MODULES.ROOMS, ACTIONS.DELETE),
                           onClick: () => setSelectedRoomForDelete(room),
                         },
                       ]}

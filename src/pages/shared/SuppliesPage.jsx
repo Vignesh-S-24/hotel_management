@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Plus, Minus, Pencil, Trash2, Eye } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import {
   useCreateSupplyItem,
   useDeleteSupplyItem,
@@ -11,10 +12,11 @@ import {
 } from '../../hooks/supplies/useSuppliesHooks'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
 import { useDebounce } from '../../hooks/useDebounce'
-import { extractList, extractTotal, getId } from '../../utils/apiData'
+import { extractList, getId } from '../../utils/apiData'
 import { STOCK_CATEGORIES } from '../../utils/constants'
 import CommonButton from '../../components/common/CommonButton'
 import CommonBadge from '../../components/common/CommonBadge'
+import CommonActionMenu from '../../components/common/CommonActionMenu'
 import CommonSearch from '../../components/common/CommonSearch'
 import CommonSelect from '../../components/common/CommonSelect'
 import CommonPagination from '../../components/common/CommonPagination'
@@ -25,11 +27,36 @@ import CommonDateRangeFilter, { getPresetRange } from '../../components/common/C
 import SupplyQuantityModal from './supplies/SupplyQuantityModal'
 import SupplyItemFormModal from './supplies/SupplyItemFormModal'
 import SupplyItemDetails from './supplies/SupplyItemDetails'
+import { timeAgo } from '../../utils/formatDate'
 
 const STOCK_FILTERS = [
   { value: '', label: 'All stock levels' },
   { value: 'true', label: 'Low stock only' },
 ]
+
+/**
+ * GET /supplies → { data: [{ _id, name, sku, category, unit, currentStock, minimumLevel,
+ *   isActive, deletedAt, createdAt, updatedAt }], meta: { total, ... } }
+ * Soft-deleted items (deletedAt set) are left out.
+ */
+const mapSupplyList = (res) => {
+  const raw = Array.isArray(res?.data) ? res.data : []
+  const items = raw
+    .filter((s) => !s.deletedAt)
+    .map((s) => {
+      const currentStock = Number(s.currentStock) || 0
+      const minimumLevel = Number(s.minimumLevel) || 0
+      return {
+        ...s,
+        id: s._id || s.id,
+        currentStock,
+        minimumLevel,
+        isActive: s.isActive !== false,
+        isLow: currentStock <= minimumLevel,
+      }
+    })
+  return { items, total: Number(res?.meta?.total ?? raw.length) || 0 }
+}
 
 export default function SuppliesPage() {
   const { user } = useAuth()
@@ -71,17 +98,8 @@ export default function SuppliesPage() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [detailId, setDetailId] = useState(null)
 
-  const supplies = useMemo(
-    () =>
-      extractList(suppliesRes, 'supplies', 'items').map((s) => ({
-        ...s,
-        id: getId(s),
-        currentStock: Number(s.currentStock ?? 0),
-        minimumLevel: Number(s.minimumLevel ?? 0),
-      })),
-    [suppliesRes],
-  )
-  const total = extractTotal(suppliesRes, supplies.length)
+  // GET /supplies → { data: [item], meta: { total, ... } } — see supplies/suppliesMappers.js
+  const { items: supplies, total } = useMemo(() => mapSupplyList(suppliesRes), [suppliesRes])
 
   const reportRows = useMemo(
     () =>
@@ -205,14 +223,16 @@ export default function SuppliesPage() {
             Daily Hotel Supplies
           </h1>
         </div>
-        <CommonButton icon={Plus} onClick={() => setFormState({ open: true, item: null })}>
-          Add Supply Item
-        </CommonButton>
+        {can(user, MODULES.SUPPLIES, ACTIONS.CREATE) && (
+          <CommonButton icon={Plus} onClick={() => setFormState({ open: true, item: null })}>
+            Add Supply Item
+          </CommonButton>
+        )}
       </div>
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
-        <CommonSearch value={search} onChange={resetPage(setSearch)} placeholder="Search by name or SKU…" className="sm:flex-1" />
+        <CommonSearch value={search} onChange={resetPage(setSearch)} placeholder="Search by name or SKU…" className="sm:w-60" />
         <CommonSelect
           className="sm:w-56"
           value={category}
@@ -232,98 +252,98 @@ export default function SuppliesPage() {
 
       {/* Supplies Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-64 rounded-2xl border border-border bg-surface-muted animate-pulse" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="h-40 rounded-xl border border-border bg-surface-muted animate-pulse" />
           ))}
         </div>
       ) : supplies.length === 0 ? (
         <CommonEmptyState title="No supply items found" description="Add a supply item or adjust the filters." />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {supplies.map((item) => {
-            const isLow = item.currentStock <= item.minimumLevel
+            const { isLow } = item
             const usedInRange = usedById[String(item.id)]
+            const canUpdate = can(user, MODULES.SUPPLIES, ACTIONS.UPDATE)
             return (
               <div
                 key={item.id}
-                className="bg-surface rounded-2xl border border-border p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+                className="flex flex-col rounded-xl border border-border bg-surface p-4 shadow-sm transition-shadow hover:shadow-md"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="font-bold text-sm text-text-primary">{item.name}</h3>
-                    <div className="flex items-center gap-1">
-                      {item.isActive === false && <CommonBadge tone="neutral">Inactive</CommonBadge>}
-                      {isLow ? (
-                        <CommonBadge tone="error">Shortage / Low Stock</CommonBadge>
-                      ) : (
-                        <CommonBadge tone="success">Sufficient</CommonBadge>
-                      )}
-                    </div>
+                {/* Header */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold text-text-primary" title={item.name}>
+                      {item.name}
+                    </h3>
+                    <p className="truncate text-[11px] text-text-secondary">
+                      {item.category || 'Uncategorised'}
+                      {item.sku && <span className="font-mono"> · {item.sku}</span>}
+                    </p>
                   </div>
-
-                  <div className="text-xs text-text-secondary mb-4">
-                    Category: <strong className="text-text-primary">{item.category || '—'}</strong>
-                    {item.sku && <span className="ml-2">· SKU {item.sku}</span>}
-                  </div>
-
-                  {/* Stock Stats Card */}
-                  <div className="bg-surface-muted p-3.5 rounded-xl border border-border space-y-2 text-xs">
-                    <div className="flex items-center justify-between text-error">
-                      <span>- Used (selected range):</span>
-                      <span className="font-semibold">
-                        {usedInRange !== undefined ? `-${usedInRange} ${item.unit}` : '—'}
-                      </span>
-                    </div>
-
-                    <div className="pt-2 border-t border-border flex items-center justify-between">
-                      <span className="font-bold text-text-primary">Available Stock:</span>
-                      <span className="text-base font-black text-primary">
-                        {item.currentStock} {item.unit}
-                      </span>
-                    </div>
-
-                    <div className="text-[10px] text-text-secondary pt-1">
-                      Minimum Threshold Alert: {item.minimumLevel} {item.unit}
-                    </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {!item.isActive && <CommonBadge tone="neutral">Inactive</CommonBadge>}
+                    <CommonBadge tone={isLow ? 'error' : 'success'} dot>
+                      {isLow ? 'Low' : 'OK'}
+                    </CommonBadge>
+                    <CommonActionMenu
+                      label={`${item.name} actions`}
+                      items={[
+                        { label: 'View details', icon: Eye, onClick: () => setDetailId(item.id) },
+                        { label: 'Edit item', icon: Pencil, hidden: !canUpdate, onClick: () => setFormState({ open: true, item }) },
+                        {
+                          label: 'Delete item',
+                          icon: Trash2,
+                          tone: 'danger',
+                          divider: true,
+                          hidden: !can(user, MODULES.SUPPLIES, ACTIONS.DELETE),
+                          onClick: () => setDeleteTarget(item),
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
 
-                {/* Action Buttons */}
-                <div className="pt-4 border-t border-border mt-4 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <CommonButton
-                      variant="secondary"
-                      size="sm"
-                      fullWidth
-                      icon={Minus}
-                      className="text-error border-error/20 hover:bg-error-soft/30"
-                      onClick={() => setSelectedSupplyForUse(item)}
-                    >
-                      Log Usage
-                    </CommonButton>
+                {/* Stock stats */}
+                <div className="mt-3 flex items-end justify-between gap-2">
+                  <div>
+                    <span className={`text-lg font-black leading-none tabular-nums ${isLow ? 'text-error' : 'text-text-primary'}`}>
+                      {item.currentStock}
+                    </span>
+                    <span className="ml-1 text-xs text-text-secondary">
+                      {item.unit} · min {item.minimumLevel}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-[11px] tabular-nums ${usedInRange ? 'font-semibold text-error' : 'text-text-secondary'}`}
+                    title="Used in the selected report range"
+                  >
+                    {usedInRange ? `−${usedInRange} used` : 'No usage'}
+                  </span>
+                </div>
+                {item.updatedAt && (
+                  <p className="mt-1 text-[10px] text-text-secondary" title={new Date(item.updatedAt).toLocaleString()}>
+                    Updated {timeAgo(item.updatedAt)}
+                  </p>
+                )}
 
-                    <CommonButton
-                      variant="primary"
-                      size="sm"
-                      fullWidth
-                      icon={Plus}
-                      onClick={() => setSelectedSupplyForAdd(item)}
-                    >
-                      Receive Stock
+                {/* Actions */}
+                <div className={`mt-auto grid gap-2 pt-3 ${canUpdate ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  <CommonButton
+                    variant="secondary"
+                    size="sm"
+                    fullWidth
+                    icon={Minus}
+                    className="text-error"
+                    onClick={() => setSelectedSupplyForUse(item)}
+                  >
+                    Use
+                  </CommonButton>
+                  {canUpdate && (
+                    <CommonButton variant="primary" size="sm" fullWidth icon={Plus} onClick={() => setSelectedSupplyForAdd(item)}>
+                      Receive
                     </CommonButton>
-                  </div>
-                  <div className="flex items-center justify-end gap-1.5">
-                    <CommonButton size="sm" variant="outline" icon={Eye} onClick={() => setDetailId(item.id)}>
-                      View
-                    </CommonButton>
-                    <CommonButton size="sm" variant="outline" icon={Pencil} onClick={() => setFormState({ open: true, item })}>
-                      Edit
-                    </CommonButton>
-                    <CommonButton size="sm" variant="danger" icon={Trash2} onClick={() => setDeleteTarget(item)}>
-                      Delete
-                    </CommonButton>
-                  </div>
+                  )}
                 </div>
               </div>
             )

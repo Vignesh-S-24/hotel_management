@@ -10,6 +10,7 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import {
   useCreateMaintenance,
   useMaintenanceList,
@@ -236,13 +237,15 @@ const CATEGORY_API_MAP = {
           </h1>
         </div>
 
-        <CommonButton
-          onClick={() => setShowAddModal(true)}
-          icon={Plus}
-          size="md"
-        >
-          Add New Maintenance
-        </CommonButton>
+        {can(user, MODULES.MAINTENANCE, ACTIONS.CREATE) && (
+          <CommonButton
+            onClick={() => setShowAddModal(true)}
+            icon={Plus}
+            size="md"
+          >
+            Add New Maintenance
+          </CommonButton>
+        )}
       </div>
 
       {/* Overview Stat Cards */}

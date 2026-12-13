@@ -13,6 +13,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import {
   useUsers,
   useCreateUser,
@@ -201,7 +202,7 @@ export default function UsersPage() {
             </button>
           </div>
 
-          {currentUser?.role === ROLES.OWNER && (
+          {can(currentUser, MODULES.USERS, ACTIONS.CREATE) && (
             <CommonButton
               variant="primary"
               icon={UserPlus}
@@ -397,7 +398,6 @@ export default function UsersPage() {
                 header: 'Actions',
                 className: 'text-right',
                 render: (u) => {
-                  const isOwner = currentUser?.role === ROLES.OWNER
                   const isSelf = (u._id || u.id) === (currentUser?._id || currentUser?.id)
                   return (
                     <div className="flex justify-end">
@@ -405,13 +405,13 @@ export default function UsersPage() {
                         label={`Actions for ${u.name}`}
                         items={[
                           { label: 'View details', icon: Eye, onClick: () => setSelectedStaffForDetail(u) },
-                          { label: 'Edit employee', icon: Pencil, hidden: !isOwner, onClick: () => setEditingUser({ ...u }) },
+                          { label: 'Edit employee', icon: Pencil, hidden: !can(currentUser, MODULES.USERS, ACTIONS.UPDATE), onClick: () => setEditingUser({ ...u }) },
                           {
                             label: 'Delete user',
                             icon: Trash2,
                             tone: 'danger',
                             divider: true,
-                            hidden: !isOwner || isSelf,
+                            hidden: !can(currentUser, MODULES.USERS, ACTIONS.DELETE) || isSelf,
                             onClick: () => handleDelete(u._id || u.id, u.name),
                           },
                         ]}
@@ -559,7 +559,7 @@ export default function UsersPage() {
                   />
                 </div>
 
-                {(u._id || u.id) !== (currentUser?._id || currentUser?.id) && (
+                {can(currentUser, MODULES.USERS, ACTIONS.DELETE) && (u._id || u.id) !== (currentUser?._id || currentUser?.id) && (
                   <button
                     onClick={() => handleDelete(u._id || u.id, u.name)}
                     className="p-1.5 rounded text-destructive hover:bg-destructive/10 transition-colors"

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
-import { can, MODULES } from '../../utils/permissions'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import {
   useCreateDiningRecord,
   useDeleteDiningRecord,
@@ -210,34 +210,36 @@ export default function BreakfastTeaPage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-nowrap overflow-x-auto pb-1 xl:pb-0">
-          <CommonButton
-            variant="primary"
-            icon={Plus}
-            onClick={() => handleOpenAddMeal('Breakfast')}
-            className="whitespace-nowrap"
-          >
-            Record Meal (B/L/D)
-          </CommonButton>
+        {can(user, MODULES.DINING, ACTIONS.CREATE) && (
+          <div className="flex items-center gap-2 shrink-0 flex-nowrap overflow-x-auto pb-1 xl:pb-0">
+            <CommonButton
+              variant="primary"
+              icon={Plus}
+              onClick={() => handleOpenAddMeal('Breakfast')}
+              className="whitespace-nowrap"
+            >
+              Record Meal (B/L/D)
+            </CommonButton>
 
-          <CommonButton
-            variant="secondary"
-            icon={Coffee}
-            onClick={() => setShowTeaCoffeeModal(true)}
-            className="whitespace-nowrap"
-          >
-            Record Tea / Coffee
-          </CommonButton>
+            <CommonButton
+              variant="secondary"
+              icon={Coffee}
+              onClick={() => setShowTeaCoffeeModal(true)}
+              className="whitespace-nowrap"
+            >
+              Record Tea / Coffee
+            </CommonButton>
 
-          <CommonButton
-            variant="danger"
-            icon={Trash2}
-            onClick={() => setShowWastageModal(true)}
-            className="whitespace-nowrap"
-          >
-            Record Wastage
-          </CommonButton>
-        </div>
+            <CommonButton
+              variant="danger"
+              icon={Trash2}
+              onClick={() => setShowWastageModal(true)}
+              className="whitespace-nowrap"
+            >
+              Record Wastage
+            </CommonButton>
+          </div>
+        )}
       </div>
 
       {/* KPI Cards: Breakfast, Lunch, Dinner, Beverages, Wastage */}
@@ -501,8 +503,8 @@ export default function BreakfastTeaPage() {
                       label="Meal record actions"
                       items={[
                         { label: 'View record', icon: Eye, onClick: () => setViewMealId(r.id) },
-                        { label: 'Edit record', icon: Pencil, hidden: !can(user, MODULES.DINING, 'update'), onClick: () => handleOpenEditMeal(r) },
-                        { label: 'Delete record', icon: Trash2, tone: 'danger', divider: true, hidden: !can(user, MODULES.DINING, 'delete'), onClick: () => setDeleteMeal(r) },
+                        { label: 'Edit record', icon: Pencil, hidden: !can(user, MODULES.DINING, ACTIONS.UPDATE), onClick: () => handleOpenEditMeal(r) },
+                        { label: 'Delete record', icon: Trash2, tone: 'danger', divider: true, hidden: !can(user, MODULES.DINING, ACTIONS.DELETE), onClick: () => setDeleteMeal(r) },
                       ]}
                     />
                   </div>

@@ -13,6 +13,7 @@ import {
   PlayCircle,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import {
   useAddTaskComment,
   useAssignTask,
@@ -293,7 +294,7 @@ export default function TaskVerificationPage() {
           </h1>
         </div>
 
-        {isSupervisorOrOwner && (
+        {can(user, MODULES.TASKS, ACTIONS.CREATE) && (
           <CommonButton
             onClick={() => setCreateModalOpen(true)}
             icon={Plus}
@@ -530,13 +531,13 @@ export default function TaskVerificationPage() {
                           label: t.assignedToId ? 'Reassign' : 'Assign',
                           icon: UserCheck,
                           divider: true,
-                          hidden: !isSupervisorOrOwner,
+                          hidden: !can(user, MODULES.TASKS, ACTIONS.UPDATE),
                           onClick: () => openWith(t, setAssignModalOpen),
                         },
                         {
                           label: 'Edit',
                           icon: Pencil,
-                          hidden: !isSupervisorOrOwner,
+                          hidden: !can(user, MODULES.TASKS, ACTIONS.UPDATE),
                           onClick: () => openWith(t, setEditModalOpen),
                         },
                         {
@@ -544,7 +545,7 @@ export default function TaskVerificationPage() {
                           icon: Trash2,
                           tone: 'danger',
                           divider: true,
-                          hidden: !isSupervisorOrOwner,
+                          hidden: !can(user, MODULES.TASKS, ACTIONS.DELETE),
                           onClick: () => openWith(t, setDeleteDialogOpen),
                         },
                       ]}
@@ -635,17 +636,23 @@ export default function TaskVerificationPage() {
           width="sm:max-w-2xl"
           footer={
             <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-              {isSupervisorOrOwner && detailTask && (
+              {detailTask && (
                 <>
-                  <CommonButton variant="outline" size="sm" icon={Pencil} onClick={() => setEditModalOpen(true)}>
-                    Edit
-                  </CommonButton>
-                  <CommonButton variant="outline" size="sm" icon={UserCheck} onClick={() => setAssignModalOpen(true)}>
-                    {detailTask.assignedToId ? 'Reassign' : 'Assign'}
-                  </CommonButton>
-                  <CommonButton variant="danger" size="sm" icon={Trash2} onClick={() => setDeleteDialogOpen(true)}>
-                    Delete
-                  </CommonButton>
+                  {can(user, MODULES.TASKS, ACTIONS.UPDATE) && (
+                    <>
+                      <CommonButton variant="outline" size="sm" icon={Pencil} onClick={() => setEditModalOpen(true)}>
+                        Edit
+                      </CommonButton>
+                      <CommonButton variant="outline" size="sm" icon={UserCheck} onClick={() => setAssignModalOpen(true)}>
+                        {detailTask.assignedToId ? 'Reassign' : 'Assign'}
+                      </CommonButton>
+                    </>
+                  )}
+                  {can(user, MODULES.TASKS, ACTIONS.DELETE) && (
+                    <CommonButton variant="danger" size="sm" icon={Trash2} onClick={() => setDeleteDialogOpen(true)}>
+                      Delete
+                    </CommonButton>
+                  )}
                 </>
               )}
               <CommonButton

@@ -14,7 +14,7 @@ import {
 } from '../../hooks/laundry/useLaundryHooks'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
 import { useAuth } from '../../context/AuthContext'
-import { can, MODULES } from '../../utils/permissions'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import { useUsers } from '../../hooks/users/useUsersHooks'
 import CommonButton from '../../components/common/CommonButton'
 import CommonActionMenu from '../../components/common/CommonActionMenu'
@@ -245,7 +245,7 @@ export default function LaundryPage() {
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          {can(user, MODULES.LAUNDRY, 'create') && (
+          {can(user, MODULES.LAUNDRY, ACTIONS.CREATE) && (
             <CommonButton
               variant="secondary"
               icon={Plus}
@@ -255,7 +255,7 @@ export default function LaundryPage() {
               Collect Dirty
             </CommonButton>
           )}
-          {can(user, MODULES.LAUNDRY, 'update') && (
+          {can(user, MODULES.LAUNDRY, ACTIONS.UPDATE) && (
             <>
               <CommonButton variant="primary" icon={Send} onClick={() => openDispatch()}>
                 Send for Laundry

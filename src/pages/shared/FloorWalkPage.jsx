@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import { ROLES } from '../../utils/constants'
 import { extractList, extractTotal, getId } from '../../utils/apiData'
 import { formatDate, formatTime } from '../../utils/formatDate'
@@ -177,7 +178,7 @@ export default function FloorWalkPage() {
   const [showLogModal, setShowLogModal] = useState(false)
   const [detailId, setDetailId] = useState(null)
 
-  const canLog = user?.role === ROLES.SUPERVISOR || user?.role === ROLES.OWNER
+  const canLog = can(user, MODULES.FLOOR_WALK, ACTIONS.CREATE)
 
   // Filters shared by the list and the status counts (everything except status + paging).
   const scopeParams = useMemo(() => {
@@ -281,15 +282,16 @@ export default function FloorWalkPage() {
   const isRefetching = listQuery.isFetching && !listQuery.isLoading
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-text-primary sm:text-2xl">Floor Walk Inspections</h1>
-          <p className="text-xs text-text-secondary sm:text-sm">
-            Routine checks of corridors, lobbies and common areas, floor by floor.
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black text-text tracking-tight flex items-center gap-2.5">
+            Floor Walk Inspections
+          </h1>
         </div>
+
+        {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
           <CommonDateRangeFilter value={range} onChange={withReset(setRange)} />
           {canLog && (
