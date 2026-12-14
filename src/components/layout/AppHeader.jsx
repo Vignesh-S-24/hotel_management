@@ -133,10 +133,28 @@ const navigate = useNavigate()
                 <div className="border-b border-border px-3 py-2">
                   <p className="text-xs font-bold text-text-primary">{user?.name}</p>
                   <p className="text-xs text-text-secondary truncate">{user?.email}</p>
-                  <div className="mt-1.5 flex items-center">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span className="rounded bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">
                       {ROLE_LABELS[user?.role]}
                     </span>
+                    {user?.availabilityStatus && (() => {
+                      const status = user.availabilityStatus.toLowerCase()
+                      const style =
+                        status === 'available'
+                          ? { pill: 'bg-success-soft text-success border-success/30', dot: 'bg-success' }
+                          : status === 'busy'
+                            ? { pill: 'bg-warning-soft text-warning border-warning/30', dot: 'bg-warning' }
+                            : status === 'on_leave'
+                              ? { pill: 'bg-error-soft text-error border-error/30', dot: 'bg-error' }
+                              : { pill: 'bg-surface-muted text-text-secondary border-border', dot: 'bg-text-secondary' }
+                      const label = user.availabilityStatus.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                      return (
+                        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${style.pill}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                          {label}
+                        </span>
+                      )
+                    })()}
                   </div>
                 </div>
 

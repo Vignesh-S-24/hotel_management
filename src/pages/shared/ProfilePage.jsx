@@ -17,15 +17,17 @@ import {
   BadgeCheck,
   Trash2,
   UserPlus,
+  ChevronDown,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useChangePassword, useUpdateProfile } from '../../hooks/auth/useAuthHooks'
-import { useUsers, useCreateUser } from '../../hooks/users/useUsersHooks'
+import { useUsers, useCreateUser, useUpdateUserAvailability } from '../../hooks/users/useUsersHooks'
 import { ROLES, ROLE_LABELS } from '../../utils/constants'
 import { toast } from 'react-toastify'
 import CommonButton from '../../components/common/CommonButton'
 import CommonInput from '../../components/common/CommonInput'
 import CommonBadge from '../../components/common/CommonBadge'
+import CommonSelect from '../../components/common/CommonSelect'
 import CommonTable from '../../components/common/CommonTable'
 import AddUserModal from './profile/AddUserModal'
 
@@ -35,6 +37,7 @@ const MAX_IMAGE_SIZE_MB = 2
 export default function ProfilePage() {
   const { user } = useAuth()
   const updateProfileMutation = useUpdateProfile()
+  const updateAvailabilityMutation = useUpdateUserAvailability()
   const changePasswordMutation = useChangePassword()
   const { data: usersRes, isLoading: isUsersLoading } = useUsers(undefined, {
     enabled: user?.role === ROLES.OWNER || user?.role === ROLES.SUPERVISOR,
@@ -242,6 +245,44 @@ const [searchParams] = useSearchParams()
               <CommonBadge tone="primary" dot>
                 {ROLE_LABELS[user?.role] || user?.role?.toUpperCase()}
               </CommonBadge>
+              {(() => {
+                const status = (user?.availabilityStatus || 'available').toLowerCase()
+                const style =
+                  status === 'available'
+                    ? { pill: 'bg-success-soft text-success border-success/30', dot: 'bg-success' }
+                    : status === 'busy'
+                      ? { pill: 'bg-warning-soft text-warning border-warning/30', dot: 'bg-warning' }
+                      : status === 'on_leave'
+                        ? { pill: 'bg-error-soft text-error border-error/30', dot: 'bg-error' }
+                        : { pill: 'bg-surface-muted text-text-secondary border-border', dot: 'bg-text-secondary' }
+                return (
+                  <div className="relative inline-flex items-center">
+                    <span className={`pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                    <select
+                      value={user?.availabilityStatus || 'available'}
+                      disabled={updateAvailabilityMutation.isPending}
+                      aria-label="Availability status"
+                      onChange={async (e) => {
+                        try {
+                          await updateAvailabilityMutation.mutateAsync({
+                            id: user?._id || user?.id,
+                            data: { availabilityStatus: e.target.value },
+                          })
+                        } catch {
+                          /* error toast handled globally by axiosInstance */
+                        }
+                      }}
+                      className={`cursor-pointer appearance-none rounded-full border pl-5 pr-6 py-0.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60 ${style.pill}`}
+                    >
+                      <option value="available">Available</option>
+                      <option value="busy">Busy</option>
+                      <option value="off_duty">Off Duty</option>
+                      <option value="on_leave">On Leave</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-2 h-3 w-3 opacity-75" aria-hidden="true" />
+                  </div>
+                )
+              })()}
             </div>
             <p className="text-xs text-text-secondary flex items-center gap-2">
               <Building className="w-3.5 h-3.5" />

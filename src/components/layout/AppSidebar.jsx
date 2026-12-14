@@ -147,7 +147,7 @@ export default function AppSidebar({ open, onClose, collapsed: collapsedPref, on
                       `flex flex-col items-center justify-center py-2.5 px-1 rounded-md transition-all group relative ${
                         isActive
                           ? 'bg-[#1D3060] text-white font-bold border-l-4 border-[#C2903C]'
-                          : 'text-white/90 hover:bg-[#16274E] font-normal hover:text-white'
+                          : 'text-white/90 hover:bg-[#16274E] font-medium hover:text-white'
                       }`
                     }
                   >
@@ -159,8 +159,8 @@ export default function AppSidebar({ open, onClose, collapsed: collapsedPref, on
                           }`}
                         />
                         <span
-                          className={`text-[10px] leading-tight text-center truncate max-w-[62px] text-white ${
-                            isActive ? 'font-bold' : 'font-normal'
+                          className={`text-[11px] leading-tight text-center truncate max-w-[62px] text-white ${
+                            isActive ? 'font-bold' : 'font-medium'
                           }`}
                         >
                           {item.label.split(' ')[0]}
@@ -175,7 +175,7 @@ export default function AppSidebar({ open, onClose, collapsed: collapsedPref, on
             /* Expanded View: Section headers in gold-tinted smallcaps (#8A9CBF) and active item with pill #1D3060 */
             Object.entries(sections).map(([sectionName, items]) => (
               <div key={sectionName}>
-                <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#E0AE55]">
+                <div className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#E0AE55]">
                   {sectionName}
                 </div>
                 <div className="space-y-0.5">
@@ -187,10 +187,10 @@ export default function AppSidebar({ open, onClose, collapsed: collapsedPref, on
                         to={item.to}
                         onClick={() => onClose && onClose()}
                         className={({ isActive }) =>
-                          `flex items-center gap-3 rounded-lg py-2 px-3 text-[13px] transition-all relative ${
+                          `flex items-center gap-3 rounded-lg py-2 px-3 text-sm transition-all relative ${
                             isActive
                               ? 'bg-[#1E3366] text-white font-extrabold shadow-sm border-l-4 border-[#C2903C] tracking-wide'
-                              : 'text-white/90 hover:bg-[#15254A] font-normal hover:text-white'
+                              : 'text-white/90 hover:bg-[#15254A] font-medium hover:text-white'
                           }`
                         }
                       >
@@ -201,7 +201,7 @@ export default function AppSidebar({ open, onClose, collapsed: collapsedPref, on
                                 isActive ? 'text-[#E0AE55] stroke-[2.5]' : 'text-white/80'
                               }`}
                             />
-                            <span className={`truncate text-white ${isActive ? 'font-extrabold text-[13.5px]' : 'font-normal'}`}>
+                            <span className={`truncate text-white ${isActive ? 'font-extrabold text-[14.5px]' : 'font-medium'}`}>
                               {item.label}
                             </span>
                           </>

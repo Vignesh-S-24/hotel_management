@@ -438,7 +438,7 @@ function VerificationHistory() {
   })
 
   // Filter options: every room, and (for managers, who can list users) the inspectors
-  const { data: roomsRes } = useRooms({ limit: 500, sortBy: 'roomNumber', sortOrder: 'asc' })
+  const { data: roomsRes } = useRooms({ limit: 100, sortBy: 'roomNumber', sortOrder: 'asc' })
   const roomOptions = useMemo(
     () =>
       readList(roomsRes)

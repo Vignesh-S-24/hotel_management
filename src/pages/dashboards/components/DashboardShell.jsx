@@ -26,6 +26,26 @@ export default function DashboardShell({ user, subtitle, roleLabel, dashboard, c
               {roleLabel && (
                 <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white">{roleLabel}</span>
               )}
+              {user?.availabilityStatus && (() => {
+                const status = user.availabilityStatus.toLowerCase()
+                const style =
+                  status === 'available'
+                    ? { badge: 'bg-emerald-500/20 text-emerald-100 ring-emerald-400/40', dot: 'bg-emerald-400' }
+                    : status === 'busy'
+                      ? { badge: 'bg-amber-500/20 text-amber-100 ring-amber-400/40', dot: 'bg-amber-400' }
+                      : status === 'on_leave'
+                        ? { badge: 'bg-rose-500/20 text-rose-100 ring-rose-400/40', dot: 'bg-rose-400' }
+                        : { badge: 'bg-white/15 text-white/90 ring-white/30', dot: 'bg-white/70' }
+                const label = user.availabilityStatus.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${style.badge}`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                    {label}
+                  </span>
+                )
+              })()}
             </div>
             <p className="mt-0.5 text-xs text-white/85">{subtitle}</p>
             <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-white/75">
