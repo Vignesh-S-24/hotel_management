@@ -19,6 +19,7 @@ export default function RenamePropertyModal({
   onClose,
   onSubmit,
   floors = [],
+  initialFloor = null,
   propertyNames = {},
 }) {
   const floorList = (floors.length ? floors : DEFAULT_FLOORS)
@@ -26,7 +27,7 @@ export default function RenamePropertyModal({
     .map(String)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
   const getFloorLabel = (floor) => propertyNames[String(floor)] || `Floor ${floor}`
-  const firstFloor = floorList[0] ?? ''
+  const firstFloor = initialFloor ?? floorList[0] ?? ''
 
   const {
     register,

@@ -20,7 +20,7 @@ export default function AddRoomModal({
   onClose,
   onSubmitRoom,
   roomTypes = [],
-  getFloorLabel,
+  floorOptions = [],
   loading = false,
 }) {
   const {
@@ -82,12 +82,7 @@ export default function AddRoomModal({
                 value={field.value}
                 onChange={(e) => field.onChange(e.target.value)}
                 error={errors.floor?.message}
-                options={[
-                  { value: '1', label: getFloorLabel(1) },
-                  { value: '2', label: getFloorLabel(2) },
-                  { value: '3', label: getFloorLabel(3) },
-                  { value: '4', label: getFloorLabel(4) },
-                ]}
+                options={floorOptions}
               />
             )}
           />

@@ -3,12 +3,17 @@ import { cleanParams } from '../queryFilters'
 import {
   assignRoomHousekeeping,
   createRoom,
+  createRoomType,
   deleteRoom,
+  deleteRoomType,
   getRoomById,
   getRoomHistory,
+  getRoomTypeById,
+  getRoomTypes,
   getRooms,
   updateRoom,
   updateRoomStatus,
+  updateRoomType,
 } from '../../services/rooms/roomsService'
 
 /** GET /rooms — filters: see QUERY_FILTERS.rooms in hooks/queryFilters.js */
@@ -80,5 +85,44 @@ export const useAssignRoomHousekeeping = () => {
   return useMutation({
     mutationFn: ({ id, data }) => assignRoomHousekeeping(id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['rooms'] }),
+  })
+}
+
+export const useRoomTypes = (params, options = {}) =>
+  useQuery({
+    queryKey: ['room-types', params],
+    queryFn: () => getRoomTypes(params),
+    ...options,
+  })
+
+export const useRoomType = (id, options = {}) =>
+  useQuery({
+    queryKey: ['room-types', id],
+    queryFn: () => getRoomTypeById(id),
+    enabled: Boolean(id),
+    ...options,
+  })
+
+export const useCreateRoomType = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: createRoomType,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['room-types'] }),
+  })
+}
+
+export const useUpdateRoomType = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, data }) => updateRoomType(id, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['room-types'] }),
+  })
+}
+
+export const useDeleteRoomType = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: deleteRoomType,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['room-types'] }),
   })
 }

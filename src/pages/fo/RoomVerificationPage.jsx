@@ -1,20 +1,17 @@
 import { useMemo, useState } from 'react'
 import {
   ArrowRight,
-  ArrowRightLeft,
   BedDouble,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   History,
-  Plus,
   Search,
   ShieldCheck,
   User,
   XCircle,
 } from 'lucide-react'
 import { toast } from 'react-toastify'
-import { useData } from '../../context/DataContext'
 import { useAuth } from '../../context/AuthContext'
 import { can, MODULES, ACTIONS } from '../../utils/permissions'
 import { useRooms } from '../../hooks/rooms/useRoomsHooks'
@@ -28,7 +25,6 @@ import CommonTable from '../../components/common/CommonTable'
 import CommonDrawer from '../../components/common/CommonDrawer'
 import CommonSelect from '../../components/common/CommonSelect'
 import { Skeleton } from '../../components/common/CommonLoader'
-import ShiftHandoverModal from './modals/ShiftHandoverModal'
 import VerifyRoomDrawer from './modals/VerifyRoomDrawer'
 import {
   INSPECTION_ITEMS,
@@ -61,12 +57,8 @@ const RESULT_FILTERS = [
 ]
 
 export default function RoomVerificationPage() {
-  const { user } = useAuth()
-  const { shiftHandovers = [], recordShiftHandover } = useData()
   const [activeTab, setActiveTab] = useState('verify')
 
-  // ---------- Queries ----------
-  // Inspection queue: GET /rooms?status=inspection_pending
   const { data: pendingRes, isLoading: pendingLoading } = useRooms({
     status: ROOM_STATUS.INSPECTION_PENDING,
     limit: 100,
@@ -119,24 +111,9 @@ export default function RoomVerificationPage() {
     }
   }
 
-  // ---------- Handover (local only: the API has no handover endpoint) ----------
-  const [showHandoverModal, setShowHandoverModal] = useState(false)
-  const handleCreateHandover = (data) => {
-    recordShiftHandover({
-      outgoingStaff: user?.name || 'Front Office',
-      incomingStaff: data.incomingStaff,
-      shift: data.shiftType,
-      pendingCheckouts: String(data.pendingCheckouts),
-      openComplaints: String(data.openComplaints),
-      handoverNotes: data.handoverNotes,
-    })
-    toast.success('Shift handover saved')
-  }
-
   const tabs = [
     { key: 'verify', label: 'Verify rooms', icon: ShieldCheck, count: pendingTotal },
     { key: 'history', label: 'History', icon: History },
-    { key: 'handover', label: 'Shift handover', icon: ArrowRightLeft, count: shiftHandovers.length },
   ]
 
   return (
@@ -146,14 +123,9 @@ export default function RoomVerificationPage() {
         <div>
           <h1 className="text-xl font-bold text-text-primary sm:text-2xl">Room Verification</h1>
           <p className="text-sm text-text-secondary">
-            Inspect cleaned rooms, approve them for guests or send them back, and hand over your shift.
+            Inspect cleaned rooms, then approve them for guests or send them back.
           </p>
         </div>
-        {activeTab === 'handover' && (
-          <CommonButton icon={Plus} onClick={() => setShowHandoverModal(true)}>
-            New handover
-          </CommonButton>
-        )}
       </div>
 
       {/* Stats */}
@@ -233,9 +205,6 @@ export default function RoomVerificationPage() {
 
       {activeTab === 'history' && <VerificationHistory />}
 
-      {activeTab === 'handover' && (
-        <HandoverList handovers={shiftHandovers} onNew={() => setShowHandoverModal(true)} />
-      )}
 
       <VerifyRoomDrawer
         open={Boolean(inspectRoom)}
@@ -243,12 +212,6 @@ export default function RoomVerificationPage() {
         onClose={() => setInspectRoom(null)}
         onSubmit={handleInspectSubmit}
         submitting={verifyMutation.isPending}
-      />
-
-      <ShiftHandoverModal
-        open={showHandoverModal}
-        onClose={() => setShowHandoverModal(false)}
-        onSaveHandover={handleCreateHandover}
       />
     </div>
   )
@@ -625,56 +588,6 @@ function VerificationDetail({ record }) {
           <p className="rounded-xl border border-border bg-surface-muted p-3 text-text-primary">{record.comments}</p>
         </div>
       )}
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-
-function HandoverList({ handovers, onNew }) {
-  if (handovers.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-surface px-4 py-10 text-center">
-        <ArrowRightLeft className="h-8 w-8 text-text-secondary/50" aria-hidden />
-        <p className="text-sm font-semibold text-text-primary">No handovers yet</p>
-        <p className="text-xs text-text-secondary">Leave notes for the next shift: pending checkouts, complaints, anything to follow up.</p>
-        <CommonButton icon={Plus} size="sm" onClick={onNew} className="mt-1">
-          New handover
-        </CommonButton>
-      </div>
-    )
-  }
-
-  return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-      {handovers.map((h) => (
-        <div key={h.id} className="rounded-xl border border-border bg-surface p-4 shadow-card">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <CommonBadge tone="primary">{h.shift}</CommonBadge>
-              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-text-primary">
-                <span className="font-semibold">{h.outgoingStaff}</span>
-                <ArrowRight className="h-3.5 w-3.5 text-text-secondary" aria-hidden />
-                <span className="font-semibold">{h.incomingStaff}</span>
-              </p>
-            </div>
-            <span className="shrink-0 text-xs text-text-secondary">{formatDateTime(h.timestamp)}</span>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-lg bg-surface-muted px-3 py-2">
-              <div className="text-lg font-bold tabular-nums text-text-primary">{h.pendingCheckouts}</div>
-              <div className="text-[11px] text-text-secondary">Pending checkouts</div>
-            </div>
-            <div className="rounded-lg bg-surface-muted px-3 py-2">
-              <div className="text-lg font-bold tabular-nums text-text-primary">{h.openComplaints}</div>
-              <div className="text-[11px] text-text-secondary">Open complaints</div>
-            </div>
-          </div>
-          {h.handoverNotes && (
-            <p className="mt-3 rounded-lg border border-border px-3 py-2 text-xs text-text-secondary">{h.handoverNotes}</p>
-          )}
-        </div>
-      ))}
     </div>
   )
 }

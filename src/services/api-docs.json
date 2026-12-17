@@ -2464,7 +2464,6 @@
         "required": false,
         "type": "string"
       },
-      
       {
         "name": "format",
         "in": "query",
@@ -2536,5 +2535,173 @@
         "type": "string"
       }
     ]
+  },
+  {
+    "tag": "Rooms",
+    "method": "POST",
+    "path": "/rooms/types",
+    "summary": "Create custom room type",
+    "payload": {
+      "name": "penthouse",
+      "label": "Penthouse Suite",
+      "description": "string",
+      "isActive": true
+    }
+  },
+  {
+    "tag": "Rooms",
+    "method": "GET",
+    "path": "/rooms/types",
+    "summary": "List all room types (defaults + custom)",
+    "query": {
+      "page": 0,
+      "limit": 0,
+      "sortBy": "name",
+      "sortOrder": "asc",
+      "search": "string",
+      "isActive": "true"
+    }
+  },
+  {
+    "tag": "Rooms",
+    "method": "GET",
+    "path": "/rooms/types/{id}",
+    "summary": "Get room type by ID"
+  },
+  {
+    "tag": "Rooms",
+    "method": "PATCH",
+    "path": "/rooms/types/{id}",
+    "summary": "Update room type",
+    "payload": {
+      "name": "string",
+      "label": "string",
+      "description": "string",
+      "isActive": true
+    }
+  },
+  {
+    "tag": "Rooms",
+    "method": "DELETE",
+    "path": "/rooms/types/{id}",
+    "summary": "Delete room type"
+  },
+  {
+    "tag": "Shift Handover",
+    "method": "POST",
+    "path": "/shift-handovers",
+    "summary": "Submit end-of-shift cash and duty handover report",
+    "payload": {
+      "shiftName": "morning",
+      "shiftDate": "date-time",
+      "shiftStartTime": "date-time",
+      "shiftEndTime": "date-time",
+      "handedOverTo": "6752a1b2c3d4e5f60718293a",
+      "currency": "string",
+      "openingCash": 0,
+      "cashCollected": 0,
+      "cashSpent": 0,
+      "cashAvailable": 0,
+      "pendingPayments": [
+        {
+          "payerName": "string",
+          "contactInfo": "string",
+          "roomId": "6752a1b2c3d4e5f60718293a",
+          "roomNumber": "string",
+          "description": "string",
+          "amountDue": 0,
+          "paidAmount": 0,
+          "outstandingAmount": 0,
+          "dueDate": "date-time",
+          "status": "pending"
+        }
+      ],
+      "purchases": [
+        {
+          "itemName": "string",
+          "vendor": "string",
+          "category": "string",
+          "quantity": 0,
+          "unitPrice": 0,
+          "totalAmount": 0,
+          "paymentMethod": "cash",
+          "receiptNumber": "string",
+          "notes": "string"
+        }
+      ],
+      "pendingTasks": [
+        {
+          "title": "string",
+          "description": "string",
+          "priority": "low",
+          "roomId": "6752a1b2c3d4e5f60718293a",
+          "roomNumber": "string",
+          "assignedTo": "6752a1b2c3d4e5f60718293a",
+          "dueAt": "date-time"
+        }
+      ],
+      "notes": "string"
+    }
+  },
+  {
+    "tag": "Shift Handover",
+    "method": "GET",
+    "path": "/shift-handovers",
+    "summary": "List shift handover history (alias of /shift-handovers/history)",
+    "query": {
+      "page": 0,
+      "limit": 0,
+      "sortBy": "createdAt",
+      "sortOrder": "asc",
+      "search": "string",
+      "shiftName": "morning",
+      "status": "submitted",
+      "handedOverBy": "6752a1b2c3d4e5f60718293a",
+      "handedOverTo": "6752a1b2c3d4e5f60718293a",
+      "hasPendingPayments": "true",
+      "fromDate": "date-time",
+      "toDate": "date-time"
+    }
+  },
+  {
+    "tag": "Shift Handover",
+    "method": "GET",
+    "path": "/shift-handovers/history",
+    "summary": "Get shift handover history",
+    "query": {
+      "page": 0,
+      "limit": 0,
+      "sortBy": "createdAt",
+      "sortOrder": "asc",
+      "search": "string",
+      "shiftName": "morning",
+      "status": "submitted",
+      "handedOverBy": "6752a1b2c3d4e5f60718293a",
+      "handedOverTo": "6752a1b2c3d4e5f60718293a",
+      "hasPendingPayments": "true",
+      "fromDate": "date-time",
+      "toDate": "date-time"
+    }
+  },
+  {
+    "tag": "Shift Handover",
+    "method": "GET",
+    "path": "/shift-handovers/latest",
+    "summary": "Get most recent shift handover report"
+  },
+  {
+    "tag": "Shift Handover",
+    "method": "GET",
+    "path": "/shift-handovers/{id}",
+    "summary": "Get shift handover report by ID"
+  },
+  {
+    "tag": "Shift Handover",
+    "method": "POST",
+    "path": "/shift-handovers/{id}/acknowledge",
+    "summary": "Acknowledge receipt of shift handover",
+    "payload": {
+      "acknowledgementNotes": "string"
+    }
   }
 ]

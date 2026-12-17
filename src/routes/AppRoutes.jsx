@@ -7,7 +7,6 @@ import ProtectedRoute, { GuestRoute, RoleRedirect } from './ProtectedRoute'
 import { ROLES } from '../utils/constants'
 
 import Login from '../pages/auth/Login'
-import Signup from '../pages/auth/Signup'
 import ForgotPassword from '../pages/auth/ForgotPassword'
 const ResetPassword = lazy(() => import('../pages/auth/ResetPassword'))
 const NotFound = lazy(() => import('../pages/NotFound'))
@@ -32,6 +31,7 @@ const BreakfastTeaPage = lazy(() => import('../pages/shared/BreakfastTeaPage'))
 const OwnerPortal = lazy(() => import('../pages/owner/OwnerPortal'))
 const TaskVerificationPage = lazy(() => import('../pages/supervisor/TaskVerificationPage'))
 const RoomVerificationPage = lazy(() => import('../pages/fo/RoomVerificationPage'))
+const ShiftHandoverPage = lazy(() => import('../pages/shared/ShiftHandoverPage'))
 const CleaningTimerChecklist = lazy(() => import('../pages/hk/CleaningTimerChecklist'))
 const CleaningHistoryPage = lazy(() => import('../pages/hk/CleaningHistoryPage'))
 const MyStockRequests = lazy(() => import('../pages/hk/MyStockRequests'))
@@ -79,6 +79,7 @@ export default function AppRoutes() {
             {/* Front Office only */}
             <Route element={<ProtectedRoute roles={[ROLES.FO, ROLES.SUPERVISOR, ROLES.OWNER]} />}>
               <Route path="room-verification" element={<RoomVerificationPage />} />
+              <Route path="shift-handover" element={<ShiftHandoverPage />} />
             </Route>
 
             {/* Housekeeping only */}

@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Camera,
-  Clock,
   Eye,
   LogIn,
   LogOut,
   Pencil,
   PlayCircle,
+  Plus,
   Search,
   ShieldCheck,
   Trash2,
   UserCheck,
-  Wrench,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { can, MODULES, ACTIONS } from '../../utils/permissions'
@@ -23,7 +23,9 @@ import {
   useDeleteRoom,
   useUpdateRoomStatus,
   useAssignRoomHousekeeping,
+  useRoomTypes,
 } from '../../hooks/rooms/useRoomsHooks'
+import { useFloorNames } from '../../hooks/rooms/useFloorNames'
 import { useVerifyRoom } from '../../hooks/roomVerification/useRoomVerificationHooks'
 import { useUsers } from '../../hooks/users/useUsersHooks'
 import { useDebounce } from '../../hooks/useDebounce'
@@ -40,20 +42,30 @@ import CommonBadge from '../../components/common/CommonBadge'
 import CommonModal from '../../components/common/CommonModal'
 import CommonInput from '../../components/common/CommonInput'
 import CommonSelect from '../../components/common/CommonSelect'
-import CommonTable from '../../components/common/CommonTable'
 import { Skeleton } from '../../components/common/CommonLoader'
+import Tabs from '../../components/shared/Tabs'
 import AddRoomModal from './rooms/AddRoomModal'
 import EditRoomModal from './rooms/EditRoomModal'
-import AddRoomTypeModal from './rooms/AddRoomTypeModal'
+import RoomTypesSection from './rooms/RoomTypesSection'
 import AssignRoomModal from './rooms/AssignRoomModal'
-import RenamePropertyModal from './rooms/RenamePropertyModal'
+import FloorsSection from './rooms/FloorsSection'
 import SubmitRoomCleaningModal from './rooms/SubmitRoomCleaningModal'
 import VerifyRoomModal from './rooms/VerifyRoomModal'
 import RoomDetails from './rooms/RoomDetails'
 import UpdateRoomStatusModal from './rooms/UpdateRoomStatusModal'
 
+const ADD_LABELS = { board: 'Add room', types: 'Add room type', floors: 'Add floor' }
+
 export default function RoomsPage() {
   const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabs = [
+    { value: 'board', label: 'All Rooms' },
+    { value: 'types', label: 'Room types' },
+    ...(user?.role === ROLES.HK ? [] : [{ value: 'floors', label: 'Floors & property' }]),
+  ]
+  const tabParam = searchParams.get('tab')
+  const activeTab = tabs.some((t) => t.value === tabParam) ? tabParam : 'board'
   const [filterFloor, setFilterFloor] = useState('all')
   const [filterType, setFilterType] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all')
@@ -101,6 +113,7 @@ export default function RoomsPage() {
   const updateRoomStatusMutation = useUpdateRoomStatus()
   const assignRoomHkMutation = useAssignRoomHousekeeping()
   const verifyRoomMutation = useVerifyRoom()
+  const { data: roomTypesRes } = useRoomTypes({ limit: 100 })
   const {
     submitRoomCleaning,
   } = useData()
@@ -111,11 +124,10 @@ export default function RoomsPage() {
 
   const [selectedRoomForClean, setSelectedRoomForClean] = useState(null)
 
-  const [addRoomOpen, setAddRoomOpen] = useState(false)
-  const [addRoomTypeOpen, setAddRoomTypeOpen] = useState(false)
-  const [renamePropertyOpen, setRenamePropertyOpen] = useState(false)
-  const [customRoomTypes, setCustomRoomTypes] = useState([])
-  const [propertyNames, setPropertyNames] = useState({})
+  const [addOpen, setAddOpen] = useState(false)
+  const closeAdd = () => setAddOpen(false)
+  const floorState = useFloorNames()
+  const { getFloorLabel, floorNumbers } = floorState
 
   // FO Verification modal
   const [selectedRoomForVerify, setSelectedRoomForVerify] = useState(null)
@@ -128,37 +140,26 @@ export default function RoomsPage() {
 
   const allRooms = rooms
 
+  const apiRoomTypes = useMemo(() => {
+    const raw = roomTypesRes?.data?.roomTypes || roomTypesRes?.data || roomTypesRes || []
+    const active = Array.isArray(raw) ? raw.filter((t) => t?.isActive !== false) : []
+    return active.map((t) => (typeof t === 'string' ? t : t?.name)).filter(Boolean)
+  }, [roomTypesRes])
+
   const roomTypes = useMemo(() => {
-    const set = new Set([...allRooms.map((r) => r.type).filter(Boolean), ...customRoomTypes])
+    const set = new Set([...apiRoomTypes, ...allRooms.map((r) => r.type).filter(Boolean)])
     return Array.from(set).sort()
-  }, [allRooms, customRoomTypes])
+  }, [apiRoomTypes, allRooms])
 
-  const getFloorLabel = (floor) => propertyNames[String(floor)] || `Floor ${floor}`
-
-  const availabilityRows = useMemo(() => {
-    const map = new Map()
-    allRooms.forEach((r) => {
-      const floorLabel = getFloorLabel(r.floor)
-      const typeLabel = r.type || 'Standard'
-      const key = `${r.floor}::${typeLabel}`
-      if (!map.has(key)) {
-        map.set(key, {
-          key,
-          floor: r.floor,
-          floorLabel,
-          type: typeLabel,
-          total: 0,
-          availableNow: 0,
-        })
-      }
-      const row = map.get(key)
-      row.total += 1
-      if (r.status === ROOM_STATUS.AVAILABLE || r.status === ROOM_STATUS.READY) {
-        row.availableNow += 1
-      }
-    })
-    return Array.from(map.values()).sort((a, b) => a.floor - b.floor || a.type.localeCompare(b.type))
-  }, [allRooms, propertyNames])
+  const floorOptions = Array.from(
+    new Set([
+      ...floorNumbers,
+      ...allRooms.map((r) => r.floor).filter((floor) => floor !== undefined && floor !== null),
+      ...(filterFloor !== 'all' ? [Number(filterFloor)] : []),
+    ]),
+  )
+    .sort((a, b) => a - b)
+    .map((floor) => ({ value: String(floor), label: getFloorLabel(floor) }))
 
   const filteredRooms = allRooms.filter((r) => {
     if (filterFloor !== 'all' && r.floor !== Number(filterFloor)) return false
@@ -208,20 +209,6 @@ export default function RoomsPage() {
     } catch {
       /* error toast handled globally by axiosInstance */
     }
-  }
-
-  const handleAddRoomType = (data) => {
-    const typeName = data.name.trim()
-    if (!roomTypes.includes(typeName)) {
-      setCustomRoomTypes((prev) => [...prev, typeName])
-    }
-    toast.success(`Room type "${typeName}" added`)
-  }
-
-  const handleRenameProperty = (data) => {
-    const nextName = data.propertyName.trim()
-    setPropertyNames((prev) => ({ ...prev, [data.targetFloor]: nextName }))
-    toast.success(`Updated to "${nextName}"`)
   }
 
   const getTopBorderClass = (status) => {
@@ -320,7 +307,7 @@ export default function RoomsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -331,49 +318,33 @@ export default function RoomsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {can(user, MODULES.ROOMS, ACTIONS.CREATE) && (
-            <>
-              <CommonButton variant="primary" onClick={() => setAddRoomOpen(true)}>
-                Add room
-              </CommonButton>
-              <CommonButton variant="secondary" onClick={() => setAddRoomTypeOpen(true)}>
-                Add room type
-              </CommonButton>
-            </>
-          )}
-          {can(user, MODULES.ROOMS, ACTIONS.UPDATE) && (
-            <CommonButton variant="secondary" onClick={() => setRenamePropertyOpen(true)}>
-              Rename property
+            <CommonButton icon={Plus} onClick={() => setAddOpen(true)}>
+              {ADD_LABELS[activeTab]}
             </CommonButton>
           )}
         </div>
       </div>
 
-      {/* Availability by room type */}
-      <section className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <span className="h-4 w-1 rounded-full bg-gold" aria-hidden />
-          <h2 className="text-sm font-bold text-text-primary">Availability by room type</h2>
-        </div>
+      <Tabs
+        tabs={tabs}
+        value={activeTab}
+        onChange={(tab) => setSearchParams(tab === 'board' ? {} : { tab }, { replace: true })}
+      />
 
-        <CommonTable
-          loading={isRoomsLoading}
-          rowKey="key"
-          rows={availabilityRows}
-          columns={[
-            { key: 'floorLabel', header: 'Floor', primary: true },
-            { key: 'type', header: 'Type' },
-            { key: 'total', header: 'Total', className: 'tabular-nums' },
-            { key: 'availableNow', header: 'Available now', className: 'tabular-nums' },
-          ]}
-        />
-      </section>
+      {activeTab === 'types' && (
+        <RoomTypesSection getFloorLabel={getFloorLabel} addOpen={addOpen} onCloseAdd={closeAdd} />
+      )}
+      {activeTab === 'floors' && (
+        <FloorsSection floors={floorState} addOpen={addOpen} onCloseAdd={closeAdd} />
+      )}
 
       {/* Room board */}
+      {activeTab === 'board' && (
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <span className="h-4 w-1 rounded-full bg-gold" aria-hidden />
           <h2 className="text-sm font-bold text-text-primary">
-            Room board ({filteredRooms.length})
+            All Rooms ({filteredRooms.length})
           </h2>
         </div>
 
@@ -392,10 +363,7 @@ export default function RoomsPage() {
             onChange={(e) => setFilterFloor(e.target.value)}
             options={[
               { value: 'all', label: 'All floors' },
-              { value: '1', label: getFloorLabel(1) },
-              { value: '2', label: getFloorLabel(2) },
-              { value: '3', label: getFloorLabel(3) },
-              { value: '4', label: getFloorLabel(4) },
+              ...floorOptions,
             ]}
             className="w-40"
           />
@@ -545,6 +513,7 @@ export default function RoomsPage() {
         </div>
         )}
       </section>
+      )}
 
       <AssignRoomModal
         room={selectedRoomForAssign}
@@ -572,10 +541,10 @@ export default function RoomsPage() {
       />
 
       <AddRoomModal
-        open={addRoomOpen}
-        onClose={() => setAddRoomOpen(false)}
+        open={addOpen && activeTab === 'board'}
+        onClose={closeAdd}
         roomTypes={roomTypes}
-        getFloorLabel={getFloorLabel}
+        floorOptions={floorOptions}
         loading={createRoomMutation.isPending}
         onSubmitRoom={handleAddRoom}
       />
@@ -584,7 +553,7 @@ export default function RoomsPage() {
         room={selectedRoomForEdit}
         onClose={() => setSelectedRoomForEdit(null)}
         roomTypes={roomTypes}
-        getFloorLabel={getFloorLabel}
+        floorOptions={floorOptions}
         loading={updateRoomMutation.isPending}
         onSubmitRoom={handleEditRoom}
       />
@@ -608,20 +577,6 @@ export default function RoomsPage() {
           </CommonButton>
         </div>
       </CommonModal>
-
-      <AddRoomTypeModal
-        open={addRoomTypeOpen}
-        onClose={() => setAddRoomTypeOpen(false)}
-        onSubmit={handleAddRoomType}
-      />
-
-      <RenamePropertyModal
-        open={renamePropertyOpen}
-        onClose={() => setRenamePropertyOpen(false)}
-        floors={Array.from(new Set(allRooms.map((r) => String(r.floor)))).sort()}
-        propertyNames={propertyNames}
-        onSubmit={handleRenameProperty}
-      />
 
       <UpdateRoomStatusModal
         statusModal={statusModal}

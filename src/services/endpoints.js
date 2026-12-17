@@ -24,6 +24,8 @@ export const ROOMS_BY_ID = (id) => `/rooms/${id}`
 export const ROOMS_HISTORY = (id) => `/rooms/${id}/history`
 export const ROOMS_STATUS = (id) => `/rooms/${id}/status`
 export const ROOMS_ASSIGN_HOUSEKEEPING = (id) => `/rooms/${id}/assign-housekeeping`
+export const ROOM_TYPES_BASE = '/rooms/types'
+export const ROOM_TYPES_BY_ID = (id) => `/rooms/types/${id}`
 
 // Cleaning Endpoints
 export const CLEANING_START = '/cleaning/start'
@@ -118,3 +120,10 @@ export const REPORTS_DINING = '/reports/dining'
 // Audit Logs Endpoints
 export const AUDIT_LOGS_BASE = '/audit-logs'
 export const AUDIT_LOGS_BY_ID = (id) => `/audit-logs/${id}`
+
+// Shift Handovers Endpoints
+export const SHIFT_HANDOVERS_BASE = '/shift-handovers'
+export const SHIFT_HANDOVERS_HISTORY = '/shift-handovers/history'
+export const SHIFT_HANDOVERS_LATEST = '/shift-handovers/latest'
+export const SHIFT_HANDOVERS_BY_ID = (id) => `/shift-handovers/${id}`
+export const SHIFT_HANDOVERS_ACKNOWLEDGE = (id) => `/shift-handovers/${id}/acknowledge`

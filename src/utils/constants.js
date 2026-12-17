@@ -267,6 +267,8 @@ export const STORAGE_KEYS = {
   users: 'tr.auth.users',
   data: 'tr.store.v2',
   theme: 'tr.theme.mode',
+  floorNames: 'tr.rooms.floorNames',
+  addedFloors: 'tr.rooms.addedFloors',
 }
 
 export const NOTIFICATION_TYPES = {

@@ -10,7 +10,7 @@ import {
   MaintenanceIcon,
   BreakfastIcon,
 } from '../components/icons/NavIcons'
-import { History, Users } from 'lucide-react'
+import { ArrowRightLeft, History, Users } from 'lucide-react'
 import { ROLES } from '../utils/constants'
 
 export const getNavItems = (role) => {
@@ -22,6 +22,7 @@ export const getNavItems = (role) => {
         { label: 'Users & staff', to: '/users', icon: Users, section: 'Management' },
         { label: 'Rooms & availability', to: '/rooms', icon: RoomIcon, section: 'Operations' },
         { label: 'Tasks & verification', to: '/tasks', icon: TasksIcon, section: 'Operations' },
+        { label: 'Shift handover', to: '/shift-handover', icon: ArrowRightLeft, section: 'Operations' },
         { label: 'Floor walk', to: '/floor-walk', icon: FloorWalkIcon, section: 'Operations' },
         { label: 'Laundry', to: '/laundry', icon: LaundryIcon, section: 'Operations' },
         { label: 'Repairs & maintenance', to: '/maintenance', icon: MaintenanceIcon, section: 'Operations' },
@@ -37,6 +38,7 @@ export const getNavItems = (role) => {
         { label: 'Overview', to: '/dashboard', icon: DashboardIcon, section: 'Overview' },
         { label: 'Rooms & cleaning', to: '/rooms', icon: RoomIcon, section: 'Operations' },
         { label: 'Tasks & assignment', to: '/tasks', icon: TasksIcon, section: 'Operations' },
+        { label: 'Shift handover', to: '/shift-handover', icon: ArrowRightLeft, section: 'Operations' },
         { label: 'Floor walk', to: '/floor-walk', icon: FloorWalkIcon, section: 'Operations' },
         { label: 'Laundry', to: '/laundry', icon: LaundryIcon, section: 'Operations' },
         { label: 'Repairs & maintenance', to: '/maintenance', icon: MaintenanceIcon, section: 'Operations' },
@@ -51,6 +53,7 @@ export const getNavItems = (role) => {
       return [
         { label: 'Overview', to: '/dashboard', icon: DashboardIcon, section: 'Overview' },
         { label: 'Room verification', to: '/room-verification', icon: RoomIcon, section: 'Operations' },
+        { label: 'Shift handover', to: '/shift-handover', icon: ArrowRightLeft, section: 'Operations' },
         { label: 'Rooms & availability', to: '/rooms', icon: RoomIcon, section: 'Operations' },
         { label: 'My tasks', to: '/tasks', icon: TasksIcon, section: 'Operations' },
         { label: 'Floor walk', to: '/floor-walk', icon: FloorWalkIcon, section: 'Operations' },
